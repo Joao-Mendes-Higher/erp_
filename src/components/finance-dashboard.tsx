@@ -1,3 +1,5 @@
+"use client";
+
 import { DollarSign, TrendingUp, TrendingDown, CreditCard } from 'lucide-react';
 import MetricCard from './metric-card';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
