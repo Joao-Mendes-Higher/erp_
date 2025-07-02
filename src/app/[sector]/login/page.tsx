@@ -29,7 +29,7 @@ export default function LoginPage() {
 
     // Mock authentication
     setTimeout(() => {
-      if (email === 'admin@higher.com' && password === 'password') {
+      if (email === 'admin@higher.com.br' && password === 'password') {
         toast({
           title: "Login bem-sucedido!",
           description: `Redirecionando para o dashboard ${sectorName}.`,
@@ -52,7 +52,7 @@ export default function LoginPage() {
         <CardHeader className="text-center">
           <Logo className="justify-center mb-4" />
           <CardTitle className="text-2xl font-bold text-muted-foreground -mt-4">Setor {sectorName}</CardTitle>
-          <CardDescription className="pt-2">Use 'admin@higher.com' e 'password' para entrar.</CardDescription>
+          <CardDescription className="pt-2">Use 'admin@higher.com.br' e 'password' para entrar.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-6">

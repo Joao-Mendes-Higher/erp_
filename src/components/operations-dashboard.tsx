@@ -1,26 +1,87 @@
-import { Package, Factory, Warehouse, ShieldCheck } from 'lucide-react';
+
+"use client";
+
+import { useState } from 'react';
+import { Package, Factory, Warehouse, ShieldCheck, PlusCircle } from 'lucide-react';
 import MetricCard from './metric-card';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { AddOperationForm } from './add-operation-form';
 
-const recentOrders = [
-  { id: 'ORD001', customer: 'Tech Corp', status: 'Processando', amount: 'R$ 2.500,00' },
-  { id: 'ORD002', customer: 'Inova Soluções', status: 'Enviado', amount: 'R$ 1.200,00' },
-  { id: 'ORD003', customer: 'Global Ind.', status: 'Entregue', amount: 'R$ 7.500,00' },
-  { id: 'ORD004', customer: 'Build Fast', status: 'Processando', amount: 'R$ 3.000,00' },
-  { id: 'ORD005', customer: 'Mega Comércio', status: 'Pendente', amount: 'R$ 500,00' },
+export type Operation = {
+  id: string;
+  date: Date;
+  companyName: string;
+  operationType: 'entrada' | 'saida';
+  currency: string;
+  currencyValue: number;
+  brlValue: number;
+  levelingRate: number;
+  clientRate: number;
+  spreadPercent: number;
+  spreadBRL: number;
+  fee: number;
+  flow: 'D0' | 'D1' | 'D2';
+  bank: string;
+  salesperson: string;
+  modality: 'OTC' | 'Câmbio';
+  otcType?: 'Nativa Higher' | 'Indicador' | null;
+  otcRate?: number;
+  cambioProvider?: string;
+  status: string;
+  customer: string;
+  amount: string;
+};
+
+const initialOperations: Operation[] = [
+    {
+        id: 'ORD001',
+        date: new Date(),
+        companyName: 'Tech Corp',
+        operationType: 'entrada',
+        currency: 'USD',
+        currencyValue: 500,
+        brlValue: 2500,
+        levelingRate: 5.0,
+        clientRate: 5.05,
+        spreadPercent: 1,
+        spreadBRL: 25,
+        fee: 0,
+        flow: 'D1',
+        bank: 'Banco Exemplo',
+        salesperson: 'João',
+        modality: 'Câmbio',
+        cambioProvider: 'BS2 70%',
+        status: 'Concluída',
+        customer: 'Tech Corp',
+        amount: 'R$ 2.500,00'
+    },
 ];
 
+
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
-  'Processando': 'default',
-  'Enviado': 'secondary',
-  'Entregue': 'outline',
+  'Concluída': 'default',
+  'Processando': 'secondary',
   'Pendente': 'destructive'
 };
 
 export default function OperationsDashboard() {
+  const [operations, setOperations] = useState<Operation[]>(initialOperations);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+
+  const handleAddOperation = (newOperationData: Omit<Operation, 'id'>) => {
+    const newOperation: Operation = {
+      ...newOperationData,
+      id: `ORD${(operations.length + 1).toString().padStart(3, '0')}`,
+    };
+    setOperations(prev => [newOperation, ...prev]);
+    setIsFormOpen(false);
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -51,64 +112,58 @@ export default function OperationsDashboard() {
           icon={ShieldCheck} 
         />
       </div>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-            <CardHeader>
-                <CardTitle>Pedidos Recentes</CardTitle>
-                <CardDescription>Acompanhe os pedidos mais recentes.</CardDescription>
+      <div className="grid gap-6 md:grid-cols-1">
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                    <CardTitle>Histórico de Operações</CardTitle>
+                    <CardDescription>Acompanhe as operações mais recentes.</CardDescription>
+                </div>
+                 <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+                    <DialogTrigger asChild>
+                        <Button>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Adicionar Operação
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+                        <DialogHeader>
+                            <DialogTitle>Adicionar Nova Operação</DialogTitle>
+                            <DialogDescription>
+                                Preencha os detalhes abaixo para registrar uma nova operação.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <AddOperationForm onAddOperation={handleAddOperation} />
+                    </DialogContent>
+                </Dialog>
             </CardHeader>
             <CardContent>
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Pedido</TableHead>
+                            <TableHead>ID</TableHead>
                             <TableHead>Cliente</TableHead>
+                            <TableHead>Tipo</TableHead>
+                            <TableHead>Modalidade</TableHead>
+                            <TableHead>Valor</TableHead>
                             <TableHead>Status</TableHead>
-                            <TableHead className="text-right">Valor</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {recentOrders.map(order => (
-                            <TableRow key={order.id}>
-                                <TableCell className="font-medium">{order.id}</TableCell>
-                                <TableCell>{order.customer}</TableCell>
+                        {operations.map(op => (
+                            <TableRow key={op.id}>
+                                <TableCell className="font-medium">{op.id}</TableCell>
+                                <TableCell>{op.customer}</TableCell>
+                                <TableCell className='capitalize'>{op.operationType}</TableCell>
+                                <TableCell>{op.modality}</TableCell>
+                                <TableCell>{op.amount}</TableCell>
                                 <TableCell>
-                                    <Badge variant={statusVariantMap[order.status] || 'default'} className="capitalize">{order.status}</Badge>
+                                    <Badge variant={statusVariantMap[op.status] || 'default'} className="capitalize">{op.status}</Badge>
                                 </TableCell>
-                                <TableCell className="text-right">{order.amount}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                 </Table>
-            </CardContent>
-        </Card>
-        <Card>
-            <CardHeader>
-                <CardTitle>Metas de Produção</CardTitle>
-                <CardDescription>Progresso da meta mensal.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4 pt-6">
-                <div>
-                    <div className="flex justify-between mb-1">
-                        <span className="text-sm font-medium">Linha de Produção A</span>
-                        <span className="text-sm text-muted-foreground">75%</span>
-                    </div>
-                    <Progress value={75} aria-label="75% de progresso na Linha A" />
-                </div>
-                <div>
-                    <div className="flex justify-between mb-1">
-                        <span className="text-sm font-medium">Linha de Produção B</span>
-                        <span className="text-sm text-muted-foreground">40%</span>
-                    </div>
-                    <Progress value={40} aria-label="40% de progresso na Linha B" />
-                </div>
-                <div>
-                    <div className="flex justify-between mb-1">
-                        <span className="text-sm font-medium">Linha de Produção C</span>
-                        <span className="text-sm text-muted-foreground">90%</span>
-                    </div>
-                    <Progress value={90} aria-label="90% de progresso na Linha C" />
-                </div>
             </CardContent>
         </Card>
       </div>
