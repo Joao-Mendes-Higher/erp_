@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'SectorWise',
+  title: 'Higher',
   description: 'Seu ERP para os setores financeiro e operacional.',
 };
 

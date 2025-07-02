@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
-import { ArrowLeft, Landmark, Briefcase, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from "@/hooks/use-toast";
+import { Logo } from '@/components/logo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -21,7 +22,6 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   const sectorName = sector === 'financeiro' ? 'Financeiro' : 'Operacional';
-  const SectorIcon = sector === 'financeiro' ? Landmark : Briefcase;
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +29,7 @@ export default function LoginPage() {
 
     // Mock authentication
     setTimeout(() => {
-      if (email === 'admin@sectorwise.com' && password === 'password') {
+      if (email === 'admin@higher.com' && password === 'password') {
         toast({
           title: "Login bem-sucedido!",
           description: `Redirecionando para o dashboard ${sectorName}.`,
@@ -50,11 +50,9 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md shadow-2xl animate-fade-in-scale">
         <CardHeader className="text-center">
-          <div className="flex justify-center items-center mb-4">
-             <SectorIcon className="w-10 h-10 mr-2 text-primary"/>
-             <CardTitle className="text-3xl font-bold">Setor {sectorName}</CardTitle>
-          </div>
-          <CardDescription>Use 'admin@sectorwise.com' e 'password' para entrar.</CardDescription>
+          <Logo className="justify-center mb-4" />
+          <CardTitle className="text-2xl font-bold text-muted-foreground -mt-4">Setor {sectorName}</CardTitle>
+          <CardDescription className="pt-2">Use 'admin@higher.com' e 'password' para entrar.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-6">

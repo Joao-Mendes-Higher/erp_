@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { Landmark, Briefcase } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Logo } from '@/components/logo';
 
 export default function SectorSelectionPage() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background p-8">
       <div className="text-center mb-12 animate-fade-in-down">
-        <h1 className="text-5xl font-bold text-primary font-headline">SectorWise</h1>
+        <Logo className="text-5xl justify-center" />
         <p className="text-muted-foreground mt-2 text-lg">Escolha o setor para acessar o sistema.</p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl">

@@ -1,4 +1,4 @@
-# SectorWise
+# Higher
 
 This is a Next.js ERP starter created in Firebase Studio.
 

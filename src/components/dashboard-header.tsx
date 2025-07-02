@@ -1,21 +1,21 @@
-import { Landmark, Briefcase, UserCircle, LogOut } from 'lucide-react';
+import { UserCircle, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { Logo } from './logo';
 
 interface DashboardHeaderProps {
   sectorName: string;
 }
 
 export default function DashboardHeader({ sectorName }: DashboardHeaderProps) {
-  const SectorIcon = sectorName === 'Financeiro' ? Landmark : Briefcase;
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 border-b bg-card/80 backdrop-blur-sm sm:px-6 lg:px-8">
       <div className="flex items-center gap-4">
         <Link href="/" aria-label="Home">
-            <SectorIcon className="h-8 w-8 text-primary" />
+            <Logo className="text-xl"/>
         </Link>
         <h1 className="text-xl font-semibold text-foreground">
-          <span className="text-primary font-bold">SectorWise</span> / {sectorName}
+          <span className="text-muted-foreground">/</span> {sectorName}
         </h1>
       </div>
       <div className="flex items-center gap-2">
