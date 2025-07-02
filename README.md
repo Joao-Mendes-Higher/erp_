@@ -1,5 +1,7 @@
-# Firebase Studio
+# SectorWise
 
-This is a NextJS starter in Firebase Studio.
+This is a Next.js ERP starter created in Firebase Studio.
 
-To get started, take a look at src/app/page.tsx.
+This application allows users to access role-based dashboards for Financial and Operational sectors after a secure login.
+
+To get started, take a look at `src/app/page.tsx`.
