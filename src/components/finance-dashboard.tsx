@@ -14,9 +14,10 @@ import { Badge } from '@/components/ui/badge';
 import type { Operation } from '@/lib/types';
 import { ModalCalculator } from './modal-calculator';
 import { cn } from '@/lib/utils';
+import { useToast } from "@/hooks/use-toast";
 
 
-const financialOperations: Operation[] = [
+const initialFinancialOperations: Operation[] = [
     {
         id: 'ORD001',
         date: new Date('2024-07-29T10:00:00Z'),
@@ -63,13 +64,33 @@ const financialOperations: Operation[] = [
     },
 ];
 
+const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
+  'Enviada': 'outline',
+  'Modal Calculado': 'secondary',
+};
+
 export default function FinanceDashboard() {
+  const [operations, setOperations] = useState<Operation[]>(initialFinancialOperations);
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [selectedOperation, setSelectedOperation] = useState<Operation | null>(null);
+  const { toast } = useToast();
 
   const handleOpenCalculator = (operation: Operation) => {
     setSelectedOperation(operation);
     setIsCalculatorOpen(true);
+  };
+
+  const handleSaveModal = (operationId: string, modalData: { faturamento: number; receitaBruta: number; repasse: number; receitaLiquida: number; }) => {
+    setOperations(prevOps => prevOps.map(op => 
+      op.id === operationId 
+        ? { ...op, ...modalData, status: 'Modal Calculado' } 
+        : op
+    ));
+    setIsCalculatorOpen(false);
+    toast({
+        title: "Modal Calculado!",
+        description: `O modal para a operação ${operationId} foi registrado com sucesso.`,
+    });
   };
   
   return (
@@ -81,13 +102,14 @@ export default function FinanceDashboard() {
         </CardHeader>
         <CardContent>
           <Accordion type="single" collapsible className="w-full">
-            {financialOperations.map((op) => (
+            {operations.map((op) => (
               <AccordionItem value={op.id} key={op.id}>
                 <AccordionTrigger>
                   <div className="flex items-center justify-between w-full pr-4">
                     <div className="flex items-center gap-4 text-left">
                         <span className="font-semibold">{op.companyName}</span>
                         <Badge variant="outline">{op.modality}</Badge>
+                        <Badge variant={statusVariantMap[op.status] || 'default'} className="capitalize">{op.status}</Badge>
                     </div>
                     <div
                         role="button"
@@ -123,6 +145,17 @@ export default function FinanceDashboard() {
                         {op.modality === 'Câmbio' && <div><p className="text-sm text-muted-foreground">Provedor Câmbio</p><p>{op.cambioProvider}</p></div>}
                          {op.modality === 'OTC' && <div><p className="text-sm text-muted-foreground">Tipo OTC</p><p>{op.otcType}</p></div>}
                     </div>
+                     {op.status === 'Modal Calculado' && op.faturamento !== undefined && (
+                        <div className="mt-4 pt-4 border-t">
+                        <h4 className="font-semibold mb-2 px-4">Detalhes do Modal</h4>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-muted/50 rounded-md">
+                            <div><p className="text-sm text-muted-foreground">Faturamento</p><p>{op.faturamento.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
+                            <div><p className="text-sm text-muted-foreground">Receita Bruta</p><p>{op.receitaBruta?.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
+                            <div><p className="text-sm text-muted-foreground">% Repasse</p><p>{op.repasse}%</p></div>
+                            <div><p className="text-sm text-muted-foreground">Receita Líquida</p><p>{op.receitaLiquida?.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
+                        </div>
+                        </div>
+                    )}
                 </AccordionContent>
               </AccordionItem>
             ))}
@@ -134,6 +167,7 @@ export default function FinanceDashboard() {
         isOpen={isCalculatorOpen}
         onOpenChange={setIsCalculatorOpen}
         operation={selectedOperation}
+        onSaveModal={handleSaveModal}
       />
     </div>
   );

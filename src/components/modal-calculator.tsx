@@ -29,11 +29,11 @@ interface ModalCalculatorProps {
   operation: Operation | null;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
+  onSaveModal: (operationId: string, data: { faturamento: number, receitaBruta: number, repasse: number, receitaLiquida: number }) => void;
 }
 
-export function ModalCalculator({ operation, isOpen, onOpenChange }: ModalCalculatorProps) {
+export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }: ModalCalculatorProps) {
   const [receitaLiquida, setReceitaLiquida] = useState<number | null>(null);
-  const [showResult, setShowResult] = useState(false);
 
   const form = useForm<CalculatorFormData>({
     resolver: zodResolver(calculatorSchema),
@@ -63,13 +63,17 @@ export function ModalCalculator({ operation, isOpen, onOpenChange }: ModalCalcul
             receitaBruta: operation.spreadBRL,
             repasse: 0,
         });
-        setShowResult(false);
     }
   }, [operation, form]);
 
 
-  const handleCalculate = (data: CalculatorFormData) => {
-    setShowResult(true);
+  const handleSave = (data: CalculatorFormData) => {
+    if (operation && receitaLiquida !== null) {
+      onSaveModal(operation.id, {
+        ...data,
+        receitaLiquida,
+      });
+    }
   };
   
   if (!operation) return null;
@@ -80,11 +84,11 @@ export function ModalCalculator({ operation, isOpen, onOpenChange }: ModalCalcul
         <DialogHeader>
           <DialogTitle>Calculadora de Modal - {operation.companyName}</DialogTitle>
           <DialogDescription>
-            Preencha os dados para calcular o modal da operação {operation.id}.
+            Preencha os dados para calcular e registrar o modal da operação {operation.id}.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleCalculate)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(handleSave)} className="space-y-4">
                 <FormField control={form.control} name="faturamento" render={({ field }) => (
                     <FormItem>
                         <FormLabel>Faturamento</FormLabel>
@@ -121,17 +125,6 @@ export function ModalCalculator({ operation, isOpen, onOpenChange }: ModalCalcul
                 </DialogFooter>
             </form>
         </Form>
-        {showResult && receitaLiquida !== null && (
-            <div className="mt-6 p-4 border-t">
-                <h3 className="text-lg font-semibold mb-2">Resultado do Modal</h3>
-                <div className="space-y-2 text-sm">
-                    <p><strong>Faturamento:</strong> R$ {form.getValues('faturamento').toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                    <p><strong>Receita Bruta:</strong> R$ {form.getValues('receitaBruta').toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                    <p><strong>% Repasse:</strong> {form.getValues('repasse')}%</p>
-                    <p className="font-bold"><strong>Receita Líquida:</strong> R$ {receitaLiquida.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                </div>
-            </div>
-        )}
       </DialogContent>
     </Dialog>
   );
