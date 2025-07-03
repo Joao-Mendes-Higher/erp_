@@ -120,7 +120,7 @@ export function AddOperationForm({ onAddOperation }: AddOperationFormProps) {
     let operationRepasse: number | undefined = 0;
 
     if (modality === 'Câmbio' && finalProvider) {
-        const match = finalProvider.match(/(\d+)/);
+        const match = finalProvider.match(/(\d+)\s*%/);
         if (match) {
             operationRepasse = parseInt(match[1], 10);
         }

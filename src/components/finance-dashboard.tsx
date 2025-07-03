@@ -38,7 +38,8 @@ const initialFinancialOperations: Operation[] = [
         cambioProvider: 'BS2 70%',
         status: 'Enviada',
         customer: 'Tech Corp',
-        amount: 'R$ 2.500,00'
+        amount: 'R$ 2.500,00',
+        repasse: 70
     },
     {
         id: 'ORD002',
@@ -60,7 +61,8 @@ const initialFinancialOperations: Operation[] = [
         otcType: 'Nativa Higher',
         status: 'Enviada',
         customer: 'Inova Soluções',
-        amount: 'R$ 5.500,00'
+        amount: 'R$ 5.500,00',
+        repasse: 0
     },
 ];
 
