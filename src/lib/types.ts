@@ -1,0 +1,24 @@
+export type Operation = {
+  id: string;
+  date: Date;
+  companyName: string;
+  operationType: 'entrada' | 'saida';
+  currency: string;
+  currencyValue: number;
+  brlValue: number;
+  levelingRate: number;
+  clientRate: number;
+  spreadPercent: number;
+  spreadBRL: number;
+  fee: number;
+  flow: 'D0' | 'D1' | 'D2';
+  bank: string;
+  salesperson: string;
+  modality: 'OTC' | 'Câmbio';
+  otcType?: 'Nativa Higher' | 'Indicador' | null;
+  otcRate?: number;
+  cambioProvider?: string;
+  status: string;
+  customer: string;
+  amount: string;
+};

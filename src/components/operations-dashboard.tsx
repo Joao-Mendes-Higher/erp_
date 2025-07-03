@@ -5,37 +5,12 @@ import { useState } from 'react';
 import { Package, Factory, Warehouse, ShieldCheck, PlusCircle } from 'lucide-react';
 import MetricCard from './metric-card';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AddOperationForm } from './add-operation-form';
-
-export type Operation = {
-  id: string;
-  date: Date;
-  companyName: string;
-  operationType: 'entrada' | 'saida';
-  currency: string;
-  currencyValue: number;
-  brlValue: number;
-  levelingRate: number;
-  clientRate: number;
-  spreadPercent: number;
-  spreadBRL: number;
-  fee: number;
-  flow: 'D0' | 'D1' | 'D2';
-  bank: string;
-  salesperson: string;
-  modality: 'OTC' | 'Câmbio';
-  otcType?: 'Nativa Higher' | 'Indicador' | null;
-  otcRate?: number;
-  cambioProvider?: string;
-  status: string;
-  customer: string;
-  amount: string;
-};
+import type { Operation } from '@/lib/types';
 
 const initialOperations: Operation[] = [
     {

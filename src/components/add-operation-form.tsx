@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import type { Operation } from './operations-dashboard';
+import type { Operation } from '@/lib/types';
 
 const detailsSchema = z.object({
   date: z.date({ required_error: "A data é obrigatória." }),
