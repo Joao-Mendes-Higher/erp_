@@ -18,10 +18,11 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { Operation } from '@/lib/types';
 import { ModalCalculator } from './modal-calculator';
+import { cn } from '@/lib/utils';
 
 
 const chartData = [
@@ -178,17 +179,26 @@ export default function FinanceDashboard() {
                         <span className="font-semibold">{op.companyName}</span>
                         <Badge variant="outline">{op.modality}</Badge>
                     </div>
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
                         onClick={(e) => {
+                            e.preventDefault();
                             e.stopPropagation();
                             handleOpenCalculator(op);
+                        }}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleOpenCalculator(op);
+                            }
                         }}
                     >
                         <Calculator className="mr-2 h-4 w-4" />
                         Calcular Modal
-                    </Button>
+                    </div>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent>
