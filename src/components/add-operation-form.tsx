@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -117,6 +116,18 @@ export function AddOperationForm({ onAddOperation }: AddOperationFormProps) {
     if (!detailsData || !modality) return;
     setIsLoading(true);
 
+    const finalProvider = provider || cambioProvider;
+    let operationRepasse: number | undefined = 0;
+
+    if (modality === 'Câmbio' && finalProvider) {
+        const match = finalProvider.match(/(\d+)/);
+        if (match) {
+            operationRepasse = parseInt(match[1], 10);
+        }
+    } else if (modality === 'OTC' && otcType === 'Indicador') {
+        operationRepasse = otcRate ? parseFloat(otcRate) : 0;
+    }
+
     const finalOperation: Omit<Operation, 'id'> = {
         ...detailsData,
         spreadPercent,
@@ -124,10 +135,11 @@ export function AddOperationForm({ onAddOperation }: AddOperationFormProps) {
         modality,
         otcType,
         otcRate: otcRate ? parseFloat(otcRate) : undefined,
-        cambioProvider: provider || cambioProvider,
+        cambioProvider: finalProvider,
         status: 'Concluída',
         customer: detailsData.companyName,
         amount: `R$ ${detailsData.brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        repasse: operationRepasse,
     };
 
     setTimeout(() => {

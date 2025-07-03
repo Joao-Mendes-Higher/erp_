@@ -61,7 +61,7 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
         form.reset({
             faturamento: 0,
             receitaBruta: operation.spreadBRL,
-            repasse: 0,
+            repasse: operation.repasse ?? 0,
         });
     }
   }, [operation, form]);
@@ -106,7 +106,7 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
                  <FormField control={form.control} name="repasse" render={({ field }) => (
                     <FormItem>
                         <FormLabel>% Repasse</FormLabel>
-                        <FormControl><Input type="number" placeholder="Ex: 10" {...field} /></FormControl>
+                        <FormControl><Input type="number" placeholder="Ex: 10" {...field} readOnly /></FormControl>
                         <FormMessage />
                     </FormItem>
                 )}/>
