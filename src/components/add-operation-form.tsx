@@ -38,12 +38,13 @@ const detailsSchema = z.object({
 type DetailsFormData = z.infer<typeof detailsSchema>;
 
 interface AddOperationFormProps {
-  onAddOperation: (operation: Omit<Operation, 'id'>) => void;
+  onSaveOperation: (operation: Omit<Operation, 'id'>, id?: string) => void;
+  operationToEdit?: Operation | null;
 }
 
 const cambioProviders = ["BS2 70%", "MONEYCORP 70%", "TOPAZIO 70%", "OUROMINAS 70%", "AÇORIANA 70%", "TERRA INVESTIMENTOS 75%", "EFEX 100%", "BRAZA BANK 65%"];
 
-export function AddOperationForm({ onAddOperation }: AddOperationFormProps) {
+export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperationFormProps) {
   const [step, setStep] = useState(1);
   const [detailsData, setDetailsData] = useState<DetailsFormData | null>(null);
   const [modality, setModality] = useState<'OTC' | 'Câmbio' | null>(null);
@@ -58,6 +59,28 @@ export function AddOperationForm({ onAddOperation }: AddOperationFormProps) {
     resolver: zodResolver(detailsSchema),
     defaultValues: { operationType: "entrada", currency: "USD", flow: "D0", fee: 0, date: new Date() }
   });
+
+  useEffect(() => {
+    if (operationToEdit) {
+      form.reset({
+        ...operationToEdit,
+        date: new Date(operationToEdit.date),
+      });
+      setModality(operationToEdit.modality);
+      setOtcType(operationToEdit.otcType || null);
+      setOtcRate(operationToEdit.otcRate?.toString() || '');
+      setCambioProvider(operationToEdit.cambioProvider || '');
+      setStep(1); 
+    } else {
+      form.reset({ operationType: "entrada", currency: "USD", flow: "D0", fee: 0, date: new Date() });
+      setStep(1);
+      setDetailsData(null);
+      setModality(null);
+      setOtcType(null);
+      setOtcRate('');
+      setCambioProvider('');
+    }
+  }, [operationToEdit, form]);
 
   const watchClientRate = form.watch("clientRate");
   const watchLevelingRate = form.watch("levelingRate");
@@ -143,8 +166,7 @@ export function AddOperationForm({ onAddOperation }: AddOperationFormProps) {
     };
 
     setTimeout(() => {
-        onAddOperation(finalOperation);
-        toast({ title: "Operação Adicionada!", description: "A operação foi registrada e enviada para o financeiro." });
+        onSaveOperation(finalOperation, operationToEdit?.id);
         setIsLoading(false);
     }, 1000);
   };
