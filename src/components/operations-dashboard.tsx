@@ -2,12 +2,13 @@
 "use client";
 
 import { useState } from 'react';
-import { Package, Factory, Warehouse, ShieldCheck, PlusCircle, Pencil, Trash2 } from 'lucide-react';
+import { Package, Factory, Warehouse, ShieldCheck, PlusCircle, Pencil, Trash2, Search } from 'lucide-react';
 import MetricCard from './metric-card';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -26,6 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 const initialOperations: Operation[] = [
     {
         id: 'ORD001',
+        cnpj: '12345678000195',
         date: new Date(),
         companyName: 'Tech Corp',
         operationType: 'entrada',
@@ -60,6 +62,8 @@ export default function OperationsDashboard() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [operationToEdit, setOperationToEdit] = useState<Operation | null>(null);
   const [operationToDelete, setOperationToDelete] = useState<Operation | null>(null);
+  const [filterCnpj, setFilterCnpj] = useState('');
+  const [filterCurrencyValue, setFilterCurrencyValue] = useState('');
   const { toast } = useToast();
 
   const handleSaveOperation = (operationData: Omit<Operation, 'id'>, id?: string) => {
@@ -110,6 +114,12 @@ export default function OperationsDashboard() {
     }
   };
 
+  const filteredOperations = operations.filter(op => {
+      const cnpjMatch = op.cnpj.includes(filterCnpj);
+      const valueMatch = filterCurrencyValue === '' || op.currencyValue.toString().includes(filterCurrencyValue);
+      return cnpjMatch && valueMatch;
+  });
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -142,28 +152,51 @@ export default function OperationsDashboard() {
       </div>
       <div className="grid gap-6 md:grid-cols-1">
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                    <CardTitle>Histórico de Operações</CardTitle>
-                    <CardDescription>Acompanhe as operações mais recentes.</CardDescription>
+            <CardHeader>
+                <div className="flex flex-row items-center justify-between">
+                    <div>
+                        <CardTitle>Histórico de Operações</CardTitle>
+                        <CardDescription>Acompanhe as operações mais recentes.</CardDescription>
+                    </div>
+                    <Dialog open={isFormOpen} onOpenChange={onDialogChange}>
+                        <DialogTrigger asChild>
+                            <Button onClick={() => setOperationToEdit(null)}>
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                Adicionar Operação
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+                            <DialogHeader>
+                                <DialogTitle>{operationToEdit ? 'Editar Operação' : 'Adicionar Nova Operação'}</DialogTitle>
+                                <DialogDescription>
+                                    {operationToEdit ? 'Modifique os detalhes da operação.' : 'Preencha os detalhes abaixo para registrar uma nova operação.'}
+                                </DialogDescription>
+                            </DialogHeader>
+                            <AddOperationForm onSaveOperation={handleSaveOperation} operationToEdit={operationToEdit} />
+                        </DialogContent>
+                    </Dialog>
                 </div>
-                 <Dialog open={isFormOpen} onOpenChange={onDialogChange}>
-                    <DialogTrigger asChild>
-                        <Button onClick={() => setOperationToEdit(null)}>
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            Adicionar Operação
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-                        <DialogHeader>
-                            <DialogTitle>{operationToEdit ? 'Editar Operação' : 'Adicionar Nova Operação'}</DialogTitle>
-                            <DialogDescription>
-                                {operationToEdit ? 'Modifique os detalhes da operação.' : 'Preencha os detalhes abaixo para registrar uma nova operação.'}
-                            </DialogDescription>
-                        </DialogHeader>
-                        <AddOperationForm onSaveOperation={handleSaveOperation} operationToEdit={operationToEdit} />
-                    </DialogContent>
-                </Dialog>
+                <div className="flex items-center gap-4 pt-4 mt-4 border-t">
+                    <div className="relative">
+                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Filtrar por CNPJ..."
+                            value={filterCnpj}
+                            onChange={(e) => setFilterCnpj(e.target.value)}
+                            className="pl-8 max-w-sm"
+                        />
+                    </div>
+                    <div className="relative">
+                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                       <Input
+                            type="number"
+                            placeholder="Filtrar por Valor da Moeda..."
+                            value={filterCurrencyValue}
+                            onChange={(e) => setFilterCurrencyValue(e.target.value)}
+                            className="pl-8 max-w-sm"
+                        />
+                    </div>
+                </div>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -179,7 +212,7 @@ export default function OperationsDashboard() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {operations.map(op => (
+                        {filteredOperations.map(op => (
                             <TableRow key={op.id}>
                                 <TableCell className="font-medium">{op.id}</TableCell>
                                 <TableCell>{op.customer}</TableCell>

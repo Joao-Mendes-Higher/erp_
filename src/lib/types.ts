@@ -1,5 +1,6 @@
 export type Operation = {
   id: string;
+  cnpj: string;
   date: Date;
   companyName: string;
   operationType: 'entrada' | 'saida';

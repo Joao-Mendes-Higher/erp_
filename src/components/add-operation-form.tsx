@@ -23,6 +23,7 @@ import type { Operation } from '@/lib/types';
 const detailsSchema = z.object({
   date: z.date({ required_error: "A data é obrigatória." }),
   companyName: z.string().min(1, "O nome da empresa é obrigatório."),
+  cnpj: z.string().min(1, "O CNPJ é obrigatório."),
   operationType: z.enum(["entrada", "saida"], { required_error: "O tipo de operação é obrigatório." }),
   currency: z.string().min(1, "A moeda é obrigatória."),
   currencyValue: z.coerce.number().positive("O valor deve ser positivo."),
@@ -57,7 +58,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   const form = useForm<DetailsFormData>({
     resolver: zodResolver(detailsSchema),
-    defaultValues: { operationType: "entrada", currency: "USD", flow: "D0", fee: 0, date: new Date() }
+    defaultValues: { operationType: "entrada", currency: "USD", flow: "D0", fee: 0, date: new Date(), cnpj: "" }
   });
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setCambioProvider(operationToEdit.cambioProvider || '');
       setStep(1); 
     } else {
-      form.reset({ operationType: "entrada", currency: "USD", flow: "D0", fee: 0, date: new Date() });
+      form.reset({ operationType: "entrada", currency: "USD", flow: "D0", fee: 0, date: new Date(), cnpj: "" });
       setStep(1);
       setDetailsData(null);
       setModality(null);
@@ -214,6 +215,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                     )}/>
                     <FormField control={form.control} name="companyName" render={({ field }) => (
                         <FormItem><FormLabel>Nome da Empresa</FormLabel><FormControl><Input placeholder="Ex: Acme Inc" {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={form.control} name="cnpj" render={({ field }) => (
+                        <FormItem><FormLabel>CNPJ</FormLabel><FormControl><Input placeholder="00.000.000/0000-00" {...field} /></FormControl><FormMessage /></FormItem>
                     )}/>
                     <FormField control={form.control} name="salesperson" render={({ field }) => (
                         <FormItem><FormLabel>Comercial</FormLabel><FormControl><Input placeholder="Ex: João Silva" {...field} /></FormControl><FormMessage /></FormItem>
