@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -45,6 +46,23 @@ interface AddOperationFormProps {
 
 const cambioProviders = ["BS2 70%", "MONEYCORP 70%", "TOPAZIO 70%", "OUROMINAS 70%", "AÇORIANA 70%", "TERRA INVESTIMENTOS 75%", "EFEX 100%", "BRAZA BANK 65%"];
 
+const defaultFormValues = {
+    date: new Date(),
+    companyName: '',
+    cnpj: '',
+    salesperson: '',
+    operationType: 'entrada' as 'entrada' | 'saida',
+    currency: 'USD',
+    flow: 'D0' as 'D0' | 'D1' | 'D2',
+    currencyValue: 0,
+    brlValue: 0,
+    bank: '',
+    levelingRate: 0,
+    clientRate: 0,
+    fee: 0,
+};
+
+
 export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperationFormProps) {
   const [step, setStep] = useState(1);
   const [detailsData, setDetailsData] = useState<DetailsFormData | null>(null);
@@ -58,7 +76,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   const form = useForm<DetailsFormData>({
     resolver: zodResolver(detailsSchema),
-    defaultValues: { operationType: "entrada", currency: "USD", flow: "D0", fee: 0, date: new Date(), cnpj: "" }
+    defaultValues,
   });
 
   useEffect(() => {
@@ -73,7 +91,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setCambioProvider(operationToEdit.cambioProvider || '');
       setStep(1); 
     } else {
-      form.reset({ operationType: "entrada", currency: "USD", flow: "D0", fee: 0, date: new Date(), cnpj: "" });
+      form.reset(defaultFormValues);
       setStep(1);
       setDetailsData(null);
       setModality(null);
@@ -81,7 +99,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setOtcRate('');
       setCambioProvider('');
     }
-  }, [operationToEdit, form]);
+  }, [operationToEdit, form.reset]);
 
   const watchClientRate = form.watch("clientRate");
   const watchLevelingRate = form.watch("levelingRate");
@@ -325,3 +343,5 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     </div>
   );
 }
+
+    
