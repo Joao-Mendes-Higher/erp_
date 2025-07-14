@@ -18,6 +18,7 @@ export type Operation = {
   modality: 'OTC' | 'Câmbio';
   otcType?: 'Nativa Higher' | 'Indicador' | null;
   otcRate?: number;
+  otcIndicator?: string;
   cambioProvider?: string;
   status: string;
   customer: string;

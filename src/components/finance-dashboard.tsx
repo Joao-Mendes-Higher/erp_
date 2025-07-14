@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 const initialFinancialOperations: Operation[] = [
     {
         id: 'ORD001',
+        cnpj: '12345678000195',
         date: new Date('2024-07-29T10:00:00Z'),
         companyName: 'Tech Corp',
         operationType: 'entrada',
@@ -43,6 +44,7 @@ const initialFinancialOperations: Operation[] = [
     },
     {
         id: 'ORD002',
+        cnpj: '87654321000195',
         date: new Date('2024-07-28T15:30:00Z'),
         companyName: 'Inova Soluções',
         operationType: 'entrada',
@@ -137,7 +139,7 @@ export default function FinanceDashboard() {
                 </AccordionTrigger>
                 <AccordionContent>
                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 p-4 bg-muted/50 rounded-md">
-                        <div><p className="text-sm text-muted-foreground">Data</p><p>{op.date.toLocaleDateString('pt-BR')}</p></div>
+                        <div><p className="text-sm text-muted-foreground">Data</p><p>{new Date(op.date).toLocaleDateString('pt-BR')}</p></div>
                         <div><p className="text-sm text-muted-foreground">Tipo</p><p className="capitalize">{op.operationType}</p></div>
                         <div><p className="text-sm text-muted-foreground">Valor ({op.currency})</p><p>{op.currencyValue.toLocaleString('pt-BR')}</p></div>
                         <div><p className="text-sm text-muted-foreground">Valor (BRL)</p><p>{op.brlValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
@@ -145,7 +147,8 @@ export default function FinanceDashboard() {
                         <div><p className="text-sm text-muted-foreground">Spread %</p><p>{op.spreadPercent.toFixed(4)}%</p></div>
                         <div><p className="text-sm text-muted-foreground">Spread BRL</p><p>{op.spreadBRL.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
                         {op.modality === 'Câmbio' && <div><p className="text-sm text-muted-foreground">Provedor Câmbio</p><p>{op.cambioProvider}</p></div>}
-                         {op.modality === 'OTC' && <div><p className="text-sm text-muted-foreground">Tipo OTC</p><p>{op.otcType}</p></div>}
+                        {op.modality === 'OTC' && op.otcType === 'Indicador' && <div><p className="text-sm text-muted-foreground">Indicador OTC</p><p>{op.otcIndicator}</p></div>}
+                        {op.modality === 'OTC' && <div><p className="text-sm text-muted-foreground">Tipo OTC</p><p>{op.otcType}</p></div>}
                     </div>
                      {op.status === 'Modal Calculado' && op.faturamento !== undefined && (
                         <div className="mt-4 pt-4 border-t">

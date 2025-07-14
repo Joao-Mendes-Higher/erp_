@@ -45,6 +45,7 @@ interface AddOperationFormProps {
 }
 
 const cambioProviders = ["BS2 70%", "MONEYCORP 70%", "TOPAZIO 70%", "OUROMINAS 70%", "AÇORIANA 70%", "TERRA INVESTIMENTOS 75%", "EFEX 100%", "BRAZA BANK 65%"];
+const otcIndicators = ["IZI PAY", "PERSONAL", "NTX"];
 
 const defaultFormValues = {
     date: new Date(),
@@ -69,6 +70,8 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [modality, setModality] = useState<'OTC' | 'Câmbio' | null>(null);
   const [otcType, setOtcType] = useState<'Nativa Higher' | 'Indicador' | null>(null);
   const [otcRate, setOtcRate] = useState<string>('');
+  const [otcIndicator, setOtcIndicator] = useState<string>('');
+  const [otcCustomIndicator, setOtcCustomIndicator] = useState<string>('');
   const [cambioProvider, setCambioProvider] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -88,6 +91,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setModality(operationToEdit.modality);
       setOtcType(operationToEdit.otcType || null);
       setOtcRate(operationToEdit.otcRate?.toString() || '');
+      setOtcIndicator(operationToEdit.otcIndicator || '');
       setCambioProvider(operationToEdit.cambioProvider || '');
       setStep(1); 
     } else {
@@ -97,6 +101,8 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setModality(null);
       setOtcType(null);
       setOtcRate('');
+      setOtcIndicator('');
+      setOtcCustomIndicator('');
       setCambioProvider('');
     }
   }, [operationToEdit, form.reset]);
@@ -142,8 +148,13 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   }
 
   const handleOtcIndicadorSubmit = () => {
-    if (!otcRate || parseFloat(otcRate) < 0.10) {
-        toast({ variant: "destructive", title: "Taxa inválida", description: "A taxa para OTC Indicador deve ser maior ou igual a 0,10%." });
+    const finalIndicator = otcIndicator === 'custom' ? otcCustomIndicator : otcIndicator;
+    if (!finalIndicator) {
+        toast({ variant: "destructive", title: "Indicador inválido", description: "Por favor, selecione ou insira um indicador." });
+        return;
+    }
+     if (!otcRate || parseFloat(otcRate) <= 0) {
+        toast({ variant: "destructive", title: "Taxa inválida", description: "A porcentagem de repasse deve ser um valor positivo." });
         return;
     }
     handleSubmitOperation();
@@ -160,6 +171,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
     const finalProvider = provider || cambioProvider;
     let operationRepasse: number | undefined = 0;
+    let finalOtcIndicator = '';
 
     if (modality === 'Câmbio' && finalProvider) {
         const match = finalProvider.match(/(\d+)\s*%/);
@@ -168,6 +180,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         }
     } else if (modality === 'OTC' && otcType === 'Indicador') {
         operationRepasse = otcRate ? parseFloat(otcRate) : 0;
+        finalOtcIndicator = otcIndicator === 'custom' ? otcCustomIndicator : otcIndicator;
     }
 
     const finalOperation: Omit<Operation, 'id'> = {
@@ -177,6 +190,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         modality,
         otcType,
         otcRate: otcRate ? parseFloat(otcRate) : undefined,
+        otcIndicator: finalOtcIndicator,
         cambioProvider: finalProvider,
         status: 'Concluída',
         customer: detailsData.companyName,
@@ -308,15 +322,38 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       {step === 3 && otcType === 'Indicador' && (
           <Card><CardHeader>
             <CardTitle>Operação OTC Indicador</CardTitle>
-            <CardDescription>Escolha uma taxa padrão ou insira uma taxa customizada (maior que 0,10%).</CardDescription>
-          </CardHeader><CardContent className="space-y-4">
-            <RadioGroup onValueChange={setOtcRate} value={otcRate} className="flex flex-col space-y-2">
-                <div className="flex items-center space-x-2"><RadioGroupItem value="0.10" id="r1" /><label htmlFor="r1">0,10%</label></div>
-                <div className="flex items-center space-x-2"><RadioGroupItem value="0.20" id="r2" /><label htmlFor="r2">0,20%</label></div>
-                <div className="flex items-center space-x-2"><RadioGroupItem value="0.50" id="r3" /><label htmlFor="r3">0,50%</label></div>
-            </RadioGroup>
-            <div className="flex items-center gap-2">
-              <Input type="number" step="0.01" placeholder="Ou insira taxa customizada" onChange={e => setOtcRate(e.target.value)} />
+            <CardDescription>Escolha um indicador e insira a porcentagem de repasse.</CardDescription>
+          </CardHeader><CardContent className="space-y-6">
+            <div>
+                <Label className="mb-2 block">Indicadores</Label>
+                <RadioGroup onValueChange={setOtcIndicator} value={otcIndicator} className="flex flex-col space-y-2">
+                    {otcIndicators.map((indicator) => (
+                        <div className="flex items-center space-x-2" key={indicator}>
+                            <RadioGroupItem value={indicator} id={indicator} />
+                            <label htmlFor={indicator}>{indicator}</label>
+                        </div>
+                    ))}
+                    <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="custom" id="custom" />
+                        <label htmlFor="custom">Outro</label>
+                    </div>
+                </RadioGroup>
+                {otcIndicator === 'custom' && (
+                    <Input 
+                        className="mt-2"
+                        placeholder="Especifique o indicador"
+                        value={otcCustomIndicator}
+                        onChange={(e) => setOtcCustomIndicator(e.target.value)}
+                    />
+                )}
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="otcRate">Porcentagem de Repasse (%)</Label>
+              <Input id="otcRate" type="number" step="0.01" placeholder="Ex: 0.5" value={otcRate} onChange={e => setOtcRate(e.target.value)} />
+            </div>
+
+            <div className="flex justify-end">
               <Button onClick={handleOtcIndicadorSubmit}>Finalizar Operação</Button>
             </div>
           </CardContent></Card>
@@ -343,5 +380,3 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     </div>
   );
 }
-
-    
