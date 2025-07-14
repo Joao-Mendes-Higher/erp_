@@ -1,8 +1,8 @@
 
 "use client";
 
-import { useState } from 'react';
-import { PlusCircle, Pencil, Trash2, Search } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { PlusCircle, Pencil, Trash2, Search, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -22,34 +22,7 @@ import {
 import { AddOperationForm } from './add-operation-form';
 import type { Operation } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
-
-const initialOperations: Operation[] = [
-    {
-        id: 'ORD001',
-        cnpj: '12345678000195',
-        date: new Date(),
-        companyName: 'Tech Corp',
-        operationType: 'entrada',
-        currency: 'USD',
-        currencyValue: 500,
-        brlValue: 2500,
-        levelingRate: 5.0,
-        clientRate: 5.05,
-        spreadPercent: 1,
-        spreadBRL: 25,
-        fee: 0,
-        flow: 'D1',
-        bank: 'Banco Exemplo',
-        salesperson: 'João',
-        modality: 'Câmbio',
-        cambioProvider: 'BS2 70%',
-        status: 'Concluída',
-        customer: 'Tech Corp',
-        amount: 'R$ 2.500,00',
-        repasse: 70,
-    },
-];
-
+import { getOperations, addOperation, updateOperation, deleteOperation } from '@/services/operationService';
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
   'Concluída': 'default',
@@ -58,7 +31,8 @@ const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "
 };
 
 export default function OperationsDashboard() {
-  const [operations, setOperations] = useState<Operation[]>(initialOperations);
+  const [operations, setOperations] = useState<Operation[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [operationToEdit, setOperationToEdit] = useState<Operation | null>(null);
   const [operationToDelete, setOperationToDelete] = useState<Operation | null>(null);
@@ -66,25 +40,40 @@ export default function OperationsDashboard() {
   const [filterCurrencyValue, setFilterCurrencyValue] = useState('');
   const { toast } = useToast();
 
-  const handleSaveOperation = (operationData: Omit<Operation, 'id'>, id?: string) => {
-    if (id) {
-      setOperations(prev => prev.map(op => 
-        op.id === id 
-        ? { ...op, ...operationData, id } 
-        : op
-      ));
-      toast({ title: "Operação Atualizada!", description: "A operação foi atualizada com sucesso." });
-    } else {
-      const newOperation: Operation = {
-        ...operationData,
-        id: `ORD${(operations.length + 1).toString().padStart(3, '0')}`,
-      };
-      setOperations(prev => [newOperation, ...prev]);
-      toast({ title: "Operação Adicionada!", description: "A nova operação foi registrada com sucesso." });
+  const fetchOperations = async () => {
+    setIsLoading(true);
+    try {
+      const ops = await getOperations();
+      setOperations(ops);
+    } catch (error) {
+      console.error("Error fetching operations: ", error);
+      toast({ variant: 'destructive', title: 'Erro ao buscar operações', description: 'Não foi possível carregar os dados do banco de dados.' });
+    } finally {
+      setIsLoading(false);
     }
+  };
 
-    setIsFormOpen(false);
-    setOperationToEdit(null);
+  useEffect(() => {
+    fetchOperations();
+  }, []);
+
+  const handleSaveOperation = async (operationData: Omit<Operation, 'id'>, id?: string) => {
+    try {
+      if (id) {
+        await updateOperation(id, operationData);
+        toast({ title: "Operação Atualizada!", description: "A operação foi atualizada com sucesso." });
+      } else {
+        await addOperation(operationData);
+        toast({ title: "Operação Adicionada!", description: "A nova operação foi registrada com sucesso." });
+      }
+      fetchOperations(); // Refresh data
+    } catch(error) {
+        console.error("Error saving operation: ", error);
+        toast({ variant: 'destructive', title: 'Erro ao salvar operação', description: 'Não foi possível registrar a operação.' });
+    } finally {
+        setIsFormOpen(false);
+        setOperationToEdit(null);
+    }
   };
 
   const handleEdit = (operation: Operation) => {
@@ -96,15 +85,22 @@ export default function OperationsDashboard() {
     setOperationToDelete(operation);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!operationToDelete) return;
-    setOperations(prev => prev.filter(op => op.id !== operationToDelete.id));
-    toast({
-        variant: "destructive",
-        title: "Operação Apagada!",
-        description: `A operação ${operationToDelete.id} foi removida.`,
-    });
-    setOperationToDelete(null);
+    try {
+        await deleteOperation(operationToDelete.id);
+        toast({
+            variant: "destructive",
+            title: "Operação Apagada!",
+            description: `A operação ${operationToDelete.id} foi removida.`,
+        });
+        fetchOperations(); // Refresh data
+    } catch (error) {
+        console.error("Error deleting operation: ", error);
+        toast({ variant: 'destructive', title: 'Erro ao apagar operação' });
+    } finally {
+        setOperationToDelete(null);
+    }
   };
 
   const onDialogChange = (isOpen: boolean) => {
@@ -170,6 +166,11 @@ export default function OperationsDashboard() {
               </div>
           </CardHeader>
           <CardContent>
+            {isLoading ? (
+                <div className="flex justify-center items-center h-48">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            ) : (
               <Table>
                   <TableHeader>
                       <TableRow>
@@ -183,9 +184,9 @@ export default function OperationsDashboard() {
                       </TableRow>
                   </TableHeader>
                   <TableBody>
-                      {filteredOperations.map(op => (
+                      {filteredOperations.length > 0 ? filteredOperations.map(op => (
                           <TableRow key={op.id}>
-                              <TableCell className="font-medium">{op.id}</TableCell>
+                              <TableCell className="font-medium">{op.id.substring(0, 6)}...</TableCell>
                               <TableCell>{op.customer}</TableCell>
                               <TableCell className='capitalize'>{op.operationType}</TableCell>
                               <TableCell>{op.modality}</TableCell>
@@ -206,9 +207,14 @@ export default function OperationsDashboard() {
                                   </div>
                               </TableCell>
                           </TableRow>
-                      ))}
+                      )) : (
+                        <TableRow>
+                            <TableCell colSpan={7} className="text-center h-24">Nenhuma operação encontrada.</TableCell>
+                        </TableRow>
+                      )}
                   </TableBody>
               </Table>
+            )}
           </CardContent>
       </Card>
       <AlertDialog open={!!operationToDelete} onOpenChange={(isOpen) => !isOpen && setOperationToDelete(null)}>
