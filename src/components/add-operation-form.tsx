@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -330,12 +331,12 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                     {otcIndicators.map((indicator) => (
                         <div className="flex items-center space-x-2" key={indicator}>
                             <RadioGroupItem value={indicator} id={indicator} />
-                            <label htmlFor={indicator}>{indicator}</label>
+                            <Label htmlFor={indicator} className="font-normal">{indicator}</Label>
                         </div>
                     ))}
                     <div className="flex items-center space-x-2">
                         <RadioGroupItem value="custom" id="custom" />
-                        <label htmlFor="custom">Outro</label>
+                        <Label htmlFor="custom" className="font-normal">Outro</Label>
                     </div>
                 </RadioGroup>
                 {otcIndicator === 'custom' && (
@@ -368,9 +369,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               {cambioProviders.map(provider => (
                 <div key={provider}>
                     <RadioGroupItem value={provider} id={provider} className="peer sr-only"/>
-                    <label htmlFor={provider} className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                    <Label htmlFor={provider} className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary font-normal cursor-pointer">
                         {provider}
-                    </label>
+                    </Label>
                 </div>
               ))}
             </RadioGroup>
