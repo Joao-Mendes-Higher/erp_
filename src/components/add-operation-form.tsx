@@ -79,7 +79,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   const form = useForm<DetailsFormData>({
     resolver: zodResolver(detailsSchema),
-    defaultValues,
+    defaultValues: defaultFormValues,
   });
 
   useEffect(() => {
@@ -105,7 +105,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setOtcCustomIndicator('');
       setCambioProvider('');
     }
-  }, [operationToEdit, form.reset]);
+  }, [operationToEdit, form]);
 
   const watchClientRate = form.watch("clientRate");
   const watchLevelingRate = form.watch("levelingRate");
