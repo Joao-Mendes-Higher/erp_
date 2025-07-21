@@ -2,18 +2,13 @@
 import { initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-// ATENÇÃO: Substitua os valores abaixo pelas credenciais do seu projeto Firebase.
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_AUTH_DOMAIN",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_STORAGE_BUCKET",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyAjbHMk8YtpxWb5GV96CbVOxODQDMHdees",
+  authDomain: "erp---setores.firebaseapp.com",
+  projectId: "erp---setores",
+  storageBucket: "erp---setores.firebasestorage.app",
+  messagingSenderId: "946086367547",
+  appId: "1:946086367547:web:66fb6a7a1d827129a9671e"
 };
 
 // Initialize Firebase
