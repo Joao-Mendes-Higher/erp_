@@ -1,7 +1,12 @@
-# Higher
+# ERP de operações de mesa
 
-This is a Next.js ERP starter created in Firebase Studio.
+Essa aplicação tem a ideia de facilitar e manter as informações de forma mais concisa.
 
-This application allows users to access role-based dashboards for Financial and Operational sectors after a secure login.
+## Dependências
 
-To get started, take a look at `src/app/page.tsx`.
+```bash
+npm install
+```
+
+## Melhorias
+Para melhorar a aplicação estamos trabalhando na visão do financeiro para entender sobre os calculos feitos pelo mesmo.

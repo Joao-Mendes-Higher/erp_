@@ -1,8 +1,11 @@
 export type Operation = {
   id: string;
-  cnpj: string;
   date: Date;
+  flow: 'D0' | 'D1' | 'D2';
+  time: string;
   companyName: string;
+  cnpj: string;
+  compliceConfirmed: boolean;
   operationType: 'entrada' | 'saida';
   currency: string;
   currencyValue: number;
@@ -12,7 +15,6 @@ export type Operation = {
   spreadPercent: number;
   spreadBRL: number;
   fee: number;
-  flow: 'D0' | 'D1' | 'D2';
   bank: string;
   salesperson: string;
   modality: 'OTC' | 'Câmbio';

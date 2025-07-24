@@ -1,10 +1,12 @@
-import { notFound } from 'next/navigation';
-import DashboardHeader from '@/components/dashboard-header';
-import FinanceDashboard from '@/components/finance-dashboard';
-import OperationsDashboard from '@/components/operations-dashboard';
+import DashboardHeader from "@/components/dashboard-header";
+import FinanceDashboard from "@/components/finance/finance-dashboard";
+import OperationsDashboard from "@/components/operation/operations-dashboard";
+import { notFound } from "next/navigation";
 
-export default function DashboardPage({ params }: { params: { sector: string } }) {
-  const { sector } = params;
+export const dynamic = 'force-dynamic';
+
+export default async function DashboardPage({ params }: { params: Promise<{ sector: string }> }) {
+  const { sector } = await params;
 
   if (sector !== 'financeiro' && sector !== 'operacional') {
     notFound();

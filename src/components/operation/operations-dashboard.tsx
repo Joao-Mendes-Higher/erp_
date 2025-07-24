@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { PlusCircle, Pencil, Trash2, Search, Loader2 } from 'lucide-react';
+import { PlusCircle, Pencil, Trash2, Search, Loader2, TrendingUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { AddOperationForm } from './add-operation-form';
+import MetricCard from '@/components/metric-card';
 import type { Operation } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { getOperations, addOperation, updateOperation, deleteOperation } from '@/services/operationService';
@@ -118,6 +119,14 @@ export default function OperationsDashboard() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          title="Total de Operações"
+          value={isLoading ? "---" : operations.length.toString()}
+          icon={TrendingUp}
+        />
+      </div>
+      
       <Card>
           <CardHeader>
               <div className="flex flex-row items-center justify-between">
