@@ -9,4 +9,15 @@ npm install
 ```
 
 ## Melhorias
-Para melhorar a aplicação estamos trabalhando na visão do financeiro para entender sobre os calculos feitos pelo mesmo.
+
+### Visão operação
+
+- Consumir API Binance e BACEN
+
+### Visão financeiro
+
+- Repasse é do indicador
+
+- Calculo do IOF e Imposto (Câmbio e Crypto tem diferença)
+
+- Exportação PDF para cliente e declaração. JSON
