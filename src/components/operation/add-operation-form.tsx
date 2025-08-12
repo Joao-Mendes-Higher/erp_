@@ -22,10 +22,22 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import type { Operation } from '@/lib/types';
-import { exchangeRateService, type ExchangeRate } from '@/services/exchangeRateService';
+import type { ExchangeRate } from '@/types/common.types';
+import { exchangeRateService } from '@/services/exchangeRateService';
 
-// Função para criar schema dinâmico com validação de valor mínimo
-const createDetailsSchema = (getMinValue: (currency: string) => number) => z.object({
+function formatCNPJ(rawValue: string): string {
+  const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 14);
+  const len = digitsOnly.length;
+  if (len === 0) return '';
+  if (len <= 2) return digitsOnly;
+  if (len <= 5) return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2)}`;
+  if (len <= 8) return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2, 5)}.${digitsOnly.slice(5)}`;
+  if (len <= 12) return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2, 5)}.${digitsOnly.slice(5, 8)}/${digitsOnly.slice(8)}`;
+  return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2, 5)}.${digitsOnly.slice(5, 8)}/${digitsOnly.slice(8, 12)}-${digitsOnly.slice(12)}`;
+}
+
+// Schema simplificado sem validação dinâmica de valor mínimo
+const detailsSchema = z.object({
   date: z.date({ required_error: "A data é obrigatória." }),
   flow: z.enum(["D0", "D1", "D2"], { required_error: "O fluxo é obrigatório." }),
   time: z.string().min(1, "O horário é obrigatório."),
@@ -34,22 +46,16 @@ const createDetailsSchema = (getMinValue: (currency: string) => number) => z.obj
   compliceConfirmed: z.boolean(),
   operationType: z.enum(["entrada", "saida"], { required_error: "O tipo de operação é obrigatório." }),
   currency: z.string().min(1, "A moeda é obrigatória."),
-  currencyValue: z.coerce.number().positive("O valor deve ser positivo."),
-  brlValue: z.coerce.number().positive("O valor deve ser positivo."),
+  currencyValue: z.coerce.number().min(0, "O valor deve ser positivo."),
+  brlValue: z.coerce.number().min(0, "O valor deve ser positivo."),
   levelingRate: z.coerce.number().positive("A taxa deve ser positiva."),
   clientRate: z.coerce.number().positive("A taxa deve ser positiva."),
   fee: z.coerce.number().min(0, "A tarifa não pode ser negativa.").default(0),
   bank: z.string().min(1, "O banco/corretora é obrigatório."),
   salesperson: z.string().min(1, "O nome do comercial é obrigatório."),
-}).refine((data) => {
-  const minValue = getMinValue(data.currency);
-  return data.currencyValue >= minValue;
-}, (data) => ({
-  message: `O valor mínimo para ${data.currency} é ${getMinValue(data.currency).toLocaleString('pt-BR')} (equivalente a USD 5.000)`,
-  path: ["currencyValue"]
-}));
+});
 
-type DetailsFormData = z.infer<ReturnType<typeof createDetailsSchema>>;
+type DetailsFormData = z.infer<typeof detailsSchema>;
 
 interface AddOperationFormProps {
   onSaveOperation: (operation: Omit<Operation, 'id'>, id?: string) => void;
@@ -63,21 +69,21 @@ const otcIndicators = ["IZI PAY", "PERSONAL", "NTX"];
 const USD_MINIMUM = 5000;
 
 const defaultFormValues = {
-    date: new Date(),
-    flow: 'D0' as 'D0' | 'D1' | 'D2',
-    time: '',
-    companyName: '',
-    cnpj: '',
-    compliceConfirmed: false,
-    salesperson: '',
-    operationType: 'entrada' as 'entrada' | 'saida',
-    currency: 'USD',
-    currencyValue: USD_MINIMUM, // Será ajustado dinamicamente para cada moeda
-    brlValue: 0,
-    bank: '',
-    levelingRate: 0,
-    clientRate: 0,
-    fee: 0,
+  date: new Date(),
+  flow: undefined as 'D0' | 'D1' | 'D2' | undefined,
+  time: '',
+  companyName: '',
+  cnpj: '',
+  compliceConfirmed: false,
+  salesperson: '',
+  operationType: undefined as 'entrada' | 'saida' | undefined,
+  currency: '',
+  currencyValue: 0,
+  brlValue: 0,
+  bank: '',
+  levelingRate: 0,
+  clientRate: 0,
+  fee: 0,
 };
 
 
@@ -91,7 +97,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [otcCustomIndicator, setOtcCustomIndicator] = useState<string>('');
   const [cambioProvider, setCambioProvider] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
-  
+
   // Estados para cotações em tempo real
   const [exchangeRates, setExchangeRates] = useState<Map<string, ExchangeRate>>(new Map());
   const [isLoadingRates, setIsLoadingRates] = useState(false);
@@ -102,15 +108,17 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   // Funções para cotações
   const fetchExchangeRates = useCallback(async () => {
-    if (isLoadingRates) return; // Evita múltiplas chamadas simultâneas
-    
+    // Evita múltiplas chamadas simultâneas ou chamadas muito frequentes
+    if (isLoadingRates) return;
+    if (lastRateUpdate && Date.now() - lastRateUpdate.getTime() < 5000) return;
+
     setIsLoadingRates(true);
     try {
       const rates = await exchangeRateService.getAllRates();
-      
+
       if (rates.size === 0) {
         // Se não conseguir buscar, usa valores fallback
-        const fallbackRates = exchangeRateService.getFallbackRates();
+        const fallbackRates = await exchangeRateService.getFallbackRates();
         setExchangeRates(fallbackRates);
         toast({
           variant: "destructive",
@@ -120,14 +128,10 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       } else {
         setExchangeRates(rates);
         setLastRateUpdate(new Date());
-        toast({
-          title: "Cotações Atualizadas",
-          description: `${rates.size} moedas atualizadas com sucesso.`
-        });
       }
     } catch (error) {
       console.error('Erro ao buscar cotações:', error);
-      const fallbackRates = exchangeRateService.getFallbackRates();
+      const fallbackRates = await exchangeRateService.getFallbackRates();
       setExchangeRates(fallbackRates);
       toast({
         variant: "destructive",
@@ -142,15 +146,15 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const getMinimumValue = useCallback((currency: string): number => {
     const rate = exchangeRates.get(currency);
     if (!rate) return USD_MINIMUM;
-    
+
     if (currency === 'USD' || currency === 'USDT') {
       return USD_MINIMUM;
     }
-    
+
     // Converte USD 5000 para a moeda específica
     if (rate.rateToUSD > 0) {
       const minValue = USD_MINIMUM / rate.rateToUSD;
-      
+
       // Formata conforme o tipo de moeda
       if (currency === 'BTC') {
         return Math.round(minValue * 100000000) / 100000000; // 8 decimais para BTC
@@ -160,16 +164,16 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         return Math.round(minValue * 100) / 100; // 2 decimais para outras moedas
       }
     }
-    
+
     return USD_MINIMUM;
   }, [exchangeRates]);
 
   const getUSDValue = useCallback((currency: string, amount: number): number => {
     if (currency === 'USD') return amount;
-    
+
     const rate = exchangeRates.get(currency);
     if (!rate || amount <= 0) return 0;
-    
+
     // Usa mais precisão para cálculos USD (6 decimais)
     return Math.round((amount * rate.rateToUSD) * 1000000) / 1000000;
   }, [exchangeRates]);
@@ -177,32 +181,58 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const getBRLValue = useCallback((currency: string, amount: number): number => {
     const rate = exchangeRates.get(currency);
     if (!rate || amount <= 0) return 0;
-    
+
     return Math.round((amount * rate.rateToBRL) * 100) / 100;
   }, [exchangeRates]);
 
-  const detailsSchema = createDetailsSchema(getMinimumValue);
-  
   const form = useForm<DetailsFormData>({
     resolver: zodResolver(detailsSchema),
     defaultValues: defaultFormValues,
   });
 
+  const watchClientRate = form.watch("clientRate");
+  const watchLevelingRate = form.watch("levelingRate");
+  const watchCurrencyValue = form.watch("currencyValue");
+  const watchCurrency = form.watch("currency");
+  const watchCompliceConfirmed = form.watch("compliceConfirmed");
+
   // Inicialização: carrega valores fallback primeiro, depois tenta buscar cotações reais
   useEffect(() => {
     if (!isInitialized) {
-      // Carrega valores fallback imediatamente
-      const fallbackRates = exchangeRateService.getFallbackRates();
-      setExchangeRates(fallbackRates);
-      setIsInitialized(true);
-      
-      // Tenta buscar cotações reais após um pequeno delay
-      const timer = setTimeout(() => {
-        fetchExchangeRates();
-      }, 500);
-      
-      return () => clearTimeout(timer);
+      const initializeRates = async () => {
+        try {
+          // Carrega valores fallback imediatamente
+          const fallbackRates = await exchangeRateService.getFallbackRates();
+          setExchangeRates(fallbackRates);
+          setIsInitialized(true);
+
+          // Tenta buscar cotações reais após um pequeno delay
+          const timer = setTimeout(() => {
+            fetchExchangeRates();
+          }, 500);
+
+          return () => clearTimeout(timer);
+        } catch (error) {
+          console.error('Erro ao inicializar cotações:', error);
+          // Se falhar, pelo menos marca como inicializado para não travar
+          setIsInitialized(true);
+        }
+      };
+
+      initializeRates();
     }
+  }, [isInitialized, fetchExchangeRates]);
+
+  // Atualização automática a cada 15 segundos (reduz carga e respeita visibilidade da aba)
+  useEffect(() => {
+    if (!isInitialized) return;
+
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchExchangeRates();
+    }, 15000); // 15 segundos
+
+    return () => clearInterval(interval);
   }, [isInitialized, fetchExchangeRates]);
 
   useEffect(() => {
@@ -212,14 +242,14 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         date: new Date(operationToEdit.date),
         time: operationToEdit.time || '',
         compliceConfirmed: operationToEdit.compliceConfirmed || false,
-        brlValue: operationToEdit.brlValue, // Mantém valor original ao editar
+        brlValue: operationToEdit.brlValue,
       });
       setModality(operationToEdit.modality);
       setOtcType(operationToEdit.otcType || null);
       setOtcRate(operationToEdit.otcRate?.toString() || '');
       setOtcIndicator(operationToEdit.otcIndicator || '');
       setCambioProvider(operationToEdit.cambioProvider || '');
-      setStep(1); 
+      setStep(1);
     } else {
       form.reset(defaultFormValues);
       setStep(1);
@@ -233,39 +263,53 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     }
   }, [operationToEdit, form]);
 
-  const watchClientRate = form.watch("clientRate");
-  const watchLevelingRate = form.watch("levelingRate");
-  const watchCurrencyValue = form.watch("currencyValue");
-  const watchCurrency = form.watch("currency");
-
-  const [spreadPercent, setSpreadPercent] = useState(0);
+  const [spreadAbsolute, setSpreadAbsolute] = useState(0);
   const [spreadBRL, setSpreadBRL] = useState(0);
 
+  // Atualizar cotações quando a moeda mudar (com debounce e só USD/EUR)
   useEffect(() => {
-    if (watchClientRate > 0 && watchLevelingRate > 0) {
-      const newSpreadPercent = ((watchClientRate - watchLevelingRate) / watchLevelingRate) * 100;
-      setSpreadPercent(newSpreadPercent);
-      if(watchCurrencyValue > 0) {
-        const newSpreadBRL = (watchClientRate - watchLevelingRate) * watchCurrencyValue;
-        setSpreadBRL(newSpreadBRL);
-      }
+    if (!isInitialized || !watchCurrency) return;
+    const fiat = ['USD', 'EUR', 'AED', 'GBP', 'CHF', 'CAD'];
+    if (!fiat.includes(watchCurrency)) return;
+    const t = setTimeout(() => fetchExchangeRates(), 600);
+    return () => clearTimeout(t);
+  }, [watchCurrency, isInitialized, fetchExchangeRates]);
+
+  useEffect(() => {
+    if (watchClientRate > 0 && watchLevelingRate > 0 && watchCurrencyValue > 0) {
+      // Calcular spread absoluto (diferença das taxas)
+      const newSpreadAbsolute = watchClientRate - watchLevelingRate;
+      setSpreadAbsolute(newSpreadAbsolute);
+
+      // Calcular spread em BRL baseado no valor da operação
+      // Primeiro converte o valor da moeda para BRL
+      const brlValue = getBRLValue(watchCurrency || 'USD', watchCurrencyValue);
+      // Depois aplica a diferença das taxas sobre esse valor BRL
+      const newSpreadBRL = newSpreadAbsolute * brlValue;
+      setSpreadBRL(newSpreadBRL);
     } else {
-      setSpreadPercent(0);
+      setSpreadAbsolute(0);
       setSpreadBRL(0);
     }
-  }, [watchClientRate, watchLevelingRate, watchCurrencyValue]);
+  }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchCurrency, getBRLValue]);
 
-  // Atualiza valor mínimo quando a moeda muda (apenas para novas operações)
-  useEffect(() => {
-    if (watchCurrency && !operationToEdit && exchangeRates.size > 0 && isInitialized) {
-      const minValue = getMinimumValue(watchCurrency);
-      // Sempre define o valor mínimo ao trocar de moeda
-      form.setValue("currencyValue", minValue);
-    }
-  }, [watchCurrency, operationToEdit, exchangeRates.size, isInitialized, getMinimumValue, form]);
+
 
   const handleDetailsSubmit = (data: DetailsFormData) => {
-    setDetailsData(data);
+    // Validação manual do valor mínimo
+    const minValue = getMinimumValue(data.currency);
+    if (data.currencyValue < minValue) {
+      form.setError("currencyValue", {
+        message: `O valor mínimo para ${data.currency} é ${minValue.toLocaleString('pt-BR')} (equivalente a USD 5.000)`
+      });
+      return;
+    }
+
+    // Calcular valor BRL no momento do submit
+    const brlValue = getBRLValue(data.currency, data.currencyValue);
+    const finalData = { ...data, brlValue };
+
+    setDetailsData(finalData);
     setStep(2);
   };
 
@@ -286,12 +330,12 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const handleOtcIndicadorSubmit = () => {
     const finalIndicator = otcIndicator === 'custom' ? otcCustomIndicator : otcIndicator;
     if (!finalIndicator) {
-        toast({ variant: "destructive", title: "Indicador inválido", description: "Por favor, selecione ou insira um indicador." });
-        return;
+      toast({ variant: "destructive", title: "Indicador inválido", description: "Por favor, selecione ou insira um indicador." });
+      return;
     }
-     if (!otcRate || parseFloat(otcRate) <= 0) {
-        toast({ variant: "destructive", title: "Taxa inválida", description: "A porcentagem de repasse deve ser um valor positivo." });
-        return;
+    if (!otcRate || parseFloat(otcRate) <= 0) {
+      toast({ variant: "destructive", title: "Taxa inválida", description: "A porcentagem de repasse deve ser um valor positivo." });
+      return;
     }
     handleSubmitOperation();
   }
@@ -310,360 +354,313 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     let finalOtcIndicator = '';
 
     if (modality === 'Câmbio' && finalProvider) {
-        const match = finalProvider.match(/(\d+)\s*%/);
-        if (match) {
-            operationRepasse = parseInt(match[1], 10);
-        }
+      const match = finalProvider.match(/(\d+)\s*%/);
+      if (match) {
+        operationRepasse = parseInt(match[1], 10);
+      }
     } else if (modality === 'OTC' && otcType === 'Indicador') {
-        operationRepasse = otcRate ? parseFloat(otcRate) : 0;
-        finalOtcIndicator = otcIndicator === 'custom' ? otcCustomIndicator : otcIndicator;
+      operationRepasse = otcRate ? parseFloat(otcRate) : 0;
+      finalOtcIndicator = otcIndicator === 'custom' ? otcCustomIndicator : otcIndicator;
     }
 
+    // Calcular valores para a operação
+    const usdValue = getUSDValue(detailsData.currency, detailsData.currencyValue);
+    const brlValue = getBRLValue(detailsData.currency, detailsData.currencyValue);
+
+    const operationStatus = detailsData.compliceConfirmed ? 'Concluída' : 'Stand by';
+
     const finalOperation: Omit<Operation, 'id'> = {
-        ...detailsData,
-        spreadPercent,
-        spreadBRL,
-        modality,
-        otcType,
-        otcRate: otcRate ? parseFloat(otcRate) : undefined,
-        otcIndicator: finalOtcIndicator,
-        cambioProvider: finalProvider,
-        status: 'Concluída',
-        customer: detailsData.companyName,
-        amount: `R$ ${detailsData.brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-        repasse: operationRepasse,
+      ...detailsData,
+      brlValue, // Valor em BRL para referência
+      spreadPercent: spreadAbsolute, // Agora é spread absoluto
+      spreadBRL, // Spread em BRL
+      modality,
+      otcType,
+      otcRate: otcRate ? parseFloat(otcRate) : undefined,
+      otcIndicator: finalOtcIndicator,
+      cambioProvider: finalProvider,
+      status: operationStatus,
+      customer: detailsData.companyName,
+      amount: `US$ ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / R$ ${brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      repasse: operationRepasse,
     };
 
     setTimeout(() => {
-        onSaveOperation(finalOperation, operationToEdit?.id);
-        setIsLoading(false);
+      onSaveOperation(finalOperation, operationToEdit?.id);
+      setIsLoading(false);
     }, 1000);
   };
-  
+
   const goBack = () => {
     if (step > 1) {
-        if(step === 3 && modality === 'OTC' && otcType === 'Indicador') {
-          setOtcType(null);
-          return;
-        }
-        setStep(step - 1)
+      if (step === 3 && modality === 'OTC' && otcType === 'Indicador') {
+        setOtcType(null);
+        return;
+      }
+      setStep(step - 1)
     };
   }
 
   return (
     <div className="p-1">
       {isLoading && <div className="absolute inset-0 bg-white/80 z-50 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>}
-      
+
       {step > 1 && (
         <Button variant="ghost" onClick={goBack} className="mb-4">
-            <ArrowLeft className="mr-2 h-4 w-4"/> Voltar
+          <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
         </Button>
       )}
 
       {step === 1 && (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleDetailsSubmit)} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <FormField control={form.control} name="date" render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                            <FormLabel>Data</FormLabel>
-                            <Popover>
-                                <PopoverTrigger asChild><FormControl>
-                                    <Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                                        {field.value ? format(field.value, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}
-                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                    </Button>
-                                </FormControl></PopoverTrigger>
-                                <PopoverContent className="w-auto p-0" align="start">
-                                    <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus locale={ptBR}/>
-                                </PopoverContent>
-                            </Popover>
-                            <FormMessage />
-                        </FormItem>
-                    )}/>
-                    <FormField control={form.control} name="flow" render={({ field }) => (
-                         <FormItem><FormLabel>Fluxo</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl><SelectTrigger><SelectValue placeholder="Selecione o fluxo" /></SelectTrigger></FormControl>
-                            <SelectContent><SelectItem value="D0">D0</SelectItem><SelectItem value="D1">D1</SelectItem><SelectItem value="D2">D2</SelectItem></SelectContent>
-                        </Select><FormMessage /></FormItem>
-                    )}/>
-                    <FormField control={form.control} name="time" render={({ field }) => (
-                        <FormItem><FormLabel>Horário</FormLabel><FormControl><Input type="time" placeholder="09:00" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
-                    <FormField control={form.control} name="companyName" render={({ field }) => (
-                        <FormItem><FormLabel>Nome da Empresa</FormLabel><FormControl><Input placeholder="Ex: Acme Inc" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
-                    <FormField control={form.control} name="cnpj" render={({ field }) => (
-                        <FormItem><FormLabel>CNPJ</FormLabel><FormControl><Input placeholder="00.000.000/0000-00" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
-                    <FormField control={form.control} name="compliceConfirmed" render={({ field }) => (
-                        <FormItem className="space-y-3"><FormLabel>Complice Confirmado</FormLabel><FormControl>
-                            <RadioGroup onValueChange={(value) => field.onChange(value === 'true')} value={field.value ? 'true' : 'false'} className="flex items-center space-x-4">
-                                <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="true" /></FormControl><FormLabel className="font-normal">Sim</FormLabel></FormItem>
-                                <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="false" /></FormControl><FormLabel className="font-normal">Não</FormLabel></FormItem>
-                            </RadioGroup>
-                        </FormControl><FormMessage /></FormItem>
-                    )}/>
-                    <FormField control={form.control} name="salesperson" render={({ field }) => (
-                        <FormItem><FormLabel>Comercial</FormLabel><FormControl><Input placeholder="Ex: João Silva" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
-                    <FormField control={form.control} name="operationType" render={({ field }) => (
-                        <FormItem className="space-y-3"><FormLabel>Tipo de Operação da Moeda</FormLabel><FormControl>
-                            <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center space-x-4">
-                                <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="entrada" /></FormControl><FormLabel className="font-normal">Entrada da Moeda</FormLabel></FormItem>
-                                <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="saida" /></FormControl><FormLabel className="font-normal">Saída da Moeda</FormLabel></FormItem>
-                            </RadioGroup>
-                        </FormControl><FormMessage /></FormItem>
-                    )}/>
-                     <FormField control={form.control} name="currency" render={({ field }) => (
-                        <FormItem><FormLabel>Moeda Negociada</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl><SelectTrigger><SelectValue placeholder="Selecione a moeda" /></SelectTrigger></FormControl>
-                            <SelectContent>
-                                <SelectItem value="USDT">USDT - Tether USD</SelectItem>
-                                <SelectItem value="BTC">BTC - Bitcoin</SelectItem>
-                                <SelectItem value="TRX">TRX - Tron</SelectItem>
-                                <SelectItem value="USD">USD - Dólar Americano</SelectItem>
-                                <SelectItem value="EUR">EUR - Euro</SelectItem>
-                                <SelectItem value="AED">AED - Dirham dos Emirados Árabes Unidos</SelectItem>
-                            </SelectContent>
-                        </Select><FormMessage /></FormItem>
-                    )}/>
-                </div>
-                
-                <Alert className="my-4">
-                    <Info className="h-4 w-4" />
-                    <AlertDescription>
-                        <div className="space-y-2">
-                            <div>
-                                <strong>Importante:</strong> Se a operação for de <strong>entrada</strong> da moeda selecionada, automaticamente será uma <strong>saída de BRL</strong>. 
-                                Se for <strong>saída</strong> da moeda selecionada, será uma <strong>entrada de BRL</strong>.
-                            </div>
-                            <div className="flex items-center gap-2 text-sm">
-                                <span className={`inline-block w-2 h-2 rounded-full ${
-                                    exchangeRates.size > 0 
-                                        ? (Array.from(exchangeRates.values()).some(rate => rate.source === 'binance' || rate.source === 'coingecko') 
-                                            ? 'bg-green-500' // Verde se tem dados em tempo real
-                                            : 'bg-orange-500') // Laranja se só tem BACEN/fallback
-                                        : 'bg-yellow-500' // Amarelo se carregando
-                                }`}></span>
-                                <span>
-                                    {exchangeRates.size > 0 
-                                        ? `${Array.from(exchangeRates.values()).some(rate => rate.source === 'binance' || rate.source === 'coingecko') 
-                                            ? 'Cotações em tempo real' 
-                                            : 'Cotações aproximadas'} (${exchangeRates.size} moedas)`
-                                        : 'Carregando cotações...'}
-                                </span>
-                                {lastRateUpdate && (
-                                    <span className="text-muted-foreground">
-                                        • Última atualização: {format(lastRateUpdate, 'HH:mm:ss', { locale: ptBR })}
-                                    </span>
-                                )}
-                            </div>
-                        </div>
-                    </AlertDescription>
-                </Alert>
+          <form onSubmit={form.handleSubmit(handleDetailsSubmit)} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <FormField control={form.control} name="date" render={({ field }) => (
+                <FormItem className="flex flex-col">
+                  <FormLabel>Data</FormLabel>
+                  <Popover>
+                    <PopoverTrigger asChild><FormControl>
+                      <Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                        {field.value ? format(field.value, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}
+                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                      </Button>
+                    </FormControl></PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus locale={ptBR} />
+                    </PopoverContent>
+                  </Popover>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="flow" render={({ field }) => (
+                <FormItem><FormLabel>Fluxo</FormLabel><Select onValueChange={field.onChange} value={field.value}>
+                  <FormControl><SelectTrigger><SelectValue placeholder="Selecione o fluxo" /></SelectTrigger></FormControl>
+                  <SelectContent><SelectItem value="D0">D0</SelectItem><SelectItem value="D1">D1</SelectItem><SelectItem value="D2">D2</SelectItem></SelectContent>
+                </Select><FormMessage /></FormItem>
+              )} />
+              <FormField control={form.control} name="time" render={({ field }) => (
+                <FormItem><FormLabel>Horário</FormLabel><FormControl><Input type="time" placeholder="09:00" {...field} /></FormControl><FormMessage /></FormItem>
+              )} />
+              <FormField control={form.control} name="companyName" render={({ field }) => (
+                <FormItem><FormLabel>Nome da Empresa</FormLabel><FormControl><Input placeholder="Ex: Acme Inc" {...field} /></FormControl><FormMessage /></FormItem>
+              )} />
+              <FormField control={form.control} name="cnpj" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    CNPJ
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="00.000.000/0000-00"
+                      maxLength={18}
+                      value={field.value || ''}
+                      onChange={(e) => field.onChange(formatCNPJ(e.target.value))}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="compliceConfirmed" render={({ field }) => (
+                <FormItem className="space-y-3"><FormLabel>Complice Confirmado</FormLabel><FormControl>
+                  <RadioGroup onValueChange={(value) => field.onChange(value === 'true')} value={field.value ? 'true' : 'false'} className="flex items-center space-x-4">
+                    <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="true" /></FormControl><FormLabel className="font-normal">Sim</FormLabel></FormItem>
+                    <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="false" /></FormControl><FormLabel className="font-normal">Não</FormLabel></FormItem>
+                  </RadioGroup>
+                </FormControl><FormMessage /></FormItem>
+              )} />
+              <FormField control={form.control} name="salesperson" render={({ field }) => (
+                <FormItem><FormLabel>Comercial</FormLabel><FormControl><Input placeholder="Ex: João Silva" {...field} /></FormControl><FormMessage /></FormItem>
+              )} />
+              <FormField control={form.control} name="operationType" render={({ field }) => (
+                <FormItem className="space-y-3"><FormLabel>Tipo de Operação da Moeda</FormLabel><FormControl>
+                  <RadioGroup onValueChange={field.onChange} value={field.value} className="flex items-center space-x-4">
+                    <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="entrada" /></FormControl><FormLabel className="font-normal">Entrada da Moeda</FormLabel></FormItem>
+                    <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="saida" /></FormControl><FormLabel className="font-normal">Saída da Moeda</FormLabel></FormItem>
+                  </RadioGroup>
+                </FormControl><FormMessage /></FormItem>
+              )} />
+              <FormField control={form.control} name="currency" render={({ field }) => (
+                <FormItem><FormLabel>Moeda Negociada</FormLabel><Select onValueChange={field.onChange} value={field.value}>
+                  <FormControl><SelectTrigger><SelectValue placeholder="Selecione a moeda" /></SelectTrigger></FormControl>
+                  <SelectContent>
+                    <SelectItem value="USDT">USDT - Tether USD</SelectItem>
+                    <SelectItem value="BTC">BTC - Bitcoin</SelectItem>
+                    <SelectItem value="TRX">TRX - Tron</SelectItem>
+                    <SelectItem value="USD">USD - Dólar Americano</SelectItem>
+                    <SelectItem value="EUR">EUR - Euro</SelectItem>
+                    <SelectItem value="AED">AED - Dirham dos Emirados Árabes Unidos</SelectItem>
+                    <SelectItem value="GBP">GBP - Libra Esterlina</SelectItem>
+                    <SelectItem value="CHF">CHF - Franco Suíço</SelectItem>
+                    <SelectItem value="CAD">CAD - Dólar Canadense</SelectItem>
+                  </SelectContent>
+                </Select><FormMessage /></FormItem>
+              )} />
+            </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <FormField control={form.control} name="currencyValue" render={({ field }) => {
-                        const currentCurrency = watchCurrency || 'USD';
-                        const minValue = getMinimumValue(currentCurrency);
-                        const formattedMinValue = minValue.toLocaleString('pt-BR');
-                        
-                        return (
-                            <FormItem>
-                                <FormLabel>
-                                    Valor {currentCurrency} (mín. {formattedMinValue})
-                                    {isLoadingRates && <RefreshCw className="inline-block ml-2 h-3 w-3 animate-spin" />}
-                                </FormLabel>
-                                <FormControl>
-                                    <Input 
-                                        type="number" 
-                                        step={currentCurrency === 'BTC' ? '0.00000001' : currentCurrency === 'TRX' ? '1' : '0.01'}
-                                        placeholder={minValue.toString()} 
-                                        {...field} 
-                                    />
-                                </FormControl>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                    Equivalente ao mínimo de US$ 5.000
-                                </p>
-                                <FormMessage />
-                            </FormItem>
-                        );
-                    }}/>
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                            Conversões Automáticas
-                            {isLoadingRates && <RefreshCw className="inline-block ml-2 h-3 w-3 animate-spin" />}
-                        </label>
-                        
-                        {/* Conversão USD */}
-                        <div className="space-y-1">
-                            <label className="text-xs text-muted-foreground">Valor em USD</label>
-                            <Input 
-                                type="text" 
-                                placeholder="Calculado automaticamente"
-                                readOnly
-                                disabled
-                                className="bg-muted cursor-not-allowed opacity-60 text-sm"
-                                value={
-                                    watchCurrency && watchCurrencyValue > 0 
-                                        ? `US$ ${getUSDValue(watchCurrency, watchCurrencyValue).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                                        : ''
-                                }
-                            />
-                        </div>
-
-                        {/* Conversão BRL */}
-                        <div className="space-y-1">
-                            <label className="text-xs text-muted-foreground">Valor em BRL</label>
-                            <Input 
-                                type="text" 
-                                placeholder="Calculado automaticamente"
-                                readOnly
-                                disabled
-                                className="bg-muted cursor-not-allowed opacity-60 text-sm"
-                                value={
-                                    watchCurrency && watchCurrencyValue > 0 
-                                        ? `R$ ${getBRLValue(watchCurrency, watchCurrencyValue).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                                        : ''
-                                }
-                            />
-                        </div>
-                        
-                        <div className="flex justify-between items-center text-xs">
-                            <div className="space-y-1">
-                                {watchCurrency !== 'USD' && (
-                                    <p className="text-muted-foreground">
-                                        1 {watchCurrency} = US$ {(exchangeRates.get(watchCurrency || 'USD')?.rateToUSD || 1).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}
-                                        <span className="ml-2 text-xs opacity-70">
-                                            ({exchangeRates.get(watchCurrency || 'USD')?.source === 'binance' 
-                                                ? 'Binance' 
-                                                : exchangeRates.get(watchCurrency || 'USD')?.source === 'coingecko'
-                                                ? 'CoinGecko'
-                                                : exchangeRates.get(watchCurrency || 'USD')?.source === 'bacen'
-                                                ? 'BACEN'
-                                                : 'Fallback'})
-                                        </span>
-                                    </p>
-                                )}
-                                <p className="text-muted-foreground">
-                                    1 {watchCurrency || 'USD'} = R$ {(exchangeRates.get(watchCurrency || 'USD')?.rateToBRL || 5.20).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                                    <span className="ml-2 text-xs opacity-70">
-                                        ({exchangeRates.get(watchCurrency || 'USD')?.source === 'binance' 
-                                            ? 'Binance' 
-                                            : exchangeRates.get(watchCurrency || 'USD')?.source === 'coingecko'
-                                            ? 'CoinGecko'
-                                            : exchangeRates.get(watchCurrency || 'USD')?.source === 'bacen'
-                                            ? 'BACEN'
-                                            : 'Fallback'})
-                                    </span>
-                                </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                {lastRateUpdate && (
-                                    <p className="text-muted-foreground">
-                                        {format(lastRateUpdate, 'HH:mm', { locale: ptBR })}
-                                    </p>
-                                )}
-                                <Button 
-                                    type="button" 
-                                    variant="ghost" 
-                                    size="sm" 
-                                    onClick={() => {
-                                        if (!isLoadingRates) {
-                                            fetchExchangeRates();
-                                        }
-                                    }}
-                                    disabled={isLoadingRates}
-                                    className="h-6 px-2"
-                                    title="Atualizar cotações"
-                                >
-                                    <RefreshCw className={`h-3 w-3 ${isLoadingRates ? 'animate-spin' : ''}`} />
-                                </Button>
-                            </div>
-                        </div>
-
-                        <FormField control={form.control} name="brlValue" render={({ field }) => {
-                            // Atualiza valor hidden do formulário
-                            const currentCurrency = watchCurrency || 'USD';
-                            const currentValue = watchCurrencyValue || 0;
-                            const calculatedBrlValue = getBRLValue(currentCurrency, currentValue);
-                            
-                            if (calculatedBrlValue !== field.value && calculatedBrlValue >= 0) {
-                                field.onChange(calculatedBrlValue);
-                            }
-                            
-                            return <input type="hidden" {...field} />;
-                        }}/>
+            <Alert className="my-4">
+              <Info className="h-4 w-4" />
+              <AlertDescription>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <strong>Importante:</strong> <strong>Entrada de moedas estrangeiras</strong> → sua saída é <strong>BRL (Real)</strong>. <strong>Saída de BRL (Real)</strong> → para moeda estrangeira. Spread calculado em <strong>BRL</strong>.
                     </div>
-                    <FormField control={form.control} name="bank" render={({ field }) => (
-                       <FormItem><FormLabel>Banco/Corretora</FormLabel><FormControl><Input placeholder="Ex: Banco Top" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
-                     <FormField control={form.control} name="levelingRate" render={({ field }) => (
-                        <FormItem><FormLabel>Taxa Nivela</FormLabel><FormControl><Input type="number" step="0.0001" placeholder="5.12" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
-                    <FormField control={form.control} name="clientRate" render={({ field }) => (
-                        <FormItem><FormLabel>Taxa Cliente</FormLabel><FormControl><Input type="number" step="0.0001" placeholder="5.15" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
-                    <FormField control={form.control} name="fee" render={({ field }) => (
-                        <FormItem><FormLabel>Tarifa</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
-                    <div className="p-4 bg-muted/50 rounded-lg"><p className="text-sm font-medium">Spread %</p><p className="text-lg font-bold">{spreadPercent.toFixed(4)}%</p></div>
-                    <div className="p-4 bg-muted/50 rounded-lg"><p className="text-sm font-medium">Spread BRL</p><p className="text-lg font-bold">R$ {spreadBRL.toFixed(2)}</p></div>
+                  </div>
                 </div>
-                <div className="flex justify-end pt-4"><Button type="submit">Próximo</Button></div>
-            </form>
+              </AlertDescription>
+            </Alert>
+
+            {!watchCompliceConfirmed && (
+              <Alert variant="destructive" className="my-2">
+                <Info className="h-4 w-4" />
+                <AlertDescription>
+                  <div className="flex items-center justify-between">
+                    <div className="font-medium">Operação em Stand by</div>
+                    <div className="text-sm opacity-80">Aguardando confirmação do Complice</div>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-3">
+                <FormField control={form.control} name="currencyValue" render={({ field }) => {
+                  const currentCurrency = watchCurrency || 'USD';
+                  const minValue = getMinimumValue(currentCurrency);
+                  const formattedMinValue = minValue.toLocaleString('en-US');
+
+                  return (
+                    <FormItem>
+                      <FormLabel className="text-base font-medium inline-block w-full">
+                        Valor da Operação ({currentCurrency})
+                      </FormLabel>
+                      <FormControl>
+                        <input
+                          type="number"
+                          step={currentCurrency === 'BTC' ? '0.00000001' : currentCurrency === 'TRX' ? '1' : '0.01'}
+                          placeholder={`Mínimo: ${formattedMinValue} ${currentCurrency}`}
+                          className="text-2xl font-bold text-center text-green-600 h-[120px] w-full py-4 px-6 border border-gray-300 rounded"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }} />
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-base font-medium">Valor em BRL</label>
+
+                <div className="p-4 bg-muted/30 rounded-lg border-2 border-dashed border-muted-foreground/20 h-[120px] flex flex-col justify-center">
+                  <div className="text-2xl font-bold text-center text-green-600">
+                    {watchCurrency && watchCurrencyValue > 0
+                      ? `R$ ${getBRLValue(watchCurrency, watchCurrencyValue).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                      : 'R$ 0,00'}
+                  </div>
+                  {watchCurrency && (
+                    <div className="text-center text-sm text-muted-foreground mt-2">
+                      <>Taxa: 1 {watchCurrency} = R$ {(exchangeRates.get(watchCurrency)?.rateToBRL || 1).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}</>
+                    </div>
+                  )}
+                  {lastRateUpdate && (
+                    <div className="text-center text-xs text-muted-foreground mt-1">
+                      Atualizado: {format(lastRateUpdate, 'HH:mm:ss', { locale: ptBR })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Campo hidden para brlValue - atualizado no submit */}
+              <FormField control={form.control} name="brlValue" render={({ field }) => (
+                <input type="hidden" {...field} />
+              )} />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+              <FormField control={form.control} name="bank" render={({ field }) => (
+                <FormItem><FormLabel>Banco/Corretora</FormLabel><FormControl><Input placeholder="Ex: Banco Top" {...field} /></FormControl><FormMessage /></FormItem>
+              )} />
+              <FormField control={form.control} name="levelingRate" render={({ field }) => (
+                <FormItem><FormLabel>Taxa Nivela (BRL)</FormLabel><FormControl><Input type="number" step="0.0001" placeholder="5.6000" {...field} /></FormControl><FormMessage /></FormItem>
+              )} />
+              <FormField control={form.control} name="clientRate" render={({ field }) => (
+                <FormItem><FormLabel>Taxa Cliente (BRL)</FormLabel><FormControl><Input type="number" step="0.0001" placeholder="5.6500" {...field} /></FormControl><FormMessage /></FormItem>
+              )} />
+              <FormField control={form.control} name="fee" render={({ field }) => (
+                <FormItem><FormLabel>Tarifa (BRL)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>
+              )} />
+              <div className="col-span-full">
+                <div className="p-4 bg-muted/50 rounded-lg">
+                  <h4 className="font-semibold mb-3">Resumo do Spread (BRL)</h4>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Spread Valor Absoluto:</span>
+                      <p className="font-medium text-lg">{spreadAbsolute.toFixed(4)}</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Spread em BRL:</span>
+                      <p className="font-medium text-lg">R$ {spreadBRL.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end pt-4"><Button type="submit">Próximo</Button></div>
+          </form>
         </Form>
       )}
 
       {step === 2 && (
-         <Card className="text-center"><CardHeader>
-            <CardTitle>Escolha a Modalidade</CardTitle>
-            <CardDescription>Selecione o tipo de operação a ser registrada.</CardDescription>
-         </CardHeader><CardContent className="flex justify-center gap-4">
+        <Card className="text-center"><CardHeader>
+          <CardTitle>Escolha a Modalidade</CardTitle>
+          <CardDescription>Selecione o tipo de operação a ser registrada.</CardDescription>
+        </CardHeader><CardContent className="flex justify-center gap-4">
             <Button size="lg" onClick={() => selectModality('OTC')}>OTC</Button>
             <Button size="lg" onClick={() => selectModality('Câmbio')}>Câmbio</Button>
-         </CardContent></Card>
+          </CardContent></Card>
       )}
 
       {step === 3 && modality === 'OTC' && !otcType && (
-          <Card className="text-center"><CardHeader>
-            <CardTitle>Escolha o Tipo de OTC</CardTitle>
-          </CardHeader><CardContent className="flex justify-center gap-4">
+        <Card className="text-center"><CardHeader>
+          <CardTitle>Escolha o Tipo de OTC</CardTitle>
+        </CardHeader><CardContent className="flex justify-center gap-4">
             <Button size="lg" onClick={() => selectOtcType('Nativa Higher')}>Operação OTC Nativa Higher</Button>
             <Button size="lg" onClick={() => selectOtcType('Indicador')}>Operação OTC Indicador</Button>
           </CardContent></Card>
       )}
 
       {step === 3 && otcType === 'Indicador' && (
-          <Card><CardHeader>
-            <CardTitle>Operação OTC Indicador</CardTitle>
-            <CardDescription>Escolha um indicador e insira a porcentagem de repasse.</CardDescription>
-          </CardHeader><CardContent className="space-y-6">
+        <Card><CardHeader>
+          <CardTitle>Operação OTC Indicador</CardTitle>
+          <CardDescription>Escolha um indicador e insira a porcentagem de repasse.</CardDescription>
+        </CardHeader><CardContent className="space-y-6">
             <div>
-                <Label className="mb-2 block">Indicadores</Label>
-                <RadioGroup onValueChange={setOtcIndicator} value={otcIndicator} className="flex flex-col space-y-2">
-                    {otcIndicators.map((indicator) => (
-                        <div className="flex items-center space-x-2" key={indicator}>
-                            <RadioGroupItem value={indicator} id={indicator} />
-                            <Label htmlFor={indicator} className="font-normal">{indicator}</Label>
-                        </div>
-                    ))}
-                    <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="custom" id="custom" />
-                        <Label htmlFor="custom" className="font-normal">Outro</Label>
-                    </div>
-                </RadioGroup>
-                {otcIndicator === 'custom' && (
-                    <Input 
-                        className="mt-2"
-                        placeholder="Especifique o indicador"
-                        value={otcCustomIndicator}
-                        onChange={(e) => setOtcCustomIndicator(e.target.value)}
-                    />
-                )}
+              <Label className="mb-2 block">Indicadores</Label>
+              <RadioGroup onValueChange={setOtcIndicator} value={otcIndicator} className="flex flex-col space-y-2">
+                {otcIndicators.map((indicator) => (
+                  <div className="flex items-center space-x-2" key={indicator}>
+                    <RadioGroupItem value={indicator} id={indicator} />
+                    <Label htmlFor={indicator} className="font-normal">{indicator}</Label>
+                  </div>
+                ))}
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="custom" id="custom" />
+                  <Label htmlFor="custom" className="font-normal">Outro</Label>
+                </div>
+              </RadioGroup>
+              {otcIndicator === 'custom' && (
+                <Input
+                  className="mt-2"
+                  placeholder="Especifique o indicador"
+                  value={otcCustomIndicator}
+                  onChange={(e) => setOtcCustomIndicator(e.target.value)}
+                />
+              )}
             </div>
-            
+
             <div className="space-y-2">
               <Label htmlFor="otcRate">Porcentagem de Repasse (%)</Label>
               <Input id="otcRate" type="number" step="0.01" placeholder="Ex: 0.5" value={otcRate} onChange={e => setOtcRate(e.target.value)} />
@@ -676,17 +673,17 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       )}
 
       {step === 3 && modality === 'Câmbio' && (
-          <Card><CardHeader>
-            <CardTitle>Taxas de Câmbio</CardTitle>
-            <CardDescription>Selecione uma das taxas abaixo para finalizar a operação.</CardDescription>
-          </CardHeader><CardContent>
+        <Card><CardHeader>
+          <CardTitle>Taxas de Câmbio</CardTitle>
+          <CardDescription>Selecione uma das taxas abaixo para finalizar a operação.</CardDescription>
+        </CardHeader><CardContent>
             <RadioGroup onValueChange={handleCambioSubmit} className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {cambioProviders.map(provider => (
                 <div key={provider}>
-                    <RadioGroupItem value={provider} id={provider} className="peer sr-only"/>
-                    <Label htmlFor={provider} className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary font-normal cursor-pointer">
-                        {provider}
-                    </Label>
+                  <RadioGroupItem value={provider} id={provider} className="peer sr-only" />
+                  <Label htmlFor={provider} className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary font-normal cursor-pointer">
+                    {provider}
+                  </Label>
                 </div>
               ))}
             </RadioGroup>

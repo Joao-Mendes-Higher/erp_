@@ -1,36 +1,35 @@
-import { db } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, orderBy } from 'firebase/firestore';
 import type { Operation } from '@/lib/types';
 
-const operationsCollection = collection(db, 'operations');
-
-// Converte a data do Firestore (timestamp) para um objeto Date do JS.
-const fromFirestore = (doc: any): Operation => {
-    const data = doc.data();
-    return {
-        ...data,
-        id: doc.id,
-        date: data.date.toDate(),
-    };
-}
+const BASE_URL = '/api/operations';
 
 export const getOperations = async (): Promise<Operation[]> => {
-    const q = query(operationsCollection, orderBy('date', 'desc'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(fromFirestore);
+  const res = await fetch(BASE_URL, { cache: 'no-store' });
+  if (!res.ok) throw new Error('Falha ao buscar operações');
+  const data = await res.json();
+  return data.map((op: any) => ({ ...op, date: new Date(op.date) })) as Operation[];
 };
 
 export const addOperation = async (operationData: Omit<Operation, 'id'>): Promise<Operation> => {
-    const docRef = await addDoc(operationsCollection, operationData);
-    return { ...operationData, id: docRef.id };
+  const res = await fetch(BASE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(operationData),
+  });
+  if (!res.ok) throw new Error('Falha ao criar operação');
+  const created = await res.json();
+  return { ...created, date: new Date(created.date) } as Operation;
 };
 
 export const updateOperation = async (id: string, operationData: Partial<Omit<Operation, 'id'>>): Promise<void> => {
-    const operationDoc = doc(db, 'operations', id);
-    await updateDoc(operationDoc, operationData);
+  const res = await fetch(`${BASE_URL}/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(operationData),
+  });
+  if (!res.ok) throw new Error('Falha ao atualizar operação');
 };
 
 export const deleteOperation = async (id: string): Promise<void> => {
-    const operationDoc = doc(db, 'operations', id);
-    await deleteDoc(operationDoc);
+  const res = await fetch(`${BASE_URL}/${id}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error('Falha ao excluir operação');
 };

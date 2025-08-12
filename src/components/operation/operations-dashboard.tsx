@@ -28,7 +28,8 @@ import { getOperations, addOperation, updateOperation, deleteOperation } from '@
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
   'Concluída': 'default',
   'Processando': 'secondary',
-  'Pendente': 'destructive'
+  'Pendente': 'destructive',
+  'Stand by': 'secondary',
 };
 
 export default function OperationsDashboard() {
@@ -37,6 +38,7 @@ export default function OperationsDashboard() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [operationToEdit, setOperationToEdit] = useState<Operation | null>(null);
   const [operationToDelete, setOperationToDelete] = useState<Operation | null>(null);
+  const [operationToConfirm, setOperationToConfirm] = useState<Operation | null>(null);
   const [filterCnpj, setFilterCnpj] = useState('');
   const [filterCurrencyValue, setFilterCurrencyValue] = useState('');
   const { toast } = useToast();
@@ -84,6 +86,24 @@ export default function OperationsDashboard() {
 
   const handleDelete = (operation: Operation) => {
     setOperationToDelete(operation);
+  };
+
+  const handleConfirmStatus = (operation: Operation) => {
+    setOperationToConfirm(operation);
+  };
+
+  const confirmStatusChange = async () => {
+    if (!operationToConfirm) return;
+    try {
+      await updateOperation(operationToConfirm.id, { status: 'Concluída', compliceConfirmed: true });
+      toast({ title: 'Operação confirmada!', description: 'Status alterado para Concluída.' });
+      fetchOperations();
+    } catch (error) {
+      console.error('Error confirming operation: ', error);
+      toast({ variant: 'destructive', title: 'Erro ao confirmar operação' });
+    } finally {
+      setOperationToConfirm(null);
+    }
   };
 
   const confirmDelete = async () => {
@@ -187,21 +207,34 @@ export default function OperationsDashboard() {
                           <TableHead>Cliente</TableHead>
                           <TableHead>Tipo</TableHead>
                           <TableHead>Modalidade</TableHead>
-                          <TableHead>Valor</TableHead>
+                          <TableHead>Valor (BRL)</TableHead>
                           <TableHead>Status</TableHead>
                           <TableHead className="text-right">Ações</TableHead>
                       </TableRow>
                   </TableHeader>
                   <TableBody>
                       {filteredOperations.length > 0 ? filteredOperations.map(op => (
-                          <TableRow key={op.id}>
+                          <TableRow key={op.id} className={op.status === 'Stand by' ? 'bg-yellow-50/40' : ''}>
                               <TableCell className="font-medium">{op.id.substring(0, 6)}...</TableCell>
                               <TableCell>{op.customer}</TableCell>
                               <TableCell className='capitalize'>{op.operationType}</TableCell>
                               <TableCell>{op.modality}</TableCell>
-                              <TableCell>{op.amount}</TableCell>
+                              <TableCell>{op.brlValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</TableCell>
                               <TableCell>
-                                  <Badge variant={statusVariantMap[op.status] || 'default'} className="capitalize">{op.status}</Badge>
+                                  <div className="flex items-center gap-2">
+                                    {op.status === 'Stand by' ? (
+                                      <Badge
+                                        variant={statusVariantMap[op.status] || 'default'}
+                                        className="capitalize cursor-pointer"
+                                        onClick={() => handleConfirmStatus(op)}
+                                        title="Alterar para Concluída"
+                                      >
+                                        {op.status}
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant={statusVariantMap[op.status] || 'default'} className="capitalize">{op.status}</Badge>
+                                    )}
+                                  </div>
                               </TableCell>
                               <TableCell className="text-right">
                                   <div className="flex items-center justify-end gap-2">
@@ -226,6 +259,20 @@ export default function OperationsDashboard() {
             )}
           </CardContent>
       </Card>
+      <AlertDialog open={!!operationToConfirm} onOpenChange={(isOpen) => !isOpen && setOperationToConfirm(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Confirmar operação?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Deseja alterar o status desta operação para <span className="font-semibold">Concluída</span>?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={confirmStatusChange}>Confirmar</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!operationToDelete} onOpenChange={(isOpen) => !isOpen && setOperationToDelete(null)}>
         <AlertDialogContent>
             <AlertDialogHeader>

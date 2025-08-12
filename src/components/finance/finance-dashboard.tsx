@@ -22,7 +22,8 @@ import { getOperations, updateOperation } from '@/services/operationService';
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
   'Enviada': 'outline',
   'Modal Calculado': 'secondary',
-  'Concluída': 'default'
+  'Concluída': 'default',
+  'Stand by': 'secondary',
 };
 
 export default function FinanceDashboard() {
@@ -123,7 +124,7 @@ export default function FinanceDashboard() {
                           <div><p className="text-sm text-muted-foreground">Valor ({op.currency})</p><p>{op.currencyValue.toLocaleString('pt-BR')}</p></div>
                           <div><p className="text-sm text-muted-foreground">Valor (BRL)</p><p>{op.brlValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
                           <div><p className="text-sm text-muted-foreground">Taxa Cliente</p><p>{op.clientRate}</p></div>
-                          <div><p className="text-sm text-muted-foreground">Spread %</p><p>{op.spreadPercent.toFixed(4)}%</p></div>
+                          <div><p className="text-sm text-muted-foreground">Spread Absoluto</p><p>{op.spreadPercent.toFixed(4)}</p></div>
                           <div><p className="text-sm text-muted-foreground">Spread BRL</p><p>{op.spreadBRL.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
                           {op.modality === 'Câmbio' && <div><p className="text-sm text-muted-foreground">Provedor Câmbio</p><p>{op.cambioProvider}</p></div>}
                           {op.modality === 'OTC' && op.otcType === 'Indicador' && <div><p className="text-sm text-muted-foreground">Indicador OTC</p><p>{op.otcIndicator}</p></div>}
