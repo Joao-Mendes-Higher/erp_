@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import type { Operation } from '@/lib/types';
+import { getOperations } from '@/services/operationService';
 import type { ExchangeRate } from '@/types/common.types';
 import { exchangeRateService } from '@/services/exchangeRateService';
 
@@ -62,7 +63,7 @@ interface AddOperationFormProps {
   operationToEdit?: Operation | null;
 }
 
-const cambioProviders = ["BS2 70%", "MONEYCORP 70%", "TOPAZIO 70%", "OUROMINAS 70%", "AÇORIANA 70%", "TERRA INVESTIMENTOS 75%", "EFEX 100%", "BRAZA BANK 65%"];
+const cambioProviders = ["BS2 30%", "MONEYCORP 30%", "TOPAZIO 30%", "OUROMINAS 30%", "AÇORIANA 30%", "TERRA INVESTIMENTOS 25%", "EFEX 0%", "BRAZA BANK 35%", "OUREBANK 35%"];
 const otcIndicators = ["IZI PAY", "PERSONAL", "NTX"];
 
 // Valor mínimo base em USD
@@ -97,6 +98,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [otcCustomIndicator, setOtcCustomIndicator] = useState<string>('');
   const [cambioProvider, setCambioProvider] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
+  const [knownCompanies, setKnownCompanies] = useState<{ companyName: string; cnpj: string }[]>([]);
 
   // Estados para cotações em tempo real
   const [exchangeRates, setExchangeRates] = useState<Map<string, ExchangeRate>>(new Map());
@@ -142,6 +144,29 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setIsLoadingRates(false);
     }
   }, [isLoadingRates, toast]);
+
+  // Carrega empresas já usadas anteriormente (nome + CNPJ) para autocomplete
+  useEffect(() => {
+    const loadKnownCompanies = async () => {
+      try {
+        const ops = await getOperations();
+        const map = new Map<string, string>();
+        ops.forEach(op => {
+          const name = (op.companyName || op.customer || '').trim();
+          const cnpjValue = (op.cnpj || '').trim();
+          if (!name) return;
+          if (!map.has(name) && cnpjValue) {
+            map.set(name, cnpjValue);
+          }
+        });
+        const list = Array.from(map.entries()).map(([companyName, cnpj]) => ({ companyName, cnpj }));
+        setKnownCompanies(list);
+      } catch (e) {
+        console.warn('Falha ao carregar empresas conhecidas');
+      }
+    };
+    loadKnownCompanies();
+  }, []);
 
   const getMinimumValue = useCallback((currency: string): number => {
     const rate = exchangeRates.get(currency);
@@ -195,6 +220,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const watchCurrencyValue = form.watch("currencyValue");
   const watchCurrency = form.watch("currency");
   const watchCompliceConfirmed = form.watch("compliceConfirmed");
+  const watchOperationType = form.watch("operationType");
 
   // Inicialização: carrega valores fallback primeiro, depois tenta buscar cotações reais
   useEffect(() => {
@@ -269,7 +295,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   // Atualizar cotações quando a moeda mudar (com debounce e só USD/EUR)
   useEffect(() => {
     if (!isInitialized || !watchCurrency) return;
-    const fiat = ['USD', 'EUR', 'AED', 'GBP', 'CHF', 'CAD'];
+    const fiat = ['USD', 'EUR', 'AED', 'GBP', 'CHF', 'CAD', 'CNY', 'MXN', 'CLP'];
     if (!fiat.includes(watchCurrency)) return;
     const t = setTimeout(() => fetchExchangeRates(), 600);
     return () => clearTimeout(t);
@@ -277,21 +303,23 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   useEffect(() => {
     if (watchClientRate > 0 && watchLevelingRate > 0 && watchCurrencyValue > 0) {
-      // Calcular spread absoluto (diferença das taxas)
-      const newSpreadAbsolute = watchClientRate - watchLevelingRate;
+      // Regra de negócio do spread absoluto
+      // Entrada: Nivela - Cliente | Saída: Cliente - Nivela
+      const isEntrada = watchOperationType === 'entrada';
+      const newSpreadAbsolute = isEntrada
+        ? (watchLevelingRate - watchClientRate)
+        : (watchClientRate - watchLevelingRate);
       setSpreadAbsolute(newSpreadAbsolute);
 
-      // Calcular spread em BRL baseado no valor da operação
-      // Primeiro converte o valor da moeda para BRL
+      // Spread em BRL baseado no valor da operação
       const brlValue = getBRLValue(watchCurrency || 'USD', watchCurrencyValue);
-      // Depois aplica a diferença das taxas sobre esse valor BRL
       const newSpreadBRL = newSpreadAbsolute * brlValue;
       setSpreadBRL(newSpreadBRL);
     } else {
       setSpreadAbsolute(0);
       setSpreadBRL(0);
     }
-  }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchCurrency, getBRLValue]);
+  }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchCurrency, watchOperationType, getBRLValue]);
 
 
 
@@ -369,6 +397,17 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
     const operationStatus = detailsData.compliceConfirmed ? 'Concluída' : 'Stand by';
 
+    // Cálculo do modal apenas para operações concluídas
+    const repassePercent = operationRepasse || 0; // porcentagem
+    const lucroBruto = operationStatus === 'Concluída' ? (detailsData.currencyValue * spreadAbsolute) : undefined;
+    const impostosIOF = lucroBruto !== undefined ? (lucroBruto * 0.0038) : undefined; // 0,38%
+    const pisCofins = lucroBruto !== undefined ? (lucroBruto * 0.0465) : undefined; // 4,65%
+    const repasseValor = lucroBruto !== undefined ? (lucroBruto * (repassePercent / 100)) : undefined;
+    const reportBc = lucroBruto !== undefined ? (lucroBruto * 0.18) : undefined; // 18%
+    const receitaLiquida = lucroBruto !== undefined && impostosIOF !== undefined && pisCofins !== undefined && repasseValor !== undefined && reportBc !== undefined
+      ? (lucroBruto - (impostosIOF + pisCofins + repasseValor + reportBc))
+      : undefined;
+
     const finalOperation: Omit<Operation, 'id'> = {
       ...detailsData,
       brlValue, // Valor em BRL para referência
@@ -383,6 +422,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       customer: detailsData.companyName,
       amount: `US$ ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / R$ ${brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       repasse: operationRepasse,
+      operationValue: operationStatus === 'Concluída' ? brlValue : undefined,
+      receitaBruta: lucroBruto,
+      receitaLiquida: receitaLiquida,
     };
 
     setTimeout(() => {
@@ -442,7 +484,30 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 <FormItem><FormLabel>Horário</FormLabel><FormControl><Input type="time" placeholder="09:00" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="companyName" render={({ field }) => (
-                <FormItem><FormLabel>Nome da Empresa</FormLabel><FormControl><Input placeholder="Ex: Acme Inc" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem>
+                  <FormLabel>Nome da Empresa</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="Ex: Acme Inc"
+                      list="known-companies"
+                      value={field.value || ''}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        field.onChange(value);
+                        const match = knownCompanies.find(k => k.companyName.toLowerCase() === value.trim().toLowerCase());
+                        if (match) {
+                          form.setValue('cnpj', formatCNPJ(match.cnpj));
+                        }
+                      }}
+                    />
+                  </FormControl>
+                  <datalist id="known-companies">
+                    {knownCompanies.map((c) => (
+                      <option key={c.companyName} value={c.companyName} label={c.cnpj} />
+                    ))}
+                  </datalist>
+                  <FormMessage />
+                </FormItem>
               )} />
               <FormField control={form.control} name="cnpj" render={({ field }) => (
                 <FormItem>
@@ -471,7 +536,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 </FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="salesperson" render={({ field }) => (
-                <FormItem><FormLabel>Comercial</FormLabel><FormControl><Input placeholder="Ex: João Silva" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Operador da Mesa</FormLabel><FormControl><Input placeholder="Ex: João Silva" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="operationType" render={({ field }) => (
                 <FormItem className="space-y-3"><FormLabel>Tipo de Operação da Moeda</FormLabel><FormControl>
@@ -494,6 +559,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                     <SelectItem value="GBP">GBP - Libra Esterlina</SelectItem>
                     <SelectItem value="CHF">CHF - Franco Suíço</SelectItem>
                     <SelectItem value="CAD">CAD - Dólar Canadense</SelectItem>
+                    <SelectItem value="CNY">CNY - Yuan Chinês</SelectItem>
+                    <SelectItem value="MXN">MXN - Peso Mexicano</SelectItem>
+                    <SelectItem value="CLP">CLP - Peso Chileno</SelectItem>
                   </SelectContent>
                 </Select><FormMessage /></FormItem>
               )} />

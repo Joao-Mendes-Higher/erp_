@@ -2,7 +2,8 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Calculator, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   Accordion,
@@ -10,18 +11,14 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { Operation } from '@/lib/types';
-import { ModalCalculator } from './modal-calculator';
-import { cn } from '@/lib/utils';
 import { useToast } from "@/hooks/use-toast";
 import { getOperations, updateOperation } from '@/services/operationService';
 
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
   'Enviada': 'outline',
-  'Modal Calculado': 'secondary',
   'Concluída': 'default',
   'Stand by': 'secondary',
 };
@@ -29,8 +26,6 @@ const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "
 export default function FinanceDashboard() {
   const [operations, setOperations] = useState<Operation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
-  const [selectedOperation, setSelectedOperation] = useState<Operation | null>(null);
   const { toast } = useToast();
   
   const fetchOperations = async () => {
@@ -50,34 +45,200 @@ export default function FinanceDashboard() {
     fetchOperations();
   }, []);
 
-  const handleOpenCalculator = (operation: Operation) => {
-    setSelectedOperation(operation);
-    setIsCalculatorOpen(true);
+  // Cálculo de modal agora é automático no registro da operação
+
+  const round = (n: number | undefined, decimals: number): number => {
+    if (n === undefined || isNaN(n)) return 0;
+    const factor = Math.pow(10, decimals);
+    return Math.round(n * factor) / factor;
   };
 
-  const handleSaveModal = async (operationId: string, modalData: { faturamento: number; receitaBruta: number; repasse: number; receitaLiquida: number; }) => {
-    try {
-        await updateOperation(operationId, { ...modalData, status: 'Modal Calculado' });
-        setIsCalculatorOpen(false);
-        toast({
-            title: "Modal Calculado!",
-            description: `O modal para a operação ${operationId} foi registrado com sucesso.`,
-        });
-        fetchOperations(); // Refresh data
-    } catch (error) {
-        console.error("Error saving modal: ", error);
-        toast({ variant: 'destructive', title: 'Erro ao salvar modal' });
+  const buildModalCalcData = (op: Operation) => {
+    const operationValue = op.operationValue ?? op.brlValue;
+    const lucroBruto = op.receitaBruta ?? (op.spreadPercent !== undefined && op.currencyValue !== undefined
+      ? op.currencyValue * op.spreadPercent
+      : 0);
+    const impostosIOF = lucroBruto * 0.0038;
+    const pisCofins = lucroBruto * 0.0465;
+    const repassePercent = (op.repasse ?? 0);
+    const repasseValor = lucroBruto * (repassePercent / 100);
+    const reportBc = lucroBruto * 0.18;
+    const receitaLiquida = op.receitaLiquida ?? (lucroBruto - (impostosIOF + pisCofins + repasseValor + reportBc));
+
+    return {
+      id: op.id,
+      date: op.date instanceof Date ? op.date.toISOString() : new Date(op.date).toISOString(),
+      companyName: op.companyName,
+      modality: op.modality,
+      operationType: op.operationType,
+      currency: op.currency,
+      currencyValue: round(op.currencyValue, 6),
+      brlValue: round(op.brlValue, 2),
+      clientRate: round(op.clientRate, 4),
+      levelingRate: round(op.levelingRate, 4),
+      spreadAbsolute: round(op.spreadPercent, 6),
+      spreadBRL: round(op.spreadBRL, 2),
+      cambioProvider: op.cambioProvider,
+      repassePercent: round(repassePercent, 2),
+      operationValue: round(operationValue, 2),
+      lucroBruto: round(lucroBruto, 2),
+      impostosIOF: round(impostosIOF, 2),
+      pisCofins: round(pisCofins, 2),
+      repasseValor: round(repasseValor, 2),
+      reportBc: round(reportBc, 2),
+      receitaLiquida: round(receitaLiquida, 2),
+    };
+  };
+
+  const downloadFile = (filename: string, content: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  // Conversão simples para Latin-1 (ISO-8859-1): caracteres fora da faixa 0-255 viram '?'
+  const stringToLatin1Bytes = (input: string): Uint8Array => {
+    const bytes = new Uint8Array(input.length);
+    for (let i = 0; i < input.length; i++) {
+      const code = input.charCodeAt(i);
+      bytes[i] = code <= 0xFF ? code : 0x3F; // '?'
     }
+    return bytes;
+  };
+
+  const downloadBinary = (filename: string, bytes: Uint8Array, mime: string) => {
+    const blob = new Blob([bytes], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  // Exportações individuais removidas (apenas em lote)
+
+  // Exportações em lote (somente operações concluídas)
+  const buildAllModalData = (): ReturnType<typeof buildModalCalcData>[] => {
+    const modalOps = operations.filter(o => o.status === 'Concluída');
+    return modalOps.map(buildModalCalcData);
+  };
+
+  const handleExportAllJson = () => {
+    const data = buildAllModalData();
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+    downloadFile(`modais-calculo-${ts}.json`, JSON.stringify(data, null, 2), 'application/json');
+  };
+
+  const handleExportAllCsv = () => {
+    const rows = buildAllModalData();
+    if (rows.length === 0) return;
+    const keys = Object.keys(rows[0] as Record<string, any>);
+    const esc = (v: any) => {
+      if (v === null || v === undefined) return '';
+      const s = String(v).replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const sep = ';';
+    const header = keys.join(sep);
+    const lines = rows.map(r => keys.map(k => esc((r as any)[k])).join(sep));
+    const csv = [header, ...lines].join('\n');
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+    const bytes = stringToLatin1Bytes(csv);
+    downloadBinary(`modais-calculo-${ts}.csv`, bytes, 'text/csv;charset=ISO-8859-1');
+  };
+
+  const handleExportAllPdf = () => {
+    const rows = buildAllModalData();
+    const w = window.open('', '_blank');
+    if (!w) return;
+    const style = `
+      <style>
+        body { font-family: Arial, sans-serif; margin: 24px; }
+        h1 { font-size: 18px; margin: 0 0 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
+        th { background: #f3f4f6; }
+        .muted { color: #666; font-size: 11px; margin-bottom: 16px; }
+      </style>
+    `;
+    const header = `
+      <h1>Relatório de Cálculos do Modal</h1>
+      <div class="muted">Gerado em ${new Date().toLocaleString('pt-BR')}</div>
+    `;
+    const toBRL = (n: number) => (n ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const toStr = (v: any) => v === undefined || v === null ? '' : String(v);
+    const tableHead = `
+      <tr>
+        <th>ID</th>
+        <th>Data</th>
+        <th>Empresa</th>
+        <th>Moeda</th>
+        <th>Valor (Moeda)</th>
+        <th>Valor (BRL)</th>
+        <th>Spread Abs.</th>
+        <th>Spread BRL</th>
+        <th>% Repasse</th>
+        <th>Valor Operação</th>
+        <th>Lucro Bruto</th>
+        <th>IOF</th>
+        <th>PIS/COFINS</th>
+        <th>Repasse (R$)</th>
+        <th>Report BC</th>
+        <th>Receita Líquida</th>
+      </tr>
+    `;
+    const tableRows = rows.map(r => `
+      <tr>
+        <td>${toStr(r.id)}</td>
+        <td>${new Date(r.date).toLocaleString('pt-BR')}</td>
+        <td>${toStr(r.companyName)}</td>
+        <td>${toStr(r.currency)}</td>
+        <td>${toStr(r.currencyValue)}</td>
+        <td>${toBRL(r.brlValue)}</td>
+        <td>${toStr(r.spreadAbsolute)}</td>
+        <td>${toBRL(r.spreadBRL)}</td>
+        <td>${toStr(r.repassePercent)}%</td>
+        <td>${toBRL(r.operationValue)}</td>
+        <td>${toBRL(r.lucroBruto)}</td>
+        <td>${toBRL(r.impostosIOF)}</td>
+        <td>${toBRL(r.pisCofins)}</td>
+        <td>${toBRL(r.repasseValor)}</td>
+        <td>${toBRL(r.reportBc)}</td>
+        <td>${toBRL(r.receitaLiquida)}</td>
+      </tr>
+    `).join('');
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"/>${style}</head><body>${header}<table><thead>${tableHead}</thead><tbody>${tableRows}</tbody></table></body></html>`);
+    w.document.close();
+    w.focus();
+    w.print();
   };
   
-  const pendingOperations = operations.filter(op => op.status === 'Concluída' || op.status === 'Modal Calculado');
+  const pendingOperations = operations.filter(op => op.status === 'Concluída');
 
   return (
     <div className="space-y-6 animate-fade-in">
       <Card>
         <CardHeader>
-          <CardTitle>Operações Pendentes</CardTitle>
-          <CardDescription>Operações recebidas do setor Operacional aguardando processamento.</CardDescription>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <CardTitle>Operações Pendentes</CardTitle>
+              <CardDescription>Operações recebidas do setor Operacional aguardando processamento.</CardDescription>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="secondary" size="sm" onClick={handleExportAllJson}>Exportar todos (JSON)</Button>
+              <Button variant="secondary" size="sm" onClick={handleExportAllCsv}>Exportar todos (CSV)</Button>
+              <Button variant="secondary" size="sm" onClick={handleExportAllPdf}>Exportar todos (PDF)</Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -89,33 +250,13 @@ export default function FinanceDashboard() {
               {pendingOperations.length > 0 ? pendingOperations.map((op) => (
                 <AccordionItem value={op.id} key={op.id}>
                   <AccordionTrigger>
-                    <div className="flex items-center justify-between w-full pr-4">
-                      <div className="flex items-center gap-4 text-left">
-                          <span className="font-semibold">{op.companyName}</span>
-                          <Badge variant="outline">{op.modality}</Badge>
-                          <Badge variant={statusVariantMap[op.status] || 'default'} className="capitalize">{op.status}</Badge>
+                      <div className="flex items-center justify-between w-full pr-4">
+                        <div className="flex items-center gap-4 text-left">
+                            <span className="font-semibold">{op.companyName}</span>
+                            <Badge variant="outline">{op.modality}</Badge>
+                            <Badge variant={statusVariantMap[op.status] || 'default'} className="capitalize">{op.status}</Badge>
+                        </div>
                       </div>
-                      <div
-                          role="button"
-                          tabIndex={0}
-                          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-                          onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              handleOpenCalculator(op);
-                          }}
-                          onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  handleOpenCalculator(op);
-                              }
-                          }}
-                      >
-                          <Calculator className="mr-2 h-4 w-4" />
-                          Calcular Modal
-                      </div>
-                    </div>
                   </AccordionTrigger>
                   <AccordionContent>
                       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 p-4 bg-muted/50 rounded-md">
@@ -130,17 +271,40 @@ export default function FinanceDashboard() {
                           {op.modality === 'OTC' && op.otcType === 'Indicador' && <div><p className="text-sm text-muted-foreground">Indicador OTC</p><p>{op.otcIndicator}</p></div>}
                           {op.modality === 'OTC' && <div><p className="text-sm text-muted-foreground">Tipo OTC</p><p>{op.otcType}</p></div>}
                       </div>
-                       {op.status === 'Modal Calculado' && op.faturamento !== undefined && (
+                       {(() => {
+                           if (op.status !== 'Concluída') return null;
+                          // Fallbacks para registros antigos sem campos calculados
+                          const operationValue = op.operationValue ?? op.brlValue;
+                          const lucroBruto = op.receitaBruta ?? (op.spreadPercent !== undefined && op.currencyValue !== undefined
+                            ? op.currencyValue * op.spreadPercent
+                            : undefined);
+                          const impostosIOF = lucroBruto !== undefined ? lucroBruto * 0.0038 : undefined;
+                          const pisCofins = lucroBruto !== undefined ? lucroBruto * 0.0465 : undefined;
+                          const repassePercent = (op.repasse ?? 0);
+                          const repasseValor = lucroBruto !== undefined ? lucroBruto * (repassePercent / 100) : undefined;
+                          const reportBc = lucroBruto !== undefined ? lucroBruto * 0.18 : undefined;
+                          const receitaLiquidaCalc = lucroBruto !== undefined && impostosIOF !== undefined && pisCofins !== undefined && repasseValor !== undefined && reportBc !== undefined
+                            ? (lucroBruto - (impostosIOF + pisCofins + repasseValor + reportBc))
+                            : undefined;
+
+                          const receitaBrutaDisplay = op.receitaBruta ?? lucroBruto;
+                          const receitaLiquidaDisplay = op.receitaLiquida ?? receitaLiquidaCalc;
+
+                          if (operationValue === undefined) return null;
+                          return (
                           <div className="mt-4 pt-4 border-t">
-                          <h4 className="font-semibold mb-2 px-4">Detalhes do Modal</h4>
+                            <div className="px-4 mb-2">
+                              <h4 className="font-semibold">Detalhes do Modal</h4>
+                            </div>
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-muted/50 rounded-md">
-                              <div><p className="text-sm text-muted-foreground">Faturamento</p><p>{op.faturamento.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
-                              <div><p className="text-sm text-muted-foreground">Receita Bruta</p><p>{op.receitaBruta?.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
-                              <div><p className="text-sm text-muted-foreground">% Repasse</p><p>{op.repasse}%</p></div>
-                              <div><p className="text-sm text-muted-foreground">Receita Líquida</p><p>{op.receitaLiquida?.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
+                               <div><p className="text-sm text-muted-foreground">Valor da Operação (BRL)</p><p>{operationValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
+                               <div><p className="text-sm text-muted-foreground">Receita Bruta</p><p>{(receitaBrutaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
+                               <div><p className="text-sm text-muted-foreground">% Repasse</p><p>{repassePercent}%</p></div>
+                               <div><p className="text-sm text-muted-foreground">Receita Líquida</p><p>{(receitaLiquidaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
                           </div>
                           </div>
-                      )}
+                          );
+                       })()}
                   </AccordionContent>
                 </AccordionItem>
               )) : (
@@ -153,12 +317,7 @@ export default function FinanceDashboard() {
         </CardContent>
       </Card>
       
-      <ModalCalculator
-        isOpen={isCalculatorOpen}
-        onOpenChange={setIsCalculatorOpen}
-        operation={selectedOperation}
-        onSaveModal={handleSaveModal}
-      />
+
     </div>
   );
 }

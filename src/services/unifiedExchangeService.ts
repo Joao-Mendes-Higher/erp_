@@ -1,6 +1,7 @@
 import { ExchangeRate, LogLevel, ServiceResponse } from '../types/common.types';
 import { binanceRateService } from './binanceService';
 import { bacenRateService } from './bacenService';
+import { exchangeRateComService } from './exchangeRateComService';
 
 // Estratégias de busca
 type FetchStrategy = 'binance_first' | 'bacen_first' | 'parallel' | 'fallback_only';
@@ -18,6 +19,9 @@ class UnifiedExchangeService {
     enableFallback: true,
     fallbackTimeout: 30000 // 30 segundos
   };
+
+  // Chave ExchangeRate API (considere mover para variável de ambiente segura em produção)
+  private exchangeRateApiKey: string = process.env.NEXT_PUBLIC_EXCHANGERATE_API_KEY || '448b8cafc29e9b31071334a4';
 
   // Cache simples em memória por estratégia para reduzir chamadas repetidas
   // TTL curto para Binance e combinado
@@ -61,16 +65,19 @@ class UnifiedExchangeService {
     const usdToBrlRate = 5.5;
     const now = new Date();
     
-      const rates = [
+    const rates = [
       { currency: 'USDT', rateToUSD: 1, rateToBRL: usdToBrlRate },
       { currency: 'BTC', rateToUSD: 100000, rateToBRL: 100000 * usdToBrlRate },
       { currency: 'TRX', rateToUSD: 0.25, rateToBRL: 0.25 * usdToBrlRate },
       { currency: 'USD', rateToUSD: 1, rateToBRL: usdToBrlRate },
         { currency: 'EUR', rateToUSD: 1.05, rateToBRL: 1.05 * usdToBrlRate },
-        { currency: 'AED', rateToUSD: 3.6725, rateToBRL: 3.6725 * usdToBrlRate },
+        { currency: 'AED', rateToUSD: 0.272, rateToBRL: 0.272 * usdToBrlRate },
         { currency: 'GBP', rateToUSD: 0.75, rateToBRL: 0.75 * usdToBrlRate },
         { currency: 'CHF', rateToUSD: 0.90, rateToBRL: 0.90 * usdToBrlRate },
-        { currency: 'CAD', rateToUSD: 1.30, rateToBRL: 1.30 * usdToBrlRate }
+        { currency: 'CAD', rateToUSD: 0.77, rateToBRL: 0.77 * usdToBrlRate },
+        { currency: 'CNY', rateToUSD: 0.14, rateToBRL: 0.14 * usdToBrlRate },
+        { currency: 'MXN', rateToUSD: 0.059, rateToBRL: 0.059 * usdToBrlRate },
+        { currency: 'CLP', rateToUSD: 0.0011, rateToBRL: 0.0011 * usdToBrlRate }
     ];
 
     rates.forEach(rate => {
@@ -92,9 +99,10 @@ class UnifiedExchangeService {
     
     try {
       // Executar ambas as buscas em paralelo
-      const [binanceRates, bacenRates] = await Promise.allSettled([
+      const [binanceRates, bacenRates, exchangeRatesFiats] = await Promise.allSettled([
         binanceRateService.getAllRates(),
-        bacenRateService.getAllRates()
+        bacenRateService.getAllRates(),
+        exchangeRateComService.getPrioritizedFiatRates(this.exchangeRateApiKey)
       ]);
       
       // Processar resultados da Binance
@@ -119,9 +127,25 @@ class UnifiedExchangeService {
       } else {
         this.log('error', 'Falha no Bacen:', bacenRates.reason);
       }
+
+      // Processar resultados da ExchangeRate para EUR, AED, CNY, MXN, CLP
+      if (exchangeRatesFiats.status === 'fulfilled') {
+        exchangeRatesFiats.value.forEach((rate, currency) => {
+          if (['EUR', 'AED', 'CNY', 'MXN', 'CLP'].includes(currency)) {
+            const existing = allRates.get(currency);
+            const isBacenPriority = existing && existing.source === 'bacen' && ['USD', 'EUR', 'AED'].includes(currency);
+            if (!isBacenPriority) {
+              allRates.set(currency, rate);
+            }
+          }
+        });
+        this.log('info', 'ExchangeRate: fiats priorizadas mescladas');
+      } else {
+        this.log('warn', 'ExchangeRate indisponível');
+      }
       
-      // Se ambos falharam, usar fallback
-      if (binanceRates.status === 'rejected' && bacenRates.status === 'rejected') {
+      // Se todas falharam, usar fallback
+      if (binanceRates.status === 'rejected' && bacenRates.status === 'rejected' && exchangeRatesFiats.status === 'rejected') {
         this.log('warn', 'Ambas as APIs falharam, usando fallback');
         const fallbackRates = this.getFallbackRates();
         fallbackRates.forEach((rate, currency) => {
@@ -265,9 +289,22 @@ class UnifiedExchangeService {
         if (bacenData) {
           return bacenRateService.convertToStandardFormat(upper, bacenData);
         }
+        // Fallback: tentar ExchangeRate API para EUR/AED quando Bacen falhar
+        if (['EUR', 'AED', 'USD'].includes(upper)) {
+          try {
+            const map = await exchangeRateComService.getPrioritizedFiatRates(this.exchangeRateApiKey);
+            const exch = map.get(upper);
+            if (exch) {
+              this.log('info', `Cotação ${upper} obtida via ExchangeRate (fallback)`);
+              return exch;
+            }
+          } catch (e) {
+            this.log('warn', `Fallback ExchangeRate falhou para ${upper}`, e);
+          }
+        }
       }
 
-      const allRates = await this.getAllRates(strategy ?? 'binance_first');
+      const allRates = await this.getAllRates(strategy ?? 'parallel');
       const rate = allRates.get(upper);
       
       if (rate) {

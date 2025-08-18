@@ -23,27 +23,26 @@ export default function LoginPage() {
 
   const sectorName = sector === 'financeiro' ? 'Financeiro' : 'Operacional';
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-
-    // Mock authentication
-    setTimeout(() => {
-      if (email === 'admin@higher.com.br' && password === 'password') {
-        toast({
-          title: "Login bem-sucedido!",
-          description: `Redirecionando para o dashboard ${sectorName}.`,
-        });
-        router.push(`/${sector}/dashboard`);
-      } else {
-        toast({
-          variant: "destructive",
-          title: "Erro de autenticação",
-          description: "Credenciais inválidas. Por favor, tente novamente.",
-        });
-        setIsLoading(false);
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || 'Falha no login');
       }
-    }, 1500);
+      toast({ title: 'Login bem-sucedido!', description: `Redirecionando para o dashboard ${sectorName}.` });
+      router.push(`/${sector}/dashboard`);
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Erro de autenticação', description: err.message || 'Credenciais inválidas.' });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -52,7 +51,7 @@ export default function LoginPage() {
         <CardHeader className="text-center">
           <Logo className="justify-center mb-4" />
           <CardTitle className="text-2xl font-bold text-muted-foreground -mt-4">Setor {sectorName}</CardTitle>
-          <CardDescription className="pt-2">Use 'admin@higher.com.br' e 'password' para entrar.</CardDescription>
+          <CardDescription className="pt-2">Acesse com seu email e senha.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-6">

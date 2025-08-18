@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { PlusCircle, Pencil, Trash2, Search, Loader2, TrendingUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,6 +21,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { AddOperationForm } from './add-operation-form';
 import MetricCard from '@/components/metric-card';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { Line, LineChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { subDays, format as formatDate, startOfDay } from 'date-fns';
 import type { Operation } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { getOperations, addOperation, updateOperation, deleteOperation } from '@/services/operationService';
@@ -39,8 +42,9 @@ export default function OperationsDashboard() {
   const [operationToEdit, setOperationToEdit] = useState<Operation | null>(null);
   const [operationToDelete, setOperationToDelete] = useState<Operation | null>(null);
   const [operationToConfirm, setOperationToConfirm] = useState<Operation | null>(null);
-  const [filterCnpj, setFilterCnpj] = useState('');
+  const [filterCompany, setFilterCompany] = useState('');
   const [filterCurrencyValue, setFilterCurrencyValue] = useState('');
+  const [rangeDays, setRangeDays] = useState<number>(7);
   const { toast } = useToast();
 
   const fetchOperations = async () => {
@@ -59,6 +63,26 @@ export default function OperationsDashboard() {
   useEffect(() => {
     fetchOperations();
   }, []);
+
+  // Dados do gráfico: agrega por dia dentro do range selecionado
+  const chartData = useMemo(() => {
+    const cutoff = subDays(new Date(), rangeDays - 1);
+    const byDay = new Map<string, number>();
+    operations.forEach(op => {
+      const d = startOfDay(new Date(op.date));
+      if (d < cutoff) return;
+      const key = d.toISOString().slice(0, 10);
+      byDay.set(key, (byDay.get(key) || 0) + 1);
+    });
+    // Garante todos os dias do período
+    const out: { date: string; count: number }[] = [];
+    for (let i = rangeDays - 1; i >= 0; i--) {
+      const d = startOfDay(subDays(new Date(), i));
+      const key = d.toISOString().slice(0, 10);
+      out.push({ date: formatDate(d, 'dd/MM'), count: byDay.get(key) || 0 });
+    }
+    return out;
+  }, [operations, rangeDays]);
 
   const handleSaveOperation = async (operationData: Omit<Operation, 'id'>, id?: string) => {
     try {
@@ -132,9 +156,11 @@ export default function OperationsDashboard() {
   };
 
   const filteredOperations = operations.filter(op => {
-      const cnpjMatch = op.cnpj.includes(filterCnpj);
-      const valueMatch = filterCurrencyValue === '' || op.currencyValue.toString().includes(filterCurrencyValue);
-      return cnpjMatch && valueMatch;
+      const name = (op.companyName || op.customer || '').toLowerCase();
+      const companyMatch = name.includes(filterCompany.toLowerCase());
+      const brlString = (op.brlValue ?? 0).toLocaleString('pt-BR');
+      const valueMatch = filterCurrencyValue === '' || brlString.includes(filterCurrencyValue);
+      return companyMatch && valueMatch;
   });
 
   return (
@@ -145,6 +171,34 @@ export default function OperationsDashboard() {
           value={isLoading ? "---" : operations.length.toString()}
           icon={TrendingUp}
         />
+        <div className="col-span-1 md:col-span-1 lg:col-span-3 p-4 border rounded-md bg-card">
+          <div className="flex items-center justify-between mb-2">
+            <div className="font-semibold">Operações por dia</div>
+            <div className="flex items-center gap-2 text-sm">
+              <span>Período:</span>
+              <select
+                className="border rounded px-2 py-1"
+                value={rangeDays}
+                onChange={(e) => setRangeDays(parseInt(e.target.value, 10))}
+              >
+                <option value={7}>7 dias</option>
+                <option value={14}>14 dias</option>
+                <option value={30}>30 dias</option>
+                <option value={60}>60 dias</option>
+                <option value={90}>90 dias</option>
+              </select>
+            </div>
+          </div>
+          <ChartContainer config={{ ops: { label: 'Operações', color: 'hsl(var(--primary))' } }} className="h-48">
+            <LineChart data={chartData} margin={{ left: 8, right: 8, top: 8, bottom: 0 }}>
+              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <XAxis dataKey="date" tickLine={false} axisLine={false} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={24} />
+              <Line type="monotone" dataKey="count" stroke="var(--color-ops)" strokeWidth={2} dot={false} />
+              <ChartTooltip content={<ChartTooltipContent />} />
+            </LineChart>
+          </ChartContainer>
+        </div>
       </div>
       
       <Card>
@@ -175,18 +229,18 @@ export default function OperationsDashboard() {
               <div className="flex items-center gap-4 pt-4 mt-4 border-t">
                   <div className="relative">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input
-                          placeholder="Filtrar por CNPJ..."
-                          value={filterCnpj}
-                          onChange={(e) => setFilterCnpj(e.target.value)}
-                          className="pl-8 max-w-sm"
-                      />
+                  <Input
+                      placeholder="Filtrar por Empresa..."
+                      value={filterCompany}
+                      onChange={(e) => setFilterCompany(e.target.value)}
+                      className="pl-8 max-w-sm"
+                  />
                   </div>
                   <div className="relative">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          type="number"
-                          placeholder="Filtrar por Valor da Moeda..."
+                          type="text"
+                          placeholder="Filtrar por Valor (BRL)..."
                           value={filterCurrencyValue}
                           onChange={(e) => setFilterCurrencyValue(e.target.value)}
                           className="pl-8 max-w-sm"
@@ -203,7 +257,7 @@ export default function OperationsDashboard() {
               <Table>
                   <TableHeader>
                       <TableRow>
-                          <TableHead>ID</TableHead>
+                          <TableHead>CNPJ</TableHead>
                           <TableHead>Cliente</TableHead>
                           <TableHead>Tipo</TableHead>
                           <TableHead>Modalidade</TableHead>
@@ -215,7 +269,7 @@ export default function OperationsDashboard() {
                   <TableBody>
                       {filteredOperations.length > 0 ? filteredOperations.map(op => (
                           <TableRow key={op.id} className={op.status === 'Stand by' ? 'bg-yellow-50/40' : ''}>
-                              <TableCell className="font-medium">{op.id.substring(0, 6)}...</TableCell>
+                              <TableCell className="font-medium">{op.cnpj}</TableCell>
                               <TableCell>{op.customer}</TableCell>
                               <TableCell className='capitalize'>{op.operationType}</TableCell>
                               <TableCell>{op.modality}</TableCell>

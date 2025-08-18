@@ -25,7 +25,7 @@ export type Operation = {
   status: string;
   customer: string;
   amount: string;
-  faturamento?: number;
+  operationValue?: number;
   receitaBruta?: number;
   repasse?: number;
   receitaLiquida?: number;

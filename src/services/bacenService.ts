@@ -130,7 +130,43 @@ class BacenRateService {
       
     } catch (error) {
       this.log('error', `Erro ao buscar cotação ${currency} no Bacen:`, error instanceof Error ? error.message : String(error));
-      return null;
+      // Tentativa extra: em caso de erro (ex.: HTTP 500), buscar última cotação disponível dos últimos 7 dias
+      try {
+        const today = new Date();
+        const endDate = today;
+        const startDate = new Date(today);
+        startDate.setDate(today.getDate() - 7);
+        const formattedStart = this.formatDateForBacen(startDate);
+        const formattedEnd = this.formatDateForBacen(endDate);
+        const currencyCode = BACEN_CURRENCIES[currency];
+        const periodUrl = `${BACEN_CONFIG.baseUrl}/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinal)?@moeda='${currencyCode}'&@dataInicial='${formattedStart}'&@dataFinalCotacao='${formattedEnd}'&$top=1&$orderby=dataHoraCotacao%20desc&$format=json`;
+        this.log('debug', `Tentando fallback (período) após erro: ${periodUrl}`);
+        const periodResp = await this.fetchWithTimeout(periodUrl);
+        if (!periodResp.ok) {
+          throw new Error(`HTTP ${periodResp.status}: ${periodResp.statusText}`);
+        }
+        const periodData: BacenApiResponse = await periodResp.json();
+        if (!periodData.value || periodData.value.length === 0) {
+          this.log('warn', `Sem cotações no período para ${currency} (fallback após erro)`);
+          return null;
+        }
+        const latestQuote = periodData.value[0];
+        const bacenData: BacenRateData = {
+          purchaseQuote: latestQuote.cotacaoCompra,
+          salesQuote: latestQuote.cotacaoVenda,
+          date: latestQuote.dataHoraCotacao
+        };
+        // Cachear resultado
+        this.cache.set(cacheKey, {
+          data: bacenData,
+          expiry: Date.now() + BACEN_CONFIG.cacheDuration
+        });
+        this.log('info', `Cotação (fallback período) ${currency} obtida: Compra R$${bacenData.purchaseQuote} | Venda R$${bacenData.salesQuote}`);
+        return bacenData;
+      } catch (periodError) {
+        this.log('error', `Falha também no fallback por período para ${currency}:`, periodError instanceof Error ? periodError.message : String(periodError));
+        return null;
+      }
     }
   }
 

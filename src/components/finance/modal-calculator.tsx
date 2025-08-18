@@ -91,7 +91,7 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
             <form onSubmit={form.handleSubmit(handleSave)} className="space-y-4">
                 <FormField control={form.control} name="faturamento" render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Faturamento</FormLabel>
+                        <FormLabel>Valor da Operação(BRL)</FormLabel>
                         <FormControl><Input type="number" {...field} /></FormControl>
                         <FormMessage />
                     </FormItem>

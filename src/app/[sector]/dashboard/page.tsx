@@ -1,3 +1,4 @@
+import React from "react";
 import DashboardHeader from "@/components/dashboard-header";
 import FinanceDashboard from "@/components/finance/finance-dashboard";
 import OperationsDashboard from "@/components/operation/operations-dashboard";

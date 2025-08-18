@@ -5,7 +5,7 @@ export interface ExchangeRate {
   rateToUSD: number;
   rateToBRL: number;
   lastUpdated: Date;
-  source: 'binance' | 'bacen' | 'fallback';
+  source: 'binance' | 'bacen' | 'exchangerate' | 'fallback';
   // Campos adicionais opcionais
   purchaseRate?: number;  // Para moedas com cotação de compra/venda
   salesRate?: number;     // Para moedas com cotação de compra/venda

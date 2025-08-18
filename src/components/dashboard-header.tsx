@@ -1,6 +1,9 @@
+"use client";
 import { UserCircle, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { useRouter, usePathname } from 'next/navigation';
+import { useCallback } from 'react';
 import { Logo } from './logo';
 
 interface DashboardHeaderProps {
@@ -8,6 +11,17 @@ interface DashboardHeaderProps {
 }
 
 export default function DashboardHeader({ sectorName }: DashboardHeaderProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const sector = pathname?.startsWith('/financeiro') ? 'financeiro' : 'operacional';
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await fetch('/api/auth', { method: 'DELETE' });
+    } catch {}
+    router.push(`/${sector}/login`);
+  }, [router, sector]);
+
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 border-b bg-card/80 backdrop-blur-sm sm:px-6 lg:px-8">
       <div className="flex items-center gap-4">
@@ -23,11 +37,9 @@ export default function DashboardHeader({ sectorName }: DashboardHeaderProps) {
             <UserCircle className="h-6 w-6" />
             <span className="sr-only">Perfil do usuário</span>
         </Button>
-        <Button variant="outline" asChild>
-            <Link href="/">
-                <LogOut className="mr-2 h-4 w-4"/>
-                Sair
-            </Link>
+        <Button variant="outline" onClick={handleLogout}>
+            <LogOut className="mr-2 h-4 w-4"/>
+            Sair
         </Button>
       </div>
     </header>
