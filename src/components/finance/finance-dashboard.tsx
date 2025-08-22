@@ -207,8 +207,8 @@ export default function FinanceDashboard() {
       return String(v).replace(/\"/g, '""');
     };
     const esc = (v: any) => `"${formatValue(v)}"`;
-    // Reordenar colunas:
-    // ... Provedor, Valor da Operação, Receita Bruta, %/R$ Corretora, %/R$ Repasse Higher, demais ...
+
+    
     const order = (ks: string[]) => {
       const kSet = new Set(ks);
       const desired = [

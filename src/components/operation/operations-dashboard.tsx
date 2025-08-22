@@ -189,7 +189,7 @@ export default function OperationsDashboard() {
               </select>
             </div>
           </div>
-          <ChartContainer config={{ ops: { label: 'Operações', color: 'hsl(var(--primary))' } }} className="h-48">
+          <ChartContainer config={{ ops: { label: 'Operações', color: 'hsl(var(--primary))' } }} className="h-48 w-full">
             <LineChart data={chartData} margin={{ left: 8, right: 8, top: 8, bottom: 0 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis dataKey="date" tickLine={false} axisLine={false} />
