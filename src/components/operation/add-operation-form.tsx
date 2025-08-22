@@ -63,7 +63,18 @@ interface AddOperationFormProps {
   operationToEdit?: Operation | null;
 }
 
-const cambioProviders = ["BS2 30%", "MONEYCORP 30%", "TOPAZIO 30%", "OUROMINAS 30%", "AÇORIANA 30%", "TERRA INVESTIMENTOS 25%", "EFEX 0%", "BRAZA BANK 35%", "OUREBANK 35%"];
+// Para o operacional: exibir Repasse Higher por corretora (percentual que fica para a Higher)
+const cambioProviders = [
+  "BS2 70%",
+  "MONEYCORP 70%",
+  "TOPAZIO 70%",
+  "OUROMINAS 70%",
+  "AÇORIANA 70%",
+  "TERRA INVESTIMENTOS 75%",
+  "EFEX 100%",
+  "BRAZA BANK 65%",
+  "OUREBANK 65%",
+];
 const otcIndicators = ["IZI PAY", "PERSONAL", "NTX"];
 
 // Valor mínimo base em USD
@@ -323,7 +334,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
 
 
-  const handleDetailsSubmit = (data: DetailsFormData) => {
+  const handleDetailsSubmit = async (data: DetailsFormData) => {
     // Validação manual do valor mínimo
     const minValue = getMinimumValue(data.currency);
     if (data.currencyValue < minValue) {
@@ -332,6 +343,20 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       });
       return;
     }
+
+    // Validação de spread mínimo por moeda (admin) já na primeira tela
+    try {
+      const res = await fetch('/api/admin/spreads', { cache: 'no-store' });
+      if (res.ok) {
+        const cfg = await res.json();
+        const spreads = (cfg?.spreads || []) as Array<{ currency: string; minSpread: number }>;
+        const min = spreads.find(s => s.currency === data.currency)?.minSpread ?? 0;
+        if (spreadAbsolute < min) {
+          toast({ variant: 'destructive', title: 'Spread abaixo do mínimo', description: `Para ${data.currency}, o mínimo é ${min.toFixed(4)}. Ajuste as taxas antes de prosseguir.` });
+          return;
+        }
+      }
+    } catch {}
 
     // Calcular valor BRL no momento do submit
     const brlValue = getBRLValue(data.currency, data.currencyValue);
@@ -389,6 +414,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     } else if (modality === 'OTC' && otcType === 'Indicador') {
       operationRepasse = otcRate ? parseFloat(otcRate) : 0;
       finalOtcIndicator = otcIndicator === 'custom' ? otcCustomIndicator : otcIndicator;
+    } else if (modality === 'OTC') {
+      // OTC Nativa Higher: repasse é 100% para a Higher
+      operationRepasse = 100;
     }
 
     // Calcular valores para a operação
@@ -399,13 +427,16 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
     // Cálculo do modal apenas para operações concluídas
     const repassePercent = operationRepasse || 0; // porcentagem
-    const lucroBruto = operationStatus === 'Concluída' ? (detailsData.currencyValue * spreadAbsolute) : undefined;
-    const impostosIOF = lucroBruto !== undefined ? (lucroBruto * 0.0038) : undefined; // 0,38%
-    const pisCofins = lucroBruto !== undefined ? (lucroBruto * 0.0465) : undefined; // 4,65%
+    // Lucro bruto em BRL (spread em BRL): valor da operação em BRL * spread absoluto
+    const lucroBruto = operationStatus === 'Concluída' ? (brlValue * spreadAbsolute) : undefined;
+    // IOF incide sobre o valor da operação em BRL (0,38%)
     const repasseValor = lucroBruto !== undefined ? (lucroBruto * (repassePercent / 100)) : undefined;
-    const reportBc = lucroBruto !== undefined ? (lucroBruto * 0.18) : undefined; // 18%
-    const receitaLiquida = lucroBruto !== undefined && impostosIOF !== undefined && pisCofins !== undefined && repasseValor !== undefined && reportBc !== undefined
-      ? (lucroBruto - (impostosIOF + pisCofins + repasseValor + reportBc))
+    const impostosIOF = repasseValor !== undefined ? (repasseValor * 0.0038) : undefined; // 0,38% do Repasse
+    const pisCofins = repasseValor !== undefined ? (repasseValor * 0.0465) : undefined; // 4,65% do Repasse
+    const reportBc = repasseValor !== undefined ? (repasseValor * 0.18) : undefined; // 18% do Repasse
+    // Receita Líquida: Repasse Higher - IOF - PIS/COFINS - Report BC
+    const receitaLiquida = repasseValor !== undefined && impostosIOF !== undefined && pisCofins !== undefined && reportBc !== undefined
+      ? (repasseValor - (impostosIOF + pisCofins + reportBc))
       : undefined;
 
     const finalOperation: Omit<Operation, 'id'> = {
@@ -427,10 +458,29 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       receitaLiquida: receitaLiquida,
     };
 
-    setTimeout(() => {
-      onSaveOperation(finalOperation, operationToEdit?.id);
-      setIsLoading(false);
-    }, 1000);
+    // Validar spread mínimo do admin antes de salvar
+    fetch('/api/admin/spreads', { cache: 'no-store' })
+      .then(r => r.json())
+      .then((cfg) => {
+        const spreads = (cfg?.spreads || []) as Array<{ currency: string; minSpread: number }>;
+        const min = spreads.find(s => s.currency === detailsData.currency)?.minSpread ?? 0;
+        if (spreadAbsolute < min) {
+          setIsLoading(false);
+          return toast({ variant: 'destructive', title: 'Spread abaixo do mínimo', description: `Para ${detailsData.currency}, o mínimo é ${min.toFixed(4)}.` });
+        }
+        setTimeout(() => {
+          onSaveOperation(finalOperation, operationToEdit?.id);
+          setIsLoading(false);
+        }, 300);
+      })
+      .catch(() => {
+        // Se não conseguir carregar configuração, prossegue mas alerta
+        toast({ title: 'Aviso', description: 'Não foi possível validar o spread mínimo (config admin indisponível).' });
+        setTimeout(() => {
+          onSaveOperation(finalOperation, operationToEdit?.id);
+          setIsLoading(false);
+        }, 300);
+      });
   };
 
   const goBack = () => {
@@ -742,8 +792,8 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
       {step === 3 && modality === 'Câmbio' && (
         <Card><CardHeader>
-          <CardTitle>Taxas de Câmbio</CardTitle>
-          <CardDescription>Selecione uma das taxas abaixo para finalizar a operação.</CardDescription>
+          <CardTitle>Repasse Higher por Corretora</CardTitle>
+          <CardDescription>Selecione o percentual de repasse da corretora para a Higher.</CardDescription>
         </CardHeader><CardContent>
             <RadioGroup onValueChange={handleCambioSubmit} className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {cambioProviders.map(provider => (

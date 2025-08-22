@@ -35,6 +35,30 @@ export async function middleware(req: NextRequest) {
   ) {
     return NextResponse.next();
   }
+  // Bloco Admin
+  if (pathname.startsWith('/admin/')) {
+    // Permitir acesso à página de login sem autenticação
+    if (pathname === `/admin/login` || pathname.startsWith(`/admin/login`)) {
+      const token = req.cookies.get('auth_token')?.value;
+      const user = token ? decodeToken(token) : null;
+      if (user && (user.roles || []).includes('admin')) {
+        const url = req.nextUrl.clone();
+        url.pathname = `/admin/spreads`;
+        return NextResponse.redirect(url);
+      }
+      return NextResponse.next();
+    }
+
+    const token = req.cookies.get('auth_token')?.value;
+    const user = token ? decodeToken(token) : null;
+    if (!user || !(user.roles || []).includes('admin')) {
+      const url = req.nextUrl.clone();
+      url.pathname = `/admin/login`;
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next();
+  }
+
   // Protege dashboards por setor
   const sectorMatch = pathname.match(/^\/(financeiro|operacional)\//);
   if (!sectorMatch) {
@@ -72,6 +96,7 @@ export const config = {
   matcher: [
     '/financeiro/:path*',
     '/operacional/:path*',
+    '/admin/:path*',
   ],
 };
 

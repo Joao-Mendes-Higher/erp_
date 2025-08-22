@@ -17,6 +17,10 @@
         {
           "regexp": "/:nextData(_next/data/[^/]{1,})?/operacional/:path*{(\\\\.json)}?",
           "originalSource": "/operacional/:path*"
+        },
+        {
+          "regexp": "/:nextData(_next/data/[^/]{1,})?/admin/:path*{(\\\\.json)}?",
+          "originalSource": "/admin/:path*"
         }
       ],
       "wasm": [],
@@ -24,9 +28,9 @@
       "env": {
         "__NEXT_BUILD_ID": "development",
         "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "ZxlLmb6JdaiB6nKluBUO7PIHAipTMUNdH6qfkO4IhOo=",
-        "__NEXT_PREVIEW_MODE_ID": "d91a7c7fe055440309b050088b5f9143",
-        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "31e2bac7e4bba414b47f740cdf7aac79ffef2998fd0e490523c25e64b4f181ae",
-        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "b41d703414964a72772ed6b4fb96d91ba6c49b6e7753ad48409eb07878861a38"
+        "__NEXT_PREVIEW_MODE_ID": "205022a25609a31a432f172f153004da",
+        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "c4e2dba8b46d5286e0fcd303a356275589c597569156ae0bc7fb25ec48e192bc",
+        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "564da5a5005f36d86f4ebc875ceaa490a9928573f3909d7e4b50e0c698ea0df7"
       }
     }
   },

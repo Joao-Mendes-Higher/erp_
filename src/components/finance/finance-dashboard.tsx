@@ -53,17 +53,39 @@ export default function FinanceDashboard() {
     return Math.round(n * factor) / factor;
   };
 
+  const inferRepasseHigherPercent = (op: Operation): number => {
+    // Aplicar inferência SOMENTE para operações de Câmbio
+    if (op.modality === 'Câmbio') {
+      // Dados antigos: % da corretora (30, 25, 0...). Dados novos: % Higher (70, 75, 100...)
+      const p = op.repasse ?? 0;
+      return p <= 40 ? Math.max(0, 100 - p) : p;
+    }
+    // Para OTC, usar exatamente o valor salvo (OTC Nativa já salva 100% no formulário)
+    return op.repasse ?? 0;
+  };
+
   const buildModalCalcData = (op: Operation) => {
     const operationValue = op.operationValue ?? op.brlValue;
-    const lucroBruto = op.receitaBruta ?? (op.spreadPercent !== undefined && op.currencyValue !== undefined
-      ? op.currencyValue * op.spreadPercent
-      : 0);
-    const impostosIOF = lucroBruto * 0.0038;
-    const pisCofins = lucroBruto * 0.0465;
-    const repassePercent = (op.repasse ?? 0);
-    const repasseValor = lucroBruto * (repassePercent / 100);
-    const reportBc = lucroBruto * 0.18;
-    const receitaLiquida = op.receitaLiquida ?? (lucroBruto - (impostosIOF + pisCofins + repasseValor + reportBc));
+    const lucroBruto = op.receitaBruta ?? (op.spreadBRL !== undefined
+      ? op.spreadBRL
+      : (operationValue * (op.spreadPercent ?? 0)));
+    // IOF não compõe o abatimento da Receita Líquida do modal
+    // Tributos calculados sobre o Repasse Higher (base de receita da Higher)
+    // Repasse Higher (%)
+    const repassePercent = inferRepasseHigherPercent(op);
+    const repasseValor = lucroBruto * (repassePercent / 100); // Repasse Higher (R$)
+    const impostosIOF = repasseValor * 0.0038;
+    const corretoraPercent = Math.max(0, 100 - repassePercent);
+    const corretoraValor = lucroBruto * (corretoraPercent / 100);
+    const pisCofins = repasseValor * 0.0465;
+    const reportBc = repasseValor * 0.18;
+    // Receita Líquida: Repasse Higher - IOF - PIS/COFINS - Report BC
+    const receitaLiquida = op.receitaLiquida ?? (repasseValor - (impostosIOF + pisCofins + reportBc));
+
+    // Provedor unificado: Câmbio -> cambioProvider; OTC Indicador -> otcIndicator; OTC Nativa Higher -> "Higher"
+    const provider = op.modality === 'Câmbio'
+      ? (op.cambioProvider || '')
+      : (op.otcType === 'Indicador' ? (op.otcIndicator || '') : 'Higher');
 
     return {
       id: op.id,
@@ -79,7 +101,11 @@ export default function FinanceDashboard() {
       spreadAbsolute: round(op.spreadPercent, 6),
       spreadBRL: round(op.spreadBRL, 2),
       cambioProvider: op.cambioProvider,
-      repassePercent: round(repassePercent, 2),
+      provider,
+      repasseHigherPercent: round(repassePercent, 2),
+      repasseHigherValor: round(repasseValor, 2),
+      corretoraPercent: round(corretoraPercent, 2),
+      corretoraValor: round(corretoraValor, 2),
       operationValue: round(operationValue, 2),
       lucroBruto: round(lucroBruto, 2),
       impostosIOF: round(impostosIOF, 2),
@@ -141,15 +167,63 @@ export default function FinanceDashboard() {
   const handleExportAllCsv = () => {
     const rows = buildAllModalData();
     if (rows.length === 0) return;
-    const keys = Object.keys(rows[0] as Record<string, any>);
-    const esc = (v: any) => {
-      if (v === null || v === undefined) return '';
-      const s = String(v).replace(/"/g, '""');
-      return `"${s}"`;
+    // Mapeia chaves -> rótulos PT-BR e remove ID
+    const headerMap: Record<string, string> = {
+      // id: 'ID', // removido
+      date: 'Data',
+      companyName: 'Empresa',
+      modality: 'Modalidade',
+      operationType: 'Tipo de Operação',
+      currency: 'Moeda',
+      currencyValue: 'Valor (Moeda)',
+      brlValue: 'Valor (BRL)',
+      clientRate: 'Taxa Cliente',
+      levelingRate: 'Taxa Nivela',
+      spreadAbsolute: 'Spread Absoluto',
+      spreadBRL: 'Spread (BRL)',
+      provider: 'Provedor',
+      repasseHigherPercent: '% Repasse Higher',
+      repasseHigherValor: 'Repasse Higher (R$)',
+      corretoraPercent: '% Taxa Corretora',
+      corretoraValor: 'Taxa Corretora (R$)',
+      operationValue: 'Valor da Operação',
+      lucroBruto: 'Receita Bruta',
+      impostosIOF: 'IOF',
+      pisCofins: 'PIS/COFINS',
+      repasseValor: 'Repasse (R$)',
+      reportBc: 'Report BC',
+      receitaLiquida: 'Receita Líquida',
     };
+    const allKeys = Object.keys(rows[0] as Record<string, any>);
+    // Remove campos indesejados e coluna duplicada repassePercent
+    const keys = allKeys.filter(k => !['id', 'cambioProvider', 'repassePercent'].includes(k));
     const sep = ';';
-    const header = keys.join(sep);
-    const lines = rows.map(r => keys.map(k => esc((r as any)[k])).join(sep));
+    const formatValue = (v: any) => {
+      if (v === null || v === undefined) return '';
+      if (typeof v === 'number') {
+        // Formata em pt-BR, com vírgula como separador decimal
+        return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+      }
+      return String(v).replace(/\"/g, '""');
+    };
+    const esc = (v: any) => `"${formatValue(v)}"`;
+    // Reordenar colunas:
+    // ... Provedor, Valor da Operação, Receita Bruta, %/R$ Corretora, %/R$ Repasse Higher, demais ...
+    const order = (ks: string[]) => {
+      const kSet = new Set(ks);
+      const desired = [
+        'date','companyName','modality','operationType','currency','currencyValue','brlValue',
+        'clientRate','levelingRate','spreadAbsolute','spreadBRL',
+        'provider','operationValue','lucroBruto',
+        'corretoraPercent','corretoraValor',
+        'repasseHigherPercent','repasseHigherValor',
+        'impostosIOF','pisCofins','reportBc','receitaLiquida'
+      ];
+      return desired.filter(k => kSet.has(k));
+    };
+    const orderedKeys = order(keys);
+    const header = orderedKeys.map(k => headerMap[k] ?? k).join(sep);
+    const lines = rows.map(r => orderedKeys.map(k => esc((r as any)[k])).join(sep));
     const csv = [header, ...lines].join('\n');
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     const bytes = stringToLatin1Bytes(csv);
@@ -178,27 +252,28 @@ export default function FinanceDashboard() {
     const toStr = (v: any) => v === undefined || v === null ? '' : String(v);
     const tableHead = `
       <tr>
-        <th>ID</th>
         <th>Data</th>
         <th>Empresa</th>
         <th>Moeda</th>
         <th>Valor (Moeda)</th>
         <th>Valor (BRL)</th>
-        <th>Spread Abs.</th>
-        <th>Spread BRL</th>
-        <th>% Repasse</th>
-        <th>Valor Operação</th>
-        <th>Lucro Bruto</th>
+        <th>Spread Absoluto</th>
+        <th>Spread (BRL)</th>
+        <th>Provedor</th>
+        <th>Valor da Operação</th>
+        <th>Receita Bruta</th>
+        <th>% Taxa Corretora</th>
+        <th>Taxa Corretora (R$)</th>
+        <th>% Repasse Higher</th>
+        <th>Repasse Higher (R$)</th>
         <th>IOF</th>
         <th>PIS/COFINS</th>
-        <th>Repasse (R$)</th>
         <th>Report BC</th>
         <th>Receita Líquida</th>
       </tr>
     `;
     const tableRows = rows.map(r => `
       <tr>
-        <td>${toStr(r.id)}</td>
         <td>${new Date(r.date).toLocaleString('pt-BR')}</td>
         <td>${toStr(r.companyName)}</td>
         <td>${toStr(r.currency)}</td>
@@ -206,12 +281,15 @@ export default function FinanceDashboard() {
         <td>${toBRL(r.brlValue)}</td>
         <td>${toStr(r.spreadAbsolute)}</td>
         <td>${toBRL(r.spreadBRL)}</td>
-        <td>${toStr(r.repassePercent)}%</td>
+        <td>${toStr(r.provider)}</td>
         <td>${toBRL(r.operationValue)}</td>
         <td>${toBRL(r.lucroBruto)}</td>
+        <td>${toStr(r.corretoraPercent ?? (r.repasseHigherPercent != null ? (100 - r.repasseHigherPercent) : ''))}%</td>
+        <td>${toBRL(r.corretoraValor ?? 0)}</td>
+        <td>${toStr(r.repasseHigherPercent)}%</td>
+        <td>${toBRL(r.repasseHigherValor ?? r.repasseValor)}</td>
         <td>${toBRL(r.impostosIOF)}</td>
         <td>${toBRL(r.pisCofins)}</td>
-        <td>${toBRL(r.repasseValor)}</td>
         <td>${toBRL(r.reportBc)}</td>
         <td>${toBRL(r.receitaLiquida)}</td>
       </tr>
@@ -234,9 +312,9 @@ export default function FinanceDashboard() {
               <CardDescription>Operações recebidas do setor Operacional aguardando processamento.</CardDescription>
             </div>
             <div className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={handleExportAllJson}>Exportar todos (JSON)</Button>
-              <Button variant="secondary" size="sm" onClick={handleExportAllCsv}>Exportar todos (CSV)</Button>
-              <Button variant="secondary" size="sm" onClick={handleExportAllPdf}>Exportar todos (PDF)</Button>
+              <Button variant="secondary" size="sm" onClick={handleExportAllJson}>Exportar JSON</Button>
+              <Button variant="secondary" size="sm" onClick={handleExportAllCsv}>Exportar CSV</Button>
+              <Button variant="secondary" size="sm" onClick={handleExportAllPdf}>Exportar PDF</Button>
             </div>
           </div>
         </CardHeader>
@@ -265,6 +343,7 @@ export default function FinanceDashboard() {
                           <div><p className="text-sm text-muted-foreground">Valor ({op.currency})</p><p>{op.currencyValue.toLocaleString('pt-BR')}</p></div>
                           <div><p className="text-sm text-muted-foreground">Valor (BRL)</p><p>{op.brlValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
                           <div><p className="text-sm text-muted-foreground">Taxa Cliente</p><p>{op.clientRate}</p></div>
+                          <div><p className="text-sm text-muted-foreground">Taxa Nivela</p><p>{op.levelingRate}</p></div>
                           <div><p className="text-sm text-muted-foreground">Spread Absoluto</p><p>{op.spreadPercent.toFixed(4)}</p></div>
                           <div><p className="text-sm text-muted-foreground">Spread BRL</p><p>{op.spreadBRL.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
                           {op.modality === 'Câmbio' && <div><p className="text-sm text-muted-foreground">Provedor Câmbio</p><p>{op.cambioProvider}</p></div>}
@@ -275,16 +354,21 @@ export default function FinanceDashboard() {
                            if (op.status !== 'Concluída') return null;
                           // Fallbacks para registros antigos sem campos calculados
                           const operationValue = op.operationValue ?? op.brlValue;
-                          const lucroBruto = op.receitaBruta ?? (op.spreadPercent !== undefined && op.currencyValue !== undefined
-                            ? op.currencyValue * op.spreadPercent
-                            : undefined);
-                          const impostosIOF = lucroBruto !== undefined ? lucroBruto * 0.0038 : undefined;
-                          const pisCofins = lucroBruto !== undefined ? lucroBruto * 0.0465 : undefined;
-                          const repassePercent = (op.repasse ?? 0);
-                          const repasseValor = lucroBruto !== undefined ? lucroBruto * (repassePercent / 100) : undefined;
-                          const reportBc = lucroBruto !== undefined ? lucroBruto * 0.18 : undefined;
-                          const receitaLiquidaCalc = lucroBruto !== undefined && impostosIOF !== undefined && pisCofins !== undefined && repasseValor !== undefined && reportBc !== undefined
-                            ? (lucroBruto - (impostosIOF + pisCofins + repasseValor + reportBc))
+                          const lucroBruto = op.receitaBruta ?? (op.spreadBRL !== undefined
+                            ? op.spreadBRL
+                            : (operationValue !== undefined && op.spreadPercent !== undefined
+                              ? operationValue * op.spreadPercent
+                              : undefined));
+                          const repassePercent = inferRepasseHigherPercent(op); // Repasse Higher (%)
+                          const repasseValor = lucroBruto !== undefined ? lucroBruto * (repassePercent / 100) : undefined; // Repasse Higher (R$)
+                          const impostosIOF = repasseValor !== undefined ? repasseValor * 0.0038 : undefined;
+                          const corretoraPercent = repassePercent !== undefined ? Math.max(0, 100 - repassePercent) : undefined;
+                          const corretoraValor = lucroBruto !== undefined && corretoraPercent !== undefined ? lucroBruto * (corretoraPercent / 100) : undefined;
+                          const pisCofins = repasseValor !== undefined ? repasseValor * 0.0465 : undefined;
+                          const reportBc = repasseValor !== undefined ? repasseValor * 0.18 : undefined;
+                          // Receita Líquida: Repasse Higher - IOF - PIS/COFINS - Report BC
+                          const receitaLiquidaCalc = repasseValor !== undefined && impostosIOF !== undefined && pisCofins !== undefined && reportBc !== undefined
+                            ? (repasseValor - (impostosIOF + pisCofins + reportBc))
                             : undefined;
 
                           const receitaBrutaDisplay = op.receitaBruta ?? lucroBruto;
@@ -296,11 +380,29 @@ export default function FinanceDashboard() {
                             <div className="px-4 mb-2">
                               <h4 className="font-semibold">Detalhes do Modal</h4>
                             </div>
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-muted/50 rounded-md">
-                               <div><p className="text-sm text-muted-foreground">Valor da Operação (BRL)</p><p>{operationValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
-                               <div><p className="text-sm text-muted-foreground">Receita Bruta</p><p>{(receitaBrutaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
-                               <div><p className="text-sm text-muted-foreground">% Repasse</p><p>{repassePercent}%</p></div>
-                               <div><p className="text-sm text-muted-foreground">Receita Líquida</p><p>{(receitaLiquidaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p></div>
+                          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 p-4 bg-muted/50 rounded-md">
+                            <div>
+                              <p className="text-sm text-muted-foreground">Valor da Operação (BRL)</p>
+                              <p>{operationValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              <p className="text-sm text-muted-foreground mt-3">Receita Bruta</p>
+                              <p>{(receitaBrutaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Taxa Corretora</p>
+                              <p>{(corretoraPercent ?? 0)}%</p>
+                              <p className="text-sm text-muted-foreground mt-3">Taxa Corretora (R$)</p>
+                              <p>{(corretoraValor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Repasse Higher %</p>
+                              <p>{repassePercent}%</p>
+                              <p className="text-sm text-muted-foreground mt-3">Repasse Higher (R$)</p>
+                              <p>{(repasseValor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Receita Líquida</p>
+                              <p>{(receitaLiquidaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                            </div>
                           </div>
                           </div>
                           );

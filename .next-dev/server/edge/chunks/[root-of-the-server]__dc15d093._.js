@@ -60,6 +60,28 @@ async function middleware(req) {
     if (pathname.startsWith('/api/') || pathname.startsWith('/_next/') || pathname.startsWith('/favicon') || pathname.startsWith('/assets/')) {
         return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$esm$2f$server$2f$web$2f$spec$2d$extension$2f$response$2e$js__$5b$middleware$2d$edge$5d$__$28$ecmascript$29$__["NextResponse"].next();
     }
+    // Bloco Admin
+    if (pathname.startsWith('/admin/')) {
+        // Permitir acesso à página de login sem autenticação
+        if (pathname === `/admin/login` || pathname.startsWith(`/admin/login`)) {
+            const token = req.cookies.get('auth_token')?.value;
+            const user = token ? decodeToken(token) : null;
+            if (user && (user.roles || []).includes('admin')) {
+                const url = req.nextUrl.clone();
+                url.pathname = `/admin/spreads`;
+                return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$esm$2f$server$2f$web$2f$spec$2d$extension$2f$response$2e$js__$5b$middleware$2d$edge$5d$__$28$ecmascript$29$__["NextResponse"].redirect(url);
+            }
+            return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$esm$2f$server$2f$web$2f$spec$2d$extension$2f$response$2e$js__$5b$middleware$2d$edge$5d$__$28$ecmascript$29$__["NextResponse"].next();
+        }
+        const token = req.cookies.get('auth_token')?.value;
+        const user = token ? decodeToken(token) : null;
+        if (!user || !(user.roles || []).includes('admin')) {
+            const url = req.nextUrl.clone();
+            url.pathname = `/admin/login`;
+            return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$esm$2f$server$2f$web$2f$spec$2d$extension$2f$response$2e$js__$5b$middleware$2d$edge$5d$__$28$ecmascript$29$__["NextResponse"].redirect(url);
+        }
+        return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$esm$2f$server$2f$web$2f$spec$2d$extension$2f$response$2e$js__$5b$middleware$2d$edge$5d$__$28$ecmascript$29$__["NextResponse"].next();
+    }
     // Protege dashboards por setor
     const sectorMatch = pathname.match(/^\/(financeiro|operacional)\//);
     if (!sectorMatch) {
@@ -95,7 +117,8 @@ async function middleware(req) {
 const config = {
     matcher: [
         '/financeiro/:path*',
-        '/operacional/:path*'
+        '/operacional/:path*',
+        '/admin/:path*'
     ]
 };
 }}),

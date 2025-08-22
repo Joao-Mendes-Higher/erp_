@@ -49,7 +49,12 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
 
   useEffect(() => {
     if (watchReceitaBruta > 0 && watchRepasse >= 0) {
-      const newReceitaLiquida = watchReceitaBruta - (watchReceitaBruta * (watchRepasse / 100));
+      // Receita Líquida: Repasse Higher - IOF - PIS/COFINS - Report BC
+      const repasseValor = watchReceitaBruta * (watchRepasse / 100);
+      const iof = repasseValor * 0.0038;
+      const pisCofins = repasseValor * 0.0465;
+      const reportBc = repasseValor * 0.18;
+      const newReceitaLiquida = repasseValor - (iof + pisCofins + reportBc);
       setReceitaLiquida(newReceitaLiquida);
     } else {
       setReceitaLiquida(null);

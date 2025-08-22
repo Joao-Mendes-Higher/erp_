@@ -33,10 +33,12 @@ export default function DashboardHeader({ sectorName }: DashboardHeaderProps) {
         </h1>
       </div>
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" className="rounded-full">
-            <UserCircle className="h-6 w-6" />
-            <span className="sr-only">Perfil do usuário</span>
-        </Button>
+        <Link href="/admin/login">
+          <Button variant="ghost" size="icon" className="rounded-full">
+              <UserCircle className="h-6 w-6" />
+              <span className="sr-only">Perfil do usuário</span>
+          </Button>
+        </Link>
         <Button variant="outline" onClick={handleLogout}>
             <LogOut className="mr-2 h-4 w-4"/>
             Sair
