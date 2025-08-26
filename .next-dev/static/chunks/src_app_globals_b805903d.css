@@ -639,10 +639,6 @@ body {
   aspect-ratio: 1;
 }
 
-.aspect-video {
-  aspect-ratio: 16 / 9;
-}
-
 .size-4 {
   width: 1rem;
   height: 1rem;
