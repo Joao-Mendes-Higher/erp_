@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
+import { binanceWithdraw, getDefaultNetworkForCoin } from '@/lib/binance';
 
 export const runtime = 'nodejs';
 
-export async function PATCH(_req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const body = await _req.json();
     const db = await getDb();
-    const { id } = params;
+    const { id } = await params; // Aguarda params
     const _id = new ObjectId(id);
 
     if (body.date) {
@@ -16,6 +17,90 @@ export async function PATCH(_req: Request, { params }: { params: { id: string } 
     }
 
     await db.collection('operations').updateOne({ _id }, { $set: body });
+
+    // Lógica de disparo de saque Binance para TODAS as operações concluídas com cripto
+    // Regras:
+    // - status === 'Concluída'
+    // - currency ∈ { 'USDT', 'BTC', 'TRX' }
+    // - Existem valor e endereço de carteira do cliente
+    // - NÃO tem binanceWithdrawalId (não foi processado ainda)
+    
+    // Busca a operação atualizada para verificar se precisa de saque
+    const updated = await db.collection('operations').findOne({ _id });
+    
+    console.log(`🔍 DEBUG: Verificando operação ${id} para saque Binance:`, {
+      status: updated?.status,
+      currency: updated?.currency,
+      currencyValue: updated?.currencyValue,
+      customerWalletAddress: updated?.customerWalletAddress,
+      customerWalletNetwork: updated?.customerWalletNetwork,
+      binanceWithdrawalId: updated?.binanceWithdrawalId,
+      operationType: updated?.operationType
+    });
+    
+    if (updated?.status === 'Concluída') {
+      console.log(`✅ Status "Concluída" detectado para operação ${id}`);
+      
+      const coin: 'USDT' | 'BTC' | 'TRX' | undefined =
+        updated?.currency && ['USDT', 'BTC', 'TRX'].includes(updated.currency)
+          ? updated.currency
+          : undefined;
+
+      console.log(`🔍 DEBUG: Verificação de moeda:`, {
+        currency: updated?.currency,
+        isCrypto: coin ? 'SIM' : 'NÃO',
+        coin
+      });
+
+      if (coin && updated?.currencyValue && updated?.customerWalletAddress && !updated?.binanceWithdrawalId) {
+        console.log(`✅ TODAS as condições atendidas para saque Binance na operação ${id}`);
+        
+        try {
+          console.log(`🔄 Iniciando saque Binance para operação ${id}:`, {
+            coin,
+            amount: updated.currencyValue,
+            address: updated.customerWalletAddress,
+            network: updated?.customerWalletNetwork || 'padrão'
+          });
+
+          // Usa a rede selecionada pelo usuário ou fallback para rede padrão
+          const network = updated?.customerWalletNetwork || getDefaultNetworkForCoin(coin);
+          const amountStr = String(updated.currencyValue);
+          const result = await binanceWithdraw({
+            coin,
+            amount: amountStr,
+            address: updated.customerWalletAddress,
+            network,
+            walletType: 0,
+            name: updated.companyName?.slice(0, 20) || 'Cliente',
+          });
+
+          // VALIDAÇÃO CRÍTICA: Só salva se realmente tivermos um ID válido
+          if (result?.id && result.id !== '') {
+            await db.collection('operations').updateOne({ _id }, { $set: { binanceWithdrawalId: result.id } });
+            console.log(`✅ Saque Binance confirmado e salvo na operação ${id}. ID: ${result.id}`);
+          } else {
+            console.error(`❌ Saque Binance falhou: ID inválido retornado para operação ${id}:`, result);
+            // NÃO salva binanceWithdrawalId - operação fica sem confirmação de saque
+          }
+        } catch (withdrawError) {
+          console.error(`❌ Erro ao realizar saque Binance para operação ${id}:`, withdrawError);
+          // CRÍTICO: Não falha a atualização principal, mas NÃO salva binanceWithdrawalId
+          // A operação fica "Concluída" mas SEM confirmação de saque
+          // O usuário deve verificar manualmente o status do saque
+        }
+      } else {
+        console.log(`❌ Condições NÃO atendidas para saque Binance na operação ${id}:`, {
+          hasCoin: !!coin,
+          hasCurrencyValue: !!updated?.currencyValue,
+          hasCustomerWalletAddress: !!updated?.customerWalletAddress,
+          hasBinanceWithdrawalId: !!updated?.binanceWithdrawalId
+        });
+      }
+    } else {
+      console.log(`❌ Status NÃO é "Concluída" para operação ${id}. Status atual:`, updated?.status);
+    }
+    
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('PATCH /api/operations/[id] error', error);
@@ -23,10 +108,10 @@ export async function PATCH(_req: Request, { params }: { params: { id: string } 
   }
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const db = await getDb();
-    const { id } = params;
+    const { id } = await params; // Aguarda params
     const _id = new ObjectId(id);
     await db.collection('operations').deleteOne({ _id });
     return NextResponse.json({ ok: true });

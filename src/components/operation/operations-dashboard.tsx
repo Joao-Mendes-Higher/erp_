@@ -69,10 +69,24 @@ export default function OperationsDashboard() {
     const cutoff = subDays(new Date(), rangeDays - 1);
     const byDay = new Map<string, number>();
     operations.forEach(op => {
-      const d = startOfDay(new Date(op.date));
-      if (d < cutoff) return;
-      const key = d.toISOString().slice(0, 10);
-      byDay.set(key, (byDay.get(key) || 0) + 1);
+      // Validação de data para evitar erro "Invalid time value"
+      if (!op.date) return;
+      
+      try {
+        const dateObj = new Date(op.date);
+        if (isNaN(dateObj.getTime())) {
+          console.warn(`Data inválida encontrada na operação ${op.id}:`, op.date);
+          return;
+        }
+        
+        const d = startOfDay(dateObj);
+        if (d < cutoff) return;
+        const key = d.toISOString().slice(0, 10);
+        byDay.set(key, (byDay.get(key) || 0) + 1);
+      } catch (error) {
+        console.warn(`Erro ao processar data da operação ${op.id}:`, op.date, error);
+        return;
+      }
     });
     // Garante todos os dias do período
     const out: { date: string; count: number }[] = [];
@@ -156,6 +170,18 @@ export default function OperationsDashboard() {
   };
 
   const filteredOperations = operations.filter(op => {
+      // Validação de campos obrigatórios para evitar erros de renderização
+      if (!op.date || !op.customer || !op.operationType || !op.modality || op.brlValue === undefined) {
+        console.warn(`Operação ${op.id} com campos obrigatórios ausentes:`, {
+          hasDate: !!op.date,
+          hasCustomer: !!op.customer,
+          hasOperationType: !!op.operationType,
+          hasModality: !!op.modality,
+          hasBrlValue: op.brlValue !== undefined
+        });
+        return false; // Filtra operações incompletas
+      }
+      
       const name = (op.companyName || op.customer || '').toLowerCase();
       const companyMatch = name.includes(filterCompany.toLowerCase());
       const brlString = (op.brlValue ?? 0).toLocaleString('pt-BR');

@@ -29,4 +29,10 @@ export type Operation = {
   receitaBruta?: number;
   repasse?: number;
   receitaLiquida?: number;
+  // Endereço de carteira do cliente para saques em cripto
+  customerWalletAddress?: string;
+  // Rede da carteira do cliente (TRX, BSC, ETH, BTC)
+  customerWalletNetwork?: string;
+  // Identificador de saque retornado pela Binance, se houver
+  binanceWithdrawalId?: string;
 };

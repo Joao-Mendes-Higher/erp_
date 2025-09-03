@@ -3798,7 +3798,9 @@ const detailsSchema = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_m
     clientRate: __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["coerce"].number().positive("A taxa deve ser positiva."),
     fee: __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["coerce"].number().min(0, "A tarifa não pode ser negativa.").default(0),
     bank: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["string"])().min(1, "O banco/corretora é obrigatório."),
-    salesperson: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["string"])().min(1, "O nome do comercial é obrigatório.")
+    salesperson: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["string"])().min(1, "O nome do comercial é obrigatório."),
+    customerWalletAddress: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["string"])().optional(),
+    customerWalletNetwork: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["string"])().optional()
 });
 // Para o operacional: exibir Repasse Higher por corretora (percentual que fica para a Higher)
 const cambioProviders = [
@@ -3834,7 +3836,9 @@ const defaultFormValues = {
     bank: '',
     levelingRate: 0,
     clientRate: 0,
-    fee: 0
+    fee: 0,
+    customerWalletAddress: '',
+    customerWalletNetwork: ''
 };
 function AddOperationForm({ onSaveOperation, operationToEdit }) {
     const [step, setStep] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(1);
@@ -3961,6 +3965,8 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
     const watchLevelingRate = form.watch("levelingRate");
     const watchCurrencyValue = form.watch("currencyValue");
     const watchCurrency = form.watch("currency");
+    const watchCustomerWalletAddress = form.watch("customerWalletAddress");
+    const watchCustomerWalletNetwork = form.watch("customerWalletNetwork");
     const watchCompliceConfirmed = form.watch("compliceConfirmed");
     const watchOperationType = form.watch("operationType");
     // Inicialização: carrega valores fallback primeiro, depois tenta buscar cotações reais
@@ -4079,33 +4085,27 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
         getBRLValue
     ]);
     const handleDetailsSubmit = async (data)=>{
-        // Validação manual do valor mínimo
-        const minValue = getMinimumValue(data.currency);
-        if (data.currencyValue < minValue) {
-            form.setError("currencyValue", {
-                message: `O valor mínimo para ${data.currency} é ${minValue.toLocaleString('pt-BR')} (equivalente a USD 5.000)`
-            });
-            return;
-        }
-        // Validação de spread mínimo por moeda (admin) já na primeira tela
-        try {
-            const res = await fetch('/api/admin/spreads', {
-                cache: 'no-store'
-            });
-            if (res.ok) {
-                const cfg = await res.json();
-                const spreads = cfg?.spreads || [];
-                const min = spreads.find((s)=>s.currency === data.currency)?.minSpread ?? 0;
-                if (spreadAbsolute < min) {
-                    toast({
-                        variant: 'destructive',
-                        title: 'Spread abaixo do mínimo',
-                        description: `Para ${data.currency}, o mínimo é ${min.toFixed(4)}. Ajuste as taxas antes de prosseguir.`
-                    });
-                    return;
-                }
-            }
-        } catch  {}
+        // Validação manual do valor mínimo - TEMPORARIAMENTE DESABILITADA PARA TESTES
+        // const minValue = getMinimumValue(data.currency);
+        // if (data.currencyValue < minValue) {
+        //   form.setError("currencyValue", {
+        //     message: `O valor mínimo para ${data.currency} é ${minValue.toLocaleString('pt-BR')} (equivalente a USD 5.000)`
+        //   });
+        //   return;
+        // }
+        // Validação de spread mínimo por moeda (admin) já na primeira tela - TEMPORARIAMENTE DESABILITADA PARA TESTES
+        // try {
+        //   const res = await fetch('/api/admin/spreads', { cache: 'no-store' });
+        //   if (res.ok) {
+        //     const cfg = await res.json();
+        //     const spreads = (cfg?.spreads || []) as Array<{ currency: string; minSpread: number }>;
+        //     const min = spreads.find(s => s.currency === data.currency)?.minSpread ?? 0;
+        //     if (spreadAbsolute < min) {
+        //       toast({ variant: 'destructive', title: 'Spread abaixo do mínimo', description: `Para ${data.currency}, o mínimo é ${min.toFixed(4)}. Ajuste as taxas antes de prosseguir.` });
+        //       return;
+        //     }
+        //   }
+        // } catch {}
         // Calcular valor BRL no momento do submit
         const brlValue = getBRLValue(data.currency, data.currencyValue);
         const finalData = {
@@ -4206,37 +4206,38 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
             repasse: operationRepasse,
             operationValue: operationStatus === 'Concluída' ? brlValue : undefined,
             receitaBruta: lucroBruto,
-            receitaLiquida: receitaLiquida
+            receitaLiquida: receitaLiquida,
+            customerWalletAddress: detailsData.customerWalletAddress || undefined,
+            customerWalletNetwork: detailsData.customerWalletNetwork || undefined
         };
-        // Validar spread mínimo do admin antes de salvar
-        fetch('/api/admin/spreads', {
-            cache: 'no-store'
-        }).then((r)=>r.json()).then((cfg)=>{
-            const spreads = cfg?.spreads || [];
-            const min = spreads.find((s)=>s.currency === detailsData.currency)?.minSpread ?? 0;
-            if (spreadAbsolute < min) {
-                setIsLoading(false);
-                return toast({
-                    variant: 'destructive',
-                    title: 'Spread abaixo do mínimo',
-                    description: `Para ${detailsData.currency}, o mínimo é ${min.toFixed(4)}.`
-                });
-            }
-            setTimeout(()=>{
-                onSaveOperation(finalOperation, operationToEdit?.id);
-                setIsLoading(false);
-            }, 300);
-        }).catch(()=>{
-            // Se não conseguir carregar configuração, prossegue mas alerta
-            toast({
-                title: 'Aviso',
-                description: 'Não foi possível validar o spread mínimo (config admin indisponível).'
-            });
-            setTimeout(()=>{
-                onSaveOperation(finalOperation, operationToEdit?.id);
-                setIsLoading(false);
-            }, 300);
-        });
+        // Validar spread mínimo do admin antes de salvar - TEMPORARIAMENTE DESABILITADA PARA TESTES
+        // fetch('/api/admin/spreads', { cache: 'no-store' })
+        //   .then(r => r.json())
+        //   .then((cfg) => {
+        //     const spreads = (cfg?.spreads || []) as Array<{ currency: string; minSpread: number }>;
+        //     const min = spreads.find(s => s.currency === detailsData.currency)?.minSpread ?? 0;
+        //     if (spreadAbsolute < min) {
+        //       setIsLoading(false);
+        //       return toast({ variant: 'destructive', title: 'Spread abaixo do mínimo', description: `Para ${detailsData.currency}, o mínimo é ${min.toFixed(4)}.` });
+        //     }
+        //     setTimeout(() => {
+        //       onSaveOperation(finalOperation, operationToEdit?.id);
+        //       setIsLoading(false);
+        //     }, 300);
+        //   })
+        //   .catch(() => {
+        //     // Se não conseguir carregar configuração, prossegue mas alerta
+        //     toast({ title: 'Aviso', description: 'Não foi possível validar o spread mínimo (config admin indisponível).' });
+        //     setTimeout(() => {
+        //       onSaveOperation(finalOperation, operationToEdit?.id);
+        //       setIsLoading(false);
+        //     }, 300);
+        //   });
+        // TEMPORARIAMENTE: Salva operação sem validação de spread mínimo
+        setTimeout(()=>{
+            onSaveOperation(finalOperation, operationToEdit?.id);
+            setIsLoading(false);
+        }, 300);
     };
     const goBack = ()=>{
         if (step > 1) {
@@ -4257,12 +4258,12 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                     className: "h-8 w-8 animate-spin"
                 }, void 0, false, {
                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                    lineNumber: 498,
+                    lineNumber: 512,
                     columnNumber: 105
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                lineNumber: 498,
+                lineNumber: 512,
                 columnNumber: 21
             }, this),
             step > 1 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -4274,14 +4275,14 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                         className: "mr-2 h-4 w-4"
                     }, void 0, false, {
                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                        lineNumber: 502,
+                        lineNumber: 516,
                         columnNumber: 11
                     }, this),
                     " Voltar"
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                lineNumber: 501,
+                lineNumber: 515,
                 columnNumber: 9
             }, this),
             step === 1 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Form"], {
@@ -4303,7 +4304,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Data"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 512,
+                                                    lineNumber: 526,
                                                     columnNumber: 19
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$popover$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Popover"], {
@@ -4321,30 +4322,30 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                             children: "Escolha uma data"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                            lineNumber: 516,
+                                                                            lineNumber: 530,
                                                                             columnNumber: 87
                                                                         }, void 0),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$calendar$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Calendar$3e$__["Calendar"], {
                                                                             className: "ml-auto h-4 w-4 opacity-50"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                            lineNumber: 517,
+                                                                            lineNumber: 531,
                                                                             columnNumber: 25
                                                                         }, void 0)
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 515,
+                                                                    lineNumber: 529,
                                                                     columnNumber: 23
                                                                 }, void 0)
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 514,
+                                                                lineNumber: 528,
                                                                 columnNumber: 45
                                                             }, void 0)
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                            lineNumber: 514,
+                                                            lineNumber: 528,
                                                             columnNumber: 21
                                                         }, void 0),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$popover$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["PopoverContent"], {
@@ -4358,34 +4359,34 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                 locale: __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$locale$2f$pt$2d$BR$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["ptBR"]
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 521,
+                                                                lineNumber: 535,
                                                                 columnNumber: 23
                                                             }, void 0)
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                            lineNumber: 520,
+                                                            lineNumber: 534,
                                                             columnNumber: 21
                                                         }, void 0)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 513,
+                                                    lineNumber: 527,
                                                     columnNumber: 19
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 524,
+                                                    lineNumber: 538,
                                                     columnNumber: 19
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 511,
+                                            lineNumber: 525,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 510,
+                                    lineNumber: 524,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -4397,7 +4398,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Fluxo"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 528,
+                                                    lineNumber: 542,
                                                     columnNumber: 27
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Select"], {
@@ -4410,17 +4411,17 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     placeholder: "Selecione o fluxo"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 529,
+                                                                    lineNumber: 543,
                                                                     columnNumber: 47
                                                                 }, void 0)
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 529,
+                                                                lineNumber: 543,
                                                                 columnNumber: 32
                                                             }, void 0)
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                            lineNumber: 529,
+                                                            lineNumber: 543,
                                                             columnNumber: 19
                                                         }, void 0),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectContent"], {
@@ -4430,7 +4431,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "D0"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 530,
+                                                                    lineNumber: 544,
                                                                     columnNumber: 34
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -4438,7 +4439,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "D1"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 530,
+                                                                    lineNumber: 544,
                                                                     columnNumber: 72
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -4446,35 +4447,35 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "D2"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 530,
+                                                                    lineNumber: 544,
                                                                     columnNumber: 110
                                                                 }, void 0)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                            lineNumber: 530,
+                                                            lineNumber: 544,
                                                             columnNumber: 19
                                                         }, void 0)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 528,
+                                                    lineNumber: 542,
                                                     columnNumber: 55
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 531,
+                                                    lineNumber: 545,
                                                     columnNumber: 26
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 528,
+                                            lineNumber: 542,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 527,
+                                    lineNumber: 541,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -4486,7 +4487,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Horário"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 534,
+                                                    lineNumber: 548,
                                                     columnNumber: 27
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -4496,28 +4497,28 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         ...field
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 534,
+                                                        lineNumber: 548,
                                                         columnNumber: 70
                                                     }, void 0)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 534,
+                                                    lineNumber: 548,
                                                     columnNumber: 57
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 534,
+                                                    lineNumber: 548,
                                                     columnNumber: 136
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 534,
+                                            lineNumber: 548,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 533,
+                                    lineNumber: 547,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -4529,7 +4530,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Nome da Empresa"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 538,
+                                                    lineNumber: 552,
                                                     columnNumber: 19
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -4547,12 +4548,12 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         }
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 540,
+                                                        lineNumber: 554,
                                                         columnNumber: 21
                                                     }, void 0)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 539,
+                                                    lineNumber: 553,
                                                     columnNumber: 19
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("datalist", {
@@ -4562,28 +4563,28 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                             label: c.cnpj
                                                         }, c.companyName, false, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                            lineNumber: 556,
+                                                            lineNumber: 570,
                                                             columnNumber: 23
                                                         }, void 0))
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 554,
+                                                    lineNumber: 568,
                                                     columnNumber: 19
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 559,
+                                                    lineNumber: 573,
                                                     columnNumber: 19
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 537,
+                                            lineNumber: 551,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 536,
+                                    lineNumber: 550,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -4595,7 +4596,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "CNPJ"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 564,
+                                                    lineNumber: 578,
                                                     columnNumber: 19
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -4608,28 +4609,28 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         onChange: (e)=>field.onChange(formatCNPJ(e.target.value))
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 568,
+                                                        lineNumber: 582,
                                                         columnNumber: 21
                                                     }, void 0)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 567,
+                                                    lineNumber: 581,
                                                     columnNumber: 19
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 577,
+                                                    lineNumber: 591,
                                                     columnNumber: 19
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 563,
+                                            lineNumber: 577,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 562,
+                                    lineNumber: 576,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -4642,7 +4643,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Complice Confirmado"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 581,
+                                                    lineNumber: 595,
                                                     columnNumber: 49
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -4659,12 +4660,12 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                             value: "true"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                            lineNumber: 583,
+                                                                            lineNumber: 597,
                                                                             columnNumber: 94
                                                                         }, void 0)
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                        lineNumber: 583,
+                                                                        lineNumber: 597,
                                                                         columnNumber: 81
                                                                     }, void 0),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormLabel"], {
@@ -4672,13 +4673,13 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                         children: "Sim"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                        lineNumber: 583,
+                                                                        lineNumber: 597,
                                                                         columnNumber: 139
                                                                     }, void 0)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 583,
+                                                                lineNumber: 597,
                                                                 columnNumber: 21
                                                             }, void 0),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormItem"], {
@@ -4689,12 +4690,12 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                             value: "false"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                            lineNumber: 584,
+                                                                            lineNumber: 598,
                                                                             columnNumber: 94
                                                                         }, void 0)
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                        lineNumber: 584,
+                                                                        lineNumber: 598,
                                                                         columnNumber: 81
                                                                     }, void 0),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormLabel"], {
@@ -4702,40 +4703,40 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                         children: "Não"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                        lineNumber: 584,
+                                                                        lineNumber: 598,
                                                                         columnNumber: 140
                                                                     }, void 0)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 584,
+                                                                lineNumber: 598,
                                                                 columnNumber: 21
                                                             }, void 0)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 582,
+                                                        lineNumber: 596,
                                                         columnNumber: 19
                                                     }, void 0)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 581,
+                                                    lineNumber: 595,
                                                     columnNumber: 91
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 586,
+                                                    lineNumber: 600,
                                                     columnNumber: 31
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 581,
+                                            lineNumber: 595,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 580,
+                                    lineNumber: 594,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -4747,7 +4748,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Operador da Mesa"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 589,
+                                                    lineNumber: 603,
                                                     columnNumber: 27
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -4756,28 +4757,28 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         ...field
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 589,
+                                                        lineNumber: 603,
                                                         columnNumber: 79
                                                     }, void 0)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 589,
+                                                    lineNumber: 603,
                                                     columnNumber: 66
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 589,
+                                                    lineNumber: 603,
                                                     columnNumber: 142
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 589,
+                                            lineNumber: 603,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 588,
+                                    lineNumber: 602,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -4790,7 +4791,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Tipo de Operação da Moeda"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 592,
+                                                    lineNumber: 606,
                                                     columnNumber: 49
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -4807,12 +4808,12 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                             value: "entrada"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                            lineNumber: 594,
+                                                                            lineNumber: 608,
                                                                             columnNumber: 94
                                                                         }, void 0)
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                        lineNumber: 594,
+                                                                        lineNumber: 608,
                                                                         columnNumber: 81
                                                                     }, void 0),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormLabel"], {
@@ -4820,13 +4821,13 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                         children: "Entrada da Moeda"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                        lineNumber: 594,
+                                                                        lineNumber: 608,
                                                                         columnNumber: 142
                                                                     }, void 0)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 594,
+                                                                lineNumber: 608,
                                                                 columnNumber: 21
                                                             }, void 0),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormItem"], {
@@ -4837,12 +4838,12 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                             value: "saida"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                            lineNumber: 595,
+                                                                            lineNumber: 609,
                                                                             columnNumber: 94
                                                                         }, void 0)
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                        lineNumber: 595,
+                                                                        lineNumber: 609,
                                                                         columnNumber: 81
                                                                     }, void 0),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormLabel"], {
@@ -4850,40 +4851,40 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                         children: "Saída da Moeda"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                        lineNumber: 595,
+                                                                        lineNumber: 609,
                                                                         columnNumber: 140
                                                                     }, void 0)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 595,
+                                                                lineNumber: 609,
                                                                 columnNumber: 21
                                                             }, void 0)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 593,
+                                                        lineNumber: 607,
                                                         columnNumber: 19
                                                     }, void 0)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 592,
+                                                    lineNumber: 606,
                                                     columnNumber: 97
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 597,
+                                                    lineNumber: 611,
                                                     columnNumber: 31
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 592,
+                                            lineNumber: 606,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 591,
+                                    lineNumber: 605,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -4895,7 +4896,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Moeda Negociada"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 600,
+                                                    lineNumber: 614,
                                                     columnNumber: 27
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Select"], {
@@ -4908,17 +4909,17 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     placeholder: "Selecione a moeda"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 601,
+                                                                    lineNumber: 615,
                                                                     columnNumber: 47
                                                                 }, void 0)
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 601,
+                                                                lineNumber: 615,
                                                                 columnNumber: 32
                                                             }, void 0)
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                            lineNumber: 601,
+                                                            lineNumber: 615,
                                                             columnNumber: 19
                                                         }, void 0),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectContent"], {
@@ -4928,7 +4929,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "USDT - Tether USD"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 603,
+                                                                    lineNumber: 617,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -4936,7 +4937,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "BTC - Bitcoin"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 604,
+                                                                    lineNumber: 618,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -4944,7 +4945,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "TRX - Tron"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 605,
+                                                                    lineNumber: 619,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -4952,7 +4953,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "USD - Dólar Americano"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 606,
+                                                                    lineNumber: 620,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -4960,7 +4961,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "EUR - Euro"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 607,
+                                                                    lineNumber: 621,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -4968,7 +4969,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "AED - Dirham dos Emirados Árabes Unidos"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 608,
+                                                                    lineNumber: 622,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -4976,7 +4977,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "GBP - Libra Esterlina"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 609,
+                                                                    lineNumber: 623,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -4984,7 +4985,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "CHF - Franco Suíço"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 610,
+                                                                    lineNumber: 624,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -4992,7 +4993,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "CAD - Dólar Canadense"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 611,
+                                                                    lineNumber: 625,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -5000,7 +5001,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "CNY - Yuan Chinês"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 612,
+                                                                    lineNumber: 626,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -5008,7 +5009,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "MXN - Peso Mexicano"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 613,
+                                                                    lineNumber: 627,
                                                                     columnNumber: 21
                                                                 }, void 0),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
@@ -5016,42 +5017,214 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                     children: "CLP - Peso Chileno"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                    lineNumber: 614,
+                                                                    lineNumber: 628,
                                                                     columnNumber: 21
                                                                 }, void 0)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                            lineNumber: 602,
+                                                            lineNumber: 616,
                                                             columnNumber: 19
                                                         }, void 0)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 600,
+                                                    lineNumber: 614,
                                                     columnNumber: 65
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 616,
+                                                    lineNumber: 630,
                                                     columnNumber: 26
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 600,
+                                            lineNumber: 614,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 599,
+                                    lineNumber: 613,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                            lineNumber: 509,
+                            lineNumber: 523,
                             columnNumber: 13
+                        }, this),
+                        [
+                            'USDT',
+                            'BTC',
+                            'TRX'
+                        ].includes(watchCurrency || '') && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                            className: "grid grid-cols-1 md:grid-cols-2 gap-6",
+                            children: [
+                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
+                                    control: form.control,
+                                    name: "customerWalletAddress",
+                                    render: ({ field })=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormItem"], {
+                                            children: [
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormLabel"], {
+                                                    children: "Endereço da carteira do cliente"
+                                                }, void 0, false, {
+                                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                    lineNumber: 638,
+                                                    columnNumber: 21
+                                                }, void 0),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
+                                                    children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Input"], {
+                                                        placeholder: "Ex: T... (TRX), bc1... (BTC), 0x... (BSC/ETH)",
+                                                        ...field
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                        lineNumber: 640,
+                                                        columnNumber: 23
+                                                    }, void 0)
+                                                }, void 0, false, {
+                                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                    lineNumber: 639,
+                                                    columnNumber: 21
+                                                }, void 0),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
+                                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                    lineNumber: 642,
+                                                    columnNumber: 21
+                                                }, void 0)
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                            lineNumber: 637,
+                                            columnNumber: 19
+                                        }, void 0)
+                                }, void 0, false, {
+                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                    lineNumber: 636,
+                                    columnNumber: 17
+                                }, this),
+                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
+                                    control: form.control,
+                                    name: "customerWalletNetwork",
+                                    render: ({ field })=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormItem"], {
+                                            children: [
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormLabel"], {
+                                                    children: "Rede da carteira"
+                                                }, void 0, false, {
+                                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                    lineNumber: 647,
+                                                    columnNumber: 21
+                                                }, void 0),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Select"], {
+                                                    onValueChange: field.onChange,
+                                                    value: field.value,
+                                                    children: [
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
+                                                            children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectTrigger"], {
+                                                                children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectValue"], {
+                                                                    placeholder: "Selecione a rede"
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                                    lineNumber: 651,
+                                                                    columnNumber: 27
+                                                                }, void 0)
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                                lineNumber: 650,
+                                                                columnNumber: 25
+                                                            }, void 0)
+                                                        }, void 0, false, {
+                                                            fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                            lineNumber: 649,
+                                                            columnNumber: 23
+                                                        }, void 0),
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectContent"], {
+                                                            children: [
+                                                                watchCurrency === 'USDT' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Fragment"], {
+                                                                    children: [
+                                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
+                                                                            value: "TRX",
+                                                                            children: "TRON (TRX) - Taxa baixa"
+                                                                        }, void 0, false, {
+                                                                            fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                                            lineNumber: 657,
+                                                                            columnNumber: 29
+                                                                        }, void 0),
+                                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
+                                                                            value: "BSC",
+                                                                            children: "Binance Smart Chain (BSC)"
+                                                                        }, void 0, false, {
+                                                                            fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                                            lineNumber: 658,
+                                                                            columnNumber: 29
+                                                                        }, void 0),
+                                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
+                                                                            value: "ETH",
+                                                                            children: "Ethereum (ERC-20)"
+                                                                        }, void 0, false, {
+                                                                            fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                                            lineNumber: 659,
+                                                                            columnNumber: 29
+                                                                        }, void 0)
+                                                                    ]
+                                                                }, void 0, true),
+                                                                watchCurrency === 'BTC' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
+                                                                    value: "BTC",
+                                                                    children: "Bitcoin (BTC)"
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                                    lineNumber: 663,
+                                                                    columnNumber: 27
+                                                                }, void 0),
+                                                                watchCurrency === 'TRX' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["SelectItem"], {
+                                                                    value: "TRX",
+                                                                    children: "TRON (TRX)"
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                                    lineNumber: 666,
+                                                                    columnNumber: 27
+                                                                }, void 0)
+                                                            ]
+                                                        }, void 0, true, {
+                                                            fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                            lineNumber: 654,
+                                                            columnNumber: 23
+                                                        }, void 0)
+                                                    ]
+                                                }, void 0, true, {
+                                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                    lineNumber: 648,
+                                                    columnNumber: 21
+                                                }, void 0),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
+                                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                                    lineNumber: 670,
+                                                    columnNumber: 21
+                                                }, void 0)
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                            lineNumber: 646,
+                                            columnNumber: 19
+                                        }, void 0)
+                                }, void 0, false, {
+                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                    lineNumber: 645,
+                                    columnNumber: 17
+                                }, this),
+                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                    className: "text-sm text-muted-foreground flex items-end",
+                                    children: "Informe o endereço correto da rede da moeda selecionada. Saques incorretos podem ser perdidos."
+                                }, void 0, false, {
+                                    fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                                    lineNumber: 673,
+                                    columnNumber: 17
+                                }, this)
+                            ]
+                        }, void 0, true, {
+                            fileName: "[project]/src/components/operation/add-operation-form.tsx",
+                            lineNumber: 635,
+                            columnNumber: 15
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Alert"], {
                             className: "my-4",
@@ -5060,7 +5233,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                     className: "h-4 w-4"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 621,
+                                    lineNumber: 680,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AlertDescription"], {
@@ -5074,7 +5247,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         children: "Importante:"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 626,
+                                                        lineNumber: 685,
                                                         columnNumber: 23
                                                     }, this),
                                                     " ",
@@ -5082,7 +5255,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         children: "Entrada de moedas estrangeiras"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 626,
+                                                        lineNumber: 685,
                                                         columnNumber: 52
                                                     }, this),
                                                     " → sua saída é ",
@@ -5090,7 +5263,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         children: "BRL (Real)"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 626,
+                                                        lineNumber: 685,
                                                         columnNumber: 114
                                                     }, this),
                                                     ". ",
@@ -5098,7 +5271,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         children: "Saída de BRL (Real)"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 626,
+                                                        lineNumber: 685,
                                                         columnNumber: 143
                                                     }, this),
                                                     " → para moeda estrangeira. Spread calculado em ",
@@ -5106,35 +5279,35 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         children: "BRL"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 626,
+                                                        lineNumber: 685,
                                                         columnNumber: 226
                                                     }, this),
                                                     "."
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                lineNumber: 625,
+                                                lineNumber: 684,
                                                 columnNumber: 21
                                             }, this)
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 624,
+                                            lineNumber: 683,
                                             columnNumber: 19
                                         }, this)
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                        lineNumber: 623,
+                                        lineNumber: 682,
                                         columnNumber: 17
                                     }, this)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 622,
+                                    lineNumber: 681,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                            lineNumber: 620,
+                            lineNumber: 679,
                             columnNumber: 13
                         }, this),
                         !watchCompliceConfirmed && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Alert"], {
@@ -5145,7 +5318,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                     className: "h-4 w-4"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 635,
+                                    lineNumber: 694,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AlertDescription"], {
@@ -5157,7 +5330,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                 children: "Operação em Stand by"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                lineNumber: 638,
+                                                lineNumber: 697,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5165,24 +5338,24 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                 children: "Aguardando confirmação do Complice"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                lineNumber: 639,
+                                                lineNumber: 698,
                                                 columnNumber: 21
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                        lineNumber: 637,
+                                        lineNumber: 696,
                                         columnNumber: 19
                                     }, this)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 636,
+                                    lineNumber: 695,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                            lineNumber: 634,
+                            lineNumber: 693,
                             columnNumber: 15
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5208,7 +5381,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 654,
+                                                        lineNumber: 713,
                                                         columnNumber: 23
                                                     }, void 0),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -5220,34 +5393,34 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                             ...field
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                            lineNumber: 658,
+                                                            lineNumber: 717,
                                                             columnNumber: 25
                                                         }, void 0)
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 657,
+                                                        lineNumber: 716,
                                                         columnNumber: 23
                                                     }, void 0),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 666,
+                                                        lineNumber: 725,
                                                         columnNumber: 23
                                                     }, void 0)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                lineNumber: 653,
+                                                lineNumber: 712,
                                                 columnNumber: 21
                                             }, void 0);
                                         }
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                        lineNumber: 647,
+                                        lineNumber: 706,
                                         columnNumber: 17
                                     }, this)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 646,
+                                    lineNumber: 705,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5258,7 +5431,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                             children: "Valor em BRL"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 673,
+                                            lineNumber: 732,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5272,7 +5445,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     })}` : 'R$ 0,00'
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 676,
+                                                    lineNumber: 735,
                                                     columnNumber: 19
                                                 }, this),
                                                 watchCurrency && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5290,7 +5463,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     }, void 0, true)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 682,
+                                                    lineNumber: 741,
                                                     columnNumber: 21
                                                 }, this),
                                                 lastRateUpdate && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5303,19 +5476,19 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 687,
+                                                    lineNumber: 746,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 675,
+                                            lineNumber: 734,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 672,
+                                    lineNumber: 731,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -5326,18 +5499,18 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                             ...field
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 696,
+                                            lineNumber: 755,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 695,
+                                    lineNumber: 754,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                            lineNumber: 645,
+                            lineNumber: 704,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5352,7 +5525,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Banco/Corretora"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 702,
+                                                    lineNumber: 761,
                                                     columnNumber: 27
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -5361,28 +5534,28 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         ...field
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 702,
+                                                        lineNumber: 761,
                                                         columnNumber: 78
                                                     }, void 0)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 702,
+                                                    lineNumber: 761,
                                                     columnNumber: 65
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 702,
+                                                    lineNumber: 761,
                                                     columnNumber: 140
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 702,
+                                            lineNumber: 761,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 701,
+                                    lineNumber: 760,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -5394,7 +5567,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Taxa Nivela (BRL)"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 705,
+                                                    lineNumber: 764,
                                                     columnNumber: 27
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -5405,28 +5578,28 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         ...field
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 705,
+                                                        lineNumber: 764,
                                                         columnNumber: 80
                                                     }, void 0)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 705,
+                                                    lineNumber: 764,
                                                     columnNumber: 67
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 705,
+                                                    lineNumber: 764,
                                                     columnNumber: 163
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 705,
+                                            lineNumber: 764,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 704,
+                                    lineNumber: 763,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -5438,7 +5611,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Taxa Cliente (BRL)"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 708,
+                                                    lineNumber: 767,
                                                     columnNumber: 27
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -5449,28 +5622,28 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         ...field
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 708,
+                                                        lineNumber: 767,
                                                         columnNumber: 81
                                                     }, void 0)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 708,
+                                                    lineNumber: 767,
                                                     columnNumber: 68
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 708,
+                                                    lineNumber: 767,
                                                     columnNumber: 164
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 708,
+                                            lineNumber: 767,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 707,
+                                    lineNumber: 766,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormField"], {
@@ -5482,7 +5655,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: "Tarifa (BRL)"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 711,
+                                                    lineNumber: 770,
                                                     columnNumber: 27
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormControl"], {
@@ -5492,28 +5665,28 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         ...field
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 711,
+                                                        lineNumber: 770,
                                                         columnNumber: 75
                                                     }, void 0)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 711,
+                                                    lineNumber: 770,
                                                     columnNumber: 62
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FormMessage"], {}, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 711,
+                                                    lineNumber: 770,
                                                     columnNumber: 139
                                                 }, void 0)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 711,
+                                            lineNumber: 770,
                                             columnNumber: 17
                                         }, void 0)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 710,
+                                    lineNumber: 769,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5526,7 +5699,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                 children: "Resumo do Spread (BRL)"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                lineNumber: 715,
+                                                lineNumber: 774,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5539,7 +5712,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                 children: "Spread Valor Absoluto:"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 718,
+                                                                lineNumber: 777,
                                                                 columnNumber: 23
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -5547,13 +5720,13 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                 children: spreadAbsolute.toFixed(4)
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 719,
+                                                                lineNumber: 778,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 717,
+                                                        lineNumber: 776,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5563,7 +5736,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                 children: "Spread em BRL:"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 722,
+                                                                lineNumber: 781,
                                                                 columnNumber: 23
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -5576,36 +5749,36 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                                lineNumber: 723,
+                                                                lineNumber: 782,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 721,
+                                                        lineNumber: 780,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                lineNumber: 716,
+                                                lineNumber: 775,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                        lineNumber: 714,
+                                        lineNumber: 773,
                                         columnNumber: 17
                                     }, this)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 713,
+                                    lineNumber: 772,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                            lineNumber: 700,
+                            lineNumber: 759,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5615,23 +5788,23 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                 children: "Próximo"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 729,
+                                lineNumber: 788,
                                 columnNumber: 52
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                            lineNumber: 729,
+                            lineNumber: 788,
                             columnNumber: 13
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                    lineNumber: 508,
+                    lineNumber: 522,
                     columnNumber: 11
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                lineNumber: 507,
+                lineNumber: 521,
                 columnNumber: 9
             }, this),
             step === 2 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Card"], {
@@ -5643,20 +5816,20 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                 children: "Escolha a Modalidade"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 736,
+                                lineNumber: 795,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["CardDescription"], {
                                 children: "Selecione o tipo de operação a ser registrada."
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 737,
+                                lineNumber: 796,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                        lineNumber: 735,
+                        lineNumber: 794,
                         columnNumber: 39
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["CardContent"], {
@@ -5668,7 +5841,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                 children: "OTC"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 739,
+                                lineNumber: 798,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -5677,19 +5850,19 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                 children: "Câmbio"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 740,
+                                lineNumber: 799,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                        lineNumber: 738,
+                        lineNumber: 797,
                         columnNumber: 22
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                lineNumber: 735,
+                lineNumber: 794,
                 columnNumber: 9
             }, this),
             step === 3 && modality === 'OTC' && !otcType && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Card"], {
@@ -5700,12 +5873,12 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                             children: "Escolha o Tipo de OTC"
                         }, void 0, false, {
                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                            lineNumber: 746,
+                            lineNumber: 805,
                             columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                        lineNumber: 745,
+                        lineNumber: 804,
                         columnNumber: 39
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["CardContent"], {
@@ -5717,7 +5890,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                 children: "Operação OTC Nativa Higher"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 748,
+                                lineNumber: 807,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -5726,19 +5899,19 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                 children: "Operação OTC Indicador"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 749,
+                                lineNumber: 808,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                        lineNumber: 747,
+                        lineNumber: 806,
                         columnNumber: 22
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                lineNumber: 745,
+                lineNumber: 804,
                 columnNumber: 9
             }, this),
             step === 3 && otcType === 'Indicador' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Card"], {
@@ -5749,20 +5922,20 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                 children: "Operação OTC Indicador"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 755,
+                                lineNumber: 814,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["CardDescription"], {
                                 children: "Escolha um indicador e insira a porcentagem de repasse."
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 756,
+                                lineNumber: 815,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                        lineNumber: 754,
+                        lineNumber: 813,
                         columnNumber: 15
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["CardContent"], {
@@ -5775,7 +5948,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                         children: "Indicadores"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                        lineNumber: 759,
+                                        lineNumber: 818,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$radio$2d$group$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["RadioGroup"], {
@@ -5791,7 +5964,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                             id: indicator
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                            lineNumber: 763,
+                                                            lineNumber: 822,
                                                             columnNumber: 21
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$label$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Label"], {
@@ -5800,13 +5973,13 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                             children: indicator
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                            lineNumber: 764,
+                                                            lineNumber: 823,
                                                             columnNumber: 21
                                                         }, this)
                                                     ]
                                                 }, indicator, true, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                    lineNumber: 762,
+                                                    lineNumber: 821,
                                                     columnNumber: 19
                                                 }, this)),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5817,7 +5990,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         id: "custom"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 768,
+                                                        lineNumber: 827,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$label$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Label"], {
@@ -5826,19 +5999,19 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                         children: "Outro"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                        lineNumber: 769,
+                                                        lineNumber: 828,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                                lineNumber: 767,
+                                                lineNumber: 826,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                        lineNumber: 760,
+                                        lineNumber: 819,
                                         columnNumber: 15
                                     }, this),
                                     otcIndicator === 'custom' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Input"], {
@@ -5848,13 +6021,13 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                         onChange: (e)=>setOtcCustomIndicator(e.target.value)
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                        lineNumber: 773,
+                                        lineNumber: 832,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 758,
+                                lineNumber: 817,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5865,7 +6038,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                         children: "Porcentagem de Repasse (%)"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                        lineNumber: 783,
+                                        lineNumber: 842,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Input"], {
@@ -5877,13 +6050,13 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                         onChange: (e)=>setOtcRate(e.target.value)
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                        lineNumber: 784,
+                                        lineNumber: 843,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 782,
+                                lineNumber: 841,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5893,24 +6066,24 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                     children: "Finalizar Operação"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 788,
+                                    lineNumber: 847,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 787,
+                                lineNumber: 846,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                        lineNumber: 757,
+                        lineNumber: 816,
                         columnNumber: 22
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                lineNumber: 754,
+                lineNumber: 813,
                 columnNumber: 9
             }, this),
             step === 3 && modality === 'Câmbio' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Card"], {
@@ -5921,20 +6094,20 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                 children: "Repasse Higher por Corretora"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 795,
+                                lineNumber: 854,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["CardDescription"], {
                                 children: "Selecione o percentual de repasse da corretora para a Higher."
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                lineNumber: 796,
+                                lineNumber: 855,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                        lineNumber: 794,
+                        lineNumber: 853,
                         columnNumber: 15
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["CardContent"], {
@@ -5949,7 +6122,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                             className: "peer sr-only"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 801,
+                                            lineNumber: 860,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$label$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Label"], {
@@ -5958,35 +6131,35 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                             children: provider
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                            lineNumber: 802,
+                                            lineNumber: 861,
                                             columnNumber: 19
                                         }, this)
                                     ]
                                 }, provider, true, {
                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                                    lineNumber: 800,
+                                    lineNumber: 859,
                                     columnNumber: 17
                                 }, this))
                         }, void 0, false, {
                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                            lineNumber: 798,
+                            lineNumber: 857,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                        lineNumber: 797,
+                        lineNumber: 856,
                         columnNumber: 22
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/operation/add-operation-form.tsx",
-                lineNumber: 794,
+                lineNumber: 853,
                 columnNumber: 9
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/src/components/operation/add-operation-form.tsx",
-        lineNumber: 497,
+        lineNumber: 511,
         columnNumber: 5
     }, this);
 }
@@ -6478,10 +6651,22 @@ function OperationsDashboard() {
         const cutoff = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$subDays$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["subDays"])(new Date(), rangeDays - 1);
         const byDay = new Map();
         operations.forEach((op)=>{
-            const d = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$startOfDay$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["startOfDay"])(new Date(op.date));
-            if (d < cutoff) return;
-            const key = d.toISOString().slice(0, 10);
-            byDay.set(key, (byDay.get(key) || 0) + 1);
+            // Validação de data para evitar erro "Invalid time value"
+            if (!op.date) return;
+            try {
+                const dateObj = new Date(op.date);
+                if (isNaN(dateObj.getTime())) {
+                    console.warn(`Data inválida encontrada na operação ${op.id}:`, op.date);
+                    return;
+                }
+                const d = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$startOfDay$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["startOfDay"])(dateObj);
+                if (d < cutoff) return;
+                const key = d.toISOString().slice(0, 10);
+                byDay.set(key, (byDay.get(key) || 0) + 1);
+            } catch (error) {
+                console.warn(`Erro ao processar data da operação ${op.id}:`, op.date, error);
+                return;
+            }
         });
         // Garante todos os dias do período
         const out = [];
@@ -6585,6 +6770,17 @@ function OperationsDashboard() {
         }
     };
     const filteredOperations = operations.filter((op)=>{
+        // Validação de campos obrigatórios para evitar erros de renderização
+        if (!op.date || !op.customer || !op.operationType || !op.modality || op.brlValue === undefined) {
+            console.warn(`Operação ${op.id} com campos obrigatórios ausentes:`, {
+                hasDate: !!op.date,
+                hasCustomer: !!op.customer,
+                hasOperationType: !!op.operationType,
+                hasModality: !!op.modality,
+                hasBrlValue: op.brlValue !== undefined
+            });
+            return false; // Filtra operações incompletas
+        }
         const name = (op.companyName || op.customer || '').toLowerCase();
         const companyMatch = name.includes(filterCompany.toLowerCase());
         const brlString = (op.brlValue ?? 0).toLocaleString('pt-BR');
@@ -6603,7 +6799,7 @@ function OperationsDashboard() {
                         icon: __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$trending$2d$up$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__TrendingUp$3e$__["TrendingUp"]
                     }, void 0, false, {
                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                        lineNumber: 169,
+                        lineNumber: 195,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -6617,7 +6813,7 @@ function OperationsDashboard() {
                                         children: "Operações por dia"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                        lineNumber: 176,
+                                        lineNumber: 202,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -6627,7 +6823,7 @@ function OperationsDashboard() {
                                                 children: "Período:"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 178,
+                                                lineNumber: 204,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("select", {
@@ -6640,7 +6836,7 @@ function OperationsDashboard() {
                                                         children: "7 dias"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                        lineNumber: 184,
+                                                        lineNumber: 210,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -6648,7 +6844,7 @@ function OperationsDashboard() {
                                                         children: "14 dias"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                        lineNumber: 185,
+                                                        lineNumber: 211,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -6656,7 +6852,7 @@ function OperationsDashboard() {
                                                         children: "30 dias"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                        lineNumber: 186,
+                                                        lineNumber: 212,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -6664,7 +6860,7 @@ function OperationsDashboard() {
                                                         children: "60 dias"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                        lineNumber: 187,
+                                                        lineNumber: 213,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -6672,25 +6868,25 @@ function OperationsDashboard() {
                                                         children: "90 dias"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                        lineNumber: 188,
+                                                        lineNumber: 214,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 179,
+                                                lineNumber: 205,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                        lineNumber: 177,
+                                        lineNumber: 203,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                lineNumber: 175,
+                                lineNumber: 201,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$chart$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["ChartContainer"], {
@@ -6715,7 +6911,7 @@ function OperationsDashboard() {
                                             strokeDasharray: "3 3"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                            lineNumber: 194,
+                                            lineNumber: 220,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$recharts$2f$es6$2f$cartesian$2f$XAxis$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["XAxis"], {
@@ -6724,7 +6920,7 @@ function OperationsDashboard() {
                                             axisLine: false
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                            lineNumber: 195,
+                                            lineNumber: 221,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$recharts$2f$es6$2f$cartesian$2f$YAxis$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["YAxis"], {
@@ -6734,7 +6930,7 @@ function OperationsDashboard() {
                                             width: 24
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                            lineNumber: 196,
+                                            lineNumber: 222,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$recharts$2f$es6$2f$cartesian$2f$Line$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Line"], {
@@ -6745,41 +6941,41 @@ function OperationsDashboard() {
                                             dot: false
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                            lineNumber: 197,
+                                            lineNumber: 223,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$chart$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["ChartTooltip"], {
                                             content: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$chart$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["ChartTooltipContent"], {}, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 198,
+                                                lineNumber: 224,
                                                 columnNumber: 38
                                             }, void 0)
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                            lineNumber: 198,
+                                            lineNumber: 224,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 193,
+                                    lineNumber: 219,
                                     columnNumber: 13
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                lineNumber: 192,
+                                lineNumber: 218,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                        lineNumber: 174,
+                        lineNumber: 200,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                lineNumber: 168,
+                lineNumber: 194,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Card"], {
@@ -6795,20 +6991,20 @@ function OperationsDashboard() {
                                                 children: "Histórico de Operações"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 208,
+                                                lineNumber: 234,
                                                 columnNumber: 23
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["CardDescription"], {
                                                 children: "Acompanhe as operações mais recentes."
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 209,
+                                                lineNumber: 235,
                                                 columnNumber: 23
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                        lineNumber: 207,
+                                        lineNumber: 233,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Dialog"], {
@@ -6824,19 +7020,19 @@ function OperationsDashboard() {
                                                             className: "mr-2 h-4 w-4"
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                            lineNumber: 214,
+                                                            lineNumber: 240,
                                                             columnNumber: 31
                                                         }, this),
                                                         "Adicionar Operação"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                    lineNumber: 213,
+                                                    lineNumber: 239,
                                                     columnNumber: 27
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 212,
+                                                lineNumber: 238,
                                                 columnNumber: 23
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["DialogContent"], {
@@ -6848,20 +7044,20 @@ function OperationsDashboard() {
                                                                 children: operationToEdit ? 'Editar Operação' : 'Adicionar Nova Operação'
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                                lineNumber: 220,
+                                                                lineNumber: 246,
                                                                 columnNumber: 31
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["DialogDescription"], {
                                                                 children: operationToEdit ? 'Modifique os detalhes da operação.' : 'Preencha os detalhes abaixo para registrar uma nova operação.'
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                                lineNumber: 221,
+                                                                lineNumber: 247,
                                                                 columnNumber: 31
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                        lineNumber: 219,
+                                                        lineNumber: 245,
                                                         columnNumber: 27
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$operation$2f$add$2d$operation$2d$form$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AddOperationForm"], {
@@ -6869,25 +7065,25 @@ function OperationsDashboard() {
                                                         operationToEdit: operationToEdit
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                        lineNumber: 225,
+                                                        lineNumber: 251,
                                                         columnNumber: 27
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 218,
+                                                lineNumber: 244,
                                                 columnNumber: 23
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                        lineNumber: 211,
+                                        lineNumber: 237,
                                         columnNumber: 19
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                lineNumber: 206,
+                                lineNumber: 232,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -6900,7 +7096,7 @@ function OperationsDashboard() {
                                                 className: "absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 231,
+                                                lineNumber: 257,
                                                 columnNumber: 23
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Input"], {
@@ -6910,13 +7106,13 @@ function OperationsDashboard() {
                                                 className: "pl-8 max-w-sm"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 232,
+                                                lineNumber: 258,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                        lineNumber: 230,
+                                        lineNumber: 256,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -6926,7 +7122,7 @@ function OperationsDashboard() {
                                                 className: "absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 240,
+                                                lineNumber: 266,
                                                 columnNumber: 23
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Input"], {
@@ -6937,25 +7133,25 @@ function OperationsDashboard() {
                                                 className: "pl-8 max-w-sm"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 241,
+                                                lineNumber: 267,
                                                 columnNumber: 23
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                        lineNumber: 239,
+                                        lineNumber: 265,
                                         columnNumber: 19
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                lineNumber: 229,
+                                lineNumber: 255,
                                 columnNumber: 15
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                        lineNumber: 205,
+                        lineNumber: 231,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["CardContent"], {
@@ -6965,12 +7161,12 @@ function OperationsDashboard() {
                                 className: "h-8 w-8 animate-spin text-primary"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                lineNumber: 254,
+                                lineNumber: 280,
                                 columnNumber: 21
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                            lineNumber: 253,
+                            lineNumber: 279,
                             columnNumber: 17
                         }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Table"], {
                             children: [
@@ -6981,42 +7177,42 @@ function OperationsDashboard() {
                                                 children: "CNPJ"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 260,
+                                                lineNumber: 286,
                                                 columnNumber: 27
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableHead"], {
                                                 children: "Cliente"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 261,
+                                                lineNumber: 287,
                                                 columnNumber: 27
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableHead"], {
                                                 children: "Tipo"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 262,
+                                                lineNumber: 288,
                                                 columnNumber: 27
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableHead"], {
                                                 children: "Modalidade"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 263,
+                                                lineNumber: 289,
                                                 columnNumber: 27
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableHead"], {
                                                 children: "Valor (BRL)"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 264,
+                                                lineNumber: 290,
                                                 columnNumber: 27
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableHead"], {
                                                 children: "Status"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 265,
+                                                lineNumber: 291,
                                                 columnNumber: 27
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableHead"], {
@@ -7024,18 +7220,18 @@ function OperationsDashboard() {
                                                 children: "Ações"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                lineNumber: 266,
+                                                lineNumber: 292,
                                                 columnNumber: 27
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                        lineNumber: 259,
+                                        lineNumber: 285,
                                         columnNumber: 23
                                     }, this)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 258,
+                                    lineNumber: 284,
                                     columnNumber: 19
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableBody"], {
@@ -7047,14 +7243,14 @@ function OperationsDashboard() {
                                                     children: op.cnpj
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                    lineNumber: 272,
+                                                    lineNumber: 298,
                                                     columnNumber: 31
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableCell"], {
                                                     children: op.customer
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                    lineNumber: 273,
+                                                    lineNumber: 299,
                                                     columnNumber: 31
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableCell"], {
@@ -7062,14 +7258,14 @@ function OperationsDashboard() {
                                                     children: op.operationType
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                    lineNumber: 274,
+                                                    lineNumber: 300,
                                                     columnNumber: 31
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableCell"], {
                                                     children: op.modality
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                    lineNumber: 275,
+                                                    lineNumber: 301,
                                                     columnNumber: 31
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableCell"], {
@@ -7079,7 +7275,7 @@ function OperationsDashboard() {
                                                     })
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                    lineNumber: 276,
+                                                    lineNumber: 302,
                                                     columnNumber: 31
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableCell"], {
@@ -7093,7 +7289,7 @@ function OperationsDashboard() {
                                                             children: op.status
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                            lineNumber: 280,
+                                                            lineNumber: 306,
                                                             columnNumber: 39
                                                         }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$badge$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Badge"], {
                                                             variant: statusVariantMap[op.status] || 'default',
@@ -7101,17 +7297,17 @@ function OperationsDashboard() {
                                                             children: op.status
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                            lineNumber: 289,
+                                                            lineNumber: 315,
                                                             columnNumber: 39
                                                         }, this)
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                        lineNumber: 278,
+                                                        lineNumber: 304,
                                                         columnNumber: 35
                                                     }, this)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                    lineNumber: 277,
+                                                    lineNumber: 303,
                                                     columnNumber: 31
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableCell"], {
@@ -7128,7 +7324,7 @@ function OperationsDashboard() {
                                                                         className: "h-4 w-4"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                                        lineNumber: 296,
+                                                                        lineNumber: 322,
                                                                         columnNumber: 43
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -7136,13 +7332,13 @@ function OperationsDashboard() {
                                                                         children: "Editar"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                                        lineNumber: 297,
+                                                                        lineNumber: 323,
                                                                         columnNumber: 43
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                                lineNumber: 295,
+                                                                lineNumber: 321,
                                                                 columnNumber: 39
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -7155,7 +7351,7 @@ function OperationsDashboard() {
                                                                         className: "h-4 w-4"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                                        lineNumber: 300,
+                                                                        lineNumber: 326,
                                                                         columnNumber: 43
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -7163,30 +7359,30 @@ function OperationsDashboard() {
                                                                         children: "Apagar"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                                        lineNumber: 301,
+                                                                        lineNumber: 327,
                                                                         columnNumber: 43
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                                lineNumber: 299,
+                                                                lineNumber: 325,
                                                                 columnNumber: 39
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                        lineNumber: 294,
+                                                        lineNumber: 320,
                                                         columnNumber: 35
                                                     }, this)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                                    lineNumber: 293,
+                                                    lineNumber: 319,
                                                     columnNumber: 31
                                                 }, this)
                                             ]
                                         }, op.id, true, {
                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                            lineNumber: 271,
+                                            lineNumber: 297,
                                             columnNumber: 27
                                         }, this)) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableRow"], {
                                         children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["TableCell"], {
@@ -7195,34 +7391,34 @@ function OperationsDashboard() {
                                             children: "Nenhuma operação encontrada."
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                            lineNumber: 308,
+                                            lineNumber: 334,
                                             columnNumber: 29
                                         }, this)
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                        lineNumber: 307,
+                                        lineNumber: 333,
                                         columnNumber: 25
                                     }, this)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 269,
+                                    lineNumber: 295,
                                     columnNumber: 19
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                            lineNumber: 257,
+                            lineNumber: 283,
                             columnNumber: 15
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                        lineNumber: 251,
+                        lineNumber: 277,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                lineNumber: 204,
+                lineNumber: 230,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2d$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AlertDialog"], {
@@ -7236,7 +7432,7 @@ function OperationsDashboard() {
                                     children: "Confirmar operação?"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 319,
+                                    lineNumber: 345,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2d$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AlertDialogDescription"], {
@@ -7247,20 +7443,20 @@ function OperationsDashboard() {
                                             children: "Concluída"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                            lineNumber: 321,
+                                            lineNumber: 347,
                                             columnNumber: 65
                                         }, this),
                                         "?"
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 320,
+                                    lineNumber: 346,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                            lineNumber: 318,
+                            lineNumber: 344,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2d$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AlertDialogFooter"], {
@@ -7269,7 +7465,7 @@ function OperationsDashboard() {
                                     children: "Cancelar"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 325,
+                                    lineNumber: 351,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2d$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AlertDialogAction"], {
@@ -7277,24 +7473,24 @@ function OperationsDashboard() {
                                     children: "Confirmar"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 326,
+                                    lineNumber: 352,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                            lineNumber: 324,
+                            lineNumber: 350,
                             columnNumber: 13
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                    lineNumber: 317,
+                    lineNumber: 343,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                lineNumber: 316,
+                lineNumber: 342,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2d$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AlertDialog"], {
@@ -7308,7 +7504,7 @@ function OperationsDashboard() {
                                     children: "Você tem certeza?"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 333,
+                                    lineNumber: 359,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2d$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AlertDialogDescription"], {
@@ -7322,20 +7518,20 @@ function OperationsDashboard() {
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                            lineNumber: 336,
+                                            lineNumber: 362,
                                             columnNumber: 21
                                         }, this),
                                         "."
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 334,
+                                    lineNumber: 360,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                            lineNumber: 332,
+                            lineNumber: 358,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2d$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AlertDialogFooter"], {
@@ -7344,7 +7540,7 @@ function OperationsDashboard() {
                                     children: "Cancelar"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 340,
+                                    lineNumber: 366,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2d$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AlertDialogAction"], {
@@ -7352,30 +7548,30 @@ function OperationsDashboard() {
                                     children: "Apagar"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                                    lineNumber: 341,
+                                    lineNumber: 367,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                            lineNumber: 339,
+                            lineNumber: 365,
                             columnNumber: 13
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                    lineNumber: 331,
+                    lineNumber: 357,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-                lineNumber: 330,
+                lineNumber: 356,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/src/components/operation/operations-dashboard.tsx",
-        lineNumber: 167,
+        lineNumber: 193,
         columnNumber: 5
     }, this);
 }

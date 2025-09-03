@@ -1,0 +1,109 @@
+import { NextResponse } from 'next/server';
+import { getDb } from '@/lib/mongodb';
+import { binanceWithdraw, getDefaultNetworkForCoin } from '@/lib/binance';
+
+export const runtime = 'nodejs';
+
+// Rota para processar TODAS as operações "Concluída" pendentes de saque Binance
+export async function POST() {
+  try {
+    const db = await getDb();
+    
+    // Busca todas as operações "Concluída" com cripto que não têm binanceWithdrawalId
+    const pendingOperations = await db.collection('operations').find({
+      status: 'Concluída',
+      currency: { $in: ['USDT', 'BTC', 'TRX'] },
+      customerWalletAddress: { $exists: true, $ne: '' },
+      binanceWithdrawalId: { $exists: false }
+    }).toArray();
+
+    console.log(`🔄 Encontradas ${pendingOperations.length} operações pendentes de saque Binance`);
+
+    const results = {
+      processed: 0,
+      success: 0,
+      errors: 0,
+      details: [] as any[]
+    };
+
+    for (const operation of pendingOperations) {
+      try {
+        console.log(`🔄 Processando operação ${operation._id}:`, {
+          coin: operation.currency,
+          amount: operation.currencyValue,
+          address: operation.customerWalletAddress,
+          network: operation.customerWalletNetwork || 'padrão'
+        });
+
+        const coin = operation.currency as 'USDT' | 'BTC' | 'TRX';
+        const network = operation.customerWalletNetwork || getDefaultNetworkForCoin(coin);
+        const amountStr = String(operation.currencyValue);
+
+        const result = await binanceWithdraw({
+          coin,
+          amount: amountStr,
+          address: operation.customerWalletAddress,
+          network,
+          walletType: 0,
+          name: operation.companyName?.slice(0, 20) || 'Cliente',
+        });
+
+        // VALIDAÇÃO CRÍTICA: Só salva se realmente tivermos um ID válido
+        if (result?.id && result.id !== '') {
+          await db.collection('operations').updateOne(
+            { _id: operation._id }, 
+            { $set: { binanceWithdrawalId: result.id } }
+          );
+          
+          console.log(`✅ Saque Binance confirmado para operação ${operation._id}. ID: ${result.id}`);
+          
+          results.success++;
+          results.details.push({
+            operationId: operation._id,
+            status: 'success',
+            binanceId: result.id,
+            coin,
+            amount: amountStr
+          });
+        } else {
+          console.error(`❌ Saque Binance falhou: ID inválido para operação ${operation._id}:`, result);
+          results.errors++;
+          results.details.push({
+            operationId: operation._id,
+            status: 'error',
+            error: 'ID inválido retornado pela Binance',
+            coin,
+            amount: amountStr
+          });
+        }
+
+        results.processed++;
+
+      } catch (error) {
+        console.error(`❌ Erro ao processar operação ${operation._id}:`, error);
+        results.errors++;
+        results.details.push({
+          operationId: operation._id,
+          status: 'error',
+          error: error instanceof Error ? error.message : 'Erro desconhecido',
+          coin: operation.currency,
+          amount: operation.currencyValue
+        });
+      }
+    }
+
+    console.log(`✅ Processamento concluído:`, results);
+
+    return NextResponse.json({
+      message: 'Processamento de operações pendentes concluído',
+      summary: results
+    });
+
+  } catch (error) {
+    console.error('❌ Erro ao processar operações pendentes:', error);
+    return NextResponse.json(
+      { message: 'Erro ao processar operações pendentes', error: error instanceof Error ? error.message : 'Erro desconhecido' }, 
+      { status: 500 }
+    );
+  }
+}
