@@ -71,6 +71,7 @@ export async function binanceWithdraw(params: BinanceWithdrawParams): Promise<{ 
     return binanceWithdrawTest(params);
   }
 
+  // chama da api do binance
   const apiKey = getRequiredEnv('BINANCE_API_KEY');
   const apiSecret = getRequiredEnv('BINANCE_API_SECRET');
 
