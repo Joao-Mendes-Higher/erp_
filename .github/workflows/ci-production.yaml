@@ -1,0 +1,91 @@
+name: CI - Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        required: true
+        description: "major: breaking change; minor: feature nova; patch: bugfix"
+        type: choice
+        default: minor
+        options:
+          - major
+          - minor
+          - patch
+      run_migrations:
+        required: true
+        description: 'Run migrations before or after'
+        type: choice
+        default: 'pre-install,pre-upgrade'
+        options:
+          - 'pre-install,pre-upgrade'
+          - 'post-install,post-upgrade'
+
+jobs:
+  create-release:
+    permissions:
+      id-token: write
+      contents: write
+    uses: Crypto-use/github-actions-workflows/.github/workflows/create-release.yml@v1.0.0
+    with:
+      bump-type: "minor"
+      prefix: "v"
+      runs-on: self-hosted
+    secrets:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build:
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: none
+    needs: [create-release]
+    uses: Crypto-use/github-actions-workflows/.github/workflows/build-image-to-ecr.yml@v1.1.1
+    with:
+      aws-creds-role-to-assume: arn:aws:iam::664418982777:role/github-actions-org-SMP-br
+      aws-region: sa-east-1
+      docker-file-path: Dockerfile
+      docker-tag: ${{ needs.create-release.outputs.release-tag }}
+      ecr-url: 664418982777.dkr.ecr.sa-east-1.amazonaws.com
+      ecr-repo: cryptouse-erp-production
+      runs-on: self-hosted
+      cache-from: 'type=registry,ref=664418982777.dkr.ecr.sa-east-1.amazonaws.com/cryptouse-erp-production:buildcache'
+      cache-to: 'type=registry,ref=664418982777.dkr.ecr.sa-east-1.amazonaws.com/cryptouse-erp-production:buildcache,mode=max,compression=zstd,compression-level=1,oci-mediatypes=true'
+
+  scan-analyze:
+    permissions:
+      id-token: write
+      contents: write
+    uses: Crypto-use/github-actions-workflows/.github/workflows/scan-analyze.yml@v1.1.1
+    with:
+      runs-on: self-hosted
+    secrets:
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  deploy:
+    needs: [create-release, build]
+    uses: Crypto-use/github-actions-workflows/.github/workflows/deploy-argocd.yml@v1.1.1
+    with:
+      application-name: cryptouse-erp
+      argocd-destination-cluster: aws-higher-application-production-sa-east-1-main
+      argocd-project: aws-cryptouse-application-production-sa-east-1-main-apps
+      argocd-server-url: argocd.foundation.management.higher.systems
+      chart-path: chart/
+      environment: production
+      revision: main
+      git-runner-container: quay.io/argoproj/argocd:v2.12.3
+      image-tag: ${{ needs.create-release.outputs.release-tag }}
+      namespace: cryptouse
+      app-namespace: cryptouse-application-production
+      repository-url: https://github.com/Crypto-use/erp.git
+      run-migrations: ${{ inputs.run_migrations }}
+      sync-policy: auto
+      auto-prune: true
+      self-heal: true
+      async: true
+      runs-on: self-hosted
+      grpc-keep-alive-min: 30s
+      argocd-skip-sync: true
+    secrets:
+      ARGOCD_AUTH_TOKEN: ${{ secrets.ARGOCD_AUTH_TOKEN_PRODUCTION }}
