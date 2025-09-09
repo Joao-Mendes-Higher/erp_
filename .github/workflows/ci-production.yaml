@@ -56,6 +56,7 @@ jobs:
     permissions:
       id-token: write
       contents: write
+    needs: [create-release, build]
     uses: Crypto-use/github-actions-workflows/.github/workflows/scan-analyze.yml@v1.1.1
     with:
       runs-on: self-hosted
@@ -64,7 +65,7 @@ jobs:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   deploy:
-    needs: [create-release, build]
+    needs: [create-release, build, scan-analyze]
     uses: Crypto-use/github-actions-workflows/.github/workflows/deploy-argocd.yml@v1.1.1
     with:
       application-name: cryptouse-erp
