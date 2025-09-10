@@ -109,12 +109,12 @@ ingress:
     nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
     cert-manager.io/cluster-issuer: letsencrypt-prod
   hosts:
-    - host: erp.cryptouse.com.br
+    - host: erp.production.higher.systems
       paths:
         - path: /
           pathType: Prefix
   tls:
-    - secretName: cryptouse-erp-production-tls
+    - secretName: higher-erp-production-tls
       hosts:
-        - erp.cryptouse.com.br
+        - erp.production.higher.systems
 
