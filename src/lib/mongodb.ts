@@ -12,6 +12,8 @@ const uri =
   "mongodb://erp:si1Z889Bxxmsoyio@mongodb.databases-production.svc.cluster.local/erp?tls=false&authMechanism=SCRAM-SHA-256&retrywrites=false&maxIdleTimeMS=120000";
 const dbName = process.env.MONGODB_DB || "erp";
 
+console.log(uri);
+
 let clientPromise: Promise<MongoClient>;
 
 if (!global._mongoClientPromise) {
