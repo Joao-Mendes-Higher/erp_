@@ -9,7 +9,7 @@ declare global {
 
 const uri =
   process.env.MONGODB_URI ||
-  "mongodb://mongodb:17D641d50_F8b7@mongodb.databases-production.svc.cluster.local/?tls=false&authMechanism=SCRAM-SHA-256&retrywrites=false&maxIdleTimeMS=120000";
+  "mongodb://erp:si1Z889Bxxmsoyio@mongodb.databases-production.svc.cluster.local/erp?tls=false&authMechanism=SCRAM-SHA-256&retrywrites=false&maxIdleTimeMS=120000";
 const dbName = process.env.MONGODB_DB || "erp";
 
 let clientPromise: Promise<MongoClient>;
