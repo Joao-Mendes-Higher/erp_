@@ -1,4 +1,4 @@
-import { MongoClient, Db } from 'mongodb';
+import { MongoClient, Db } from "mongodb";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -7,8 +7,10 @@ declare global {
   var _mongoDb: Db | undefined;
 }
 
-const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/';
-const dbName = process.env.MONGODB_DB || 'erp';
+const uri =
+  process.env.MONGODB_URI ||
+  "mongodb://mongodb:17D641d50_F8b7@mongodb.databases-production.svc.cluster.local/?tls=false&authMechanism=SCRAM-SHA-256&retrywrites=false&maxIdleTimeMS=120000";
+const dbName = process.env.MONGODB_DB || "erp";
 
 let clientPromise: Promise<MongoClient>;
 
@@ -26,5 +28,3 @@ export async function getDb(): Promise<Db> {
   }
   return global._mongoDb as Db;
 }
-
-
