@@ -472,9 +472,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
     // Cálculo do modal apenas para operações concluídas
     const repassePercent = operationRepasse || 0; // porcentagem
-    // Lucro bruto em BRL (spread em BRL): USD * (diferença de taxa em BRL/USD)
-    const lucroBruto = operationStatus === 'Concluída' ? (usdValue * spreadAbsolute) : undefined;
-    // IOF incide sobre o valor da operação em BRL (0,38%)
+    // Receita Bruta = Spread BRL (já calculado corretamente)
+    const lucroBruto = operationStatus === 'Concluída' ? spreadBRL : undefined;
+    // Repasse Higher = Receita Bruta * percentual de repasse
     const repasseValor = lucroBruto !== undefined ? (lucroBruto * (repassePercent / 100)) : undefined;
     const impostosIOF = repasseValor !== undefined ? (repasseValor * 0.0038) : undefined; // 0,38% do Repasse
     const pisCofins = repasseValor !== undefined ? (repasseValor * 0.0465) : undefined; // 4,65% do Repasse
