@@ -64,12 +64,12 @@ export async function binanceWithdrawTest(params: BinanceWithdrawParams): Promis
   return { id: testId };
 }
 
-export async function binanceWithdraw(params: BinanceWithdrawParams): Promise<{ id?: string }>{
-  // Em desenvolvimento, usa função de teste se não houver chaves configuradas
-  if (process.env.NODE_ENV === 'development' && (!process.env.BINANCE_API_KEY || !process.env.BINANCE_API_SECRET)) {
-    console.log('⚠️  Modo de teste ativado - usando simulação local');
-    return binanceWithdrawTest(params);
-  }
+export async function binanceWithdraw(_params: BinanceWithdrawParams): Promise<{ id?: string }> {
+  // Desabilitado completamente: nenhuma chamada será feita
+  console.log('⛔ Saque/Envio pela Binance está desativado.');
+  return {};
+  
+  // Abaixo permanece o código original como referência (inativo)
 
   // chama da api do binance
   const apiKey = getRequiredEnv('BINANCE_API_KEY');

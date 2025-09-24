@@ -7,6 +7,13 @@ export const runtime = 'nodejs';
 // Rota para processar TODAS as operações "Concluída" pendentes de saque Binance
 export async function POST() {
   try {
+    // Respeita flag BINANCE_WITHDRAW_ENABLED: se não for 'true', não processa nada
+    if (process.env.BINANCE_WITHDRAW_ENABLED !== 'true') {
+      return NextResponse.json({
+        message: 'Processamento de pendentes ignorado: saques desativados por configuração (BINANCE_WITHDRAW_ENABLED != "true").',
+      });
+    }
+
     const db = await getDb();
     
     // Busca todas as operações "Concluída" com cripto que não têm binanceWithdrawalId

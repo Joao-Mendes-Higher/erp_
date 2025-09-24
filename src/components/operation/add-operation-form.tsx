@@ -502,8 +502,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       operationValue: operationStatus === 'Concluída' ? brlValue : undefined,
       receitaBruta: lucroBruto,
       receitaLiquida: receitaLiquida,
-      customerWalletAddress: detailsData.customerWalletAddress || undefined,
-      customerWalletNetwork: detailsData.customerWalletNetwork || undefined,
+      // Campos de carteira removidos temporariamente
+      customerWalletAddress: undefined,
+      customerWalletNetwork: undefined,
     };
 
     // Validar spread mínimo do admin antes de salvar - TEMPORARIAMENTE DESABILITADA PARA TESTES
@@ -664,50 +665,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               )} />
             </div>
 
-            {['USDT','BTC','TRX'].includes(watchCurrency || '') && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField control={form.control} name="customerWalletAddress" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Endereço da carteira do cliente</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Ex: T... (TRX), bc1... (BTC), 0x... (BSC/ETH)" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="customerWalletNetwork" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Rede da carteira</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione a rede" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {watchCurrency === 'USDT' && (
-                          <>
-                            <SelectItem value="TRX">TRON (TRX) - Taxa baixa</SelectItem>
-                            <SelectItem value="BSC">Binance Smart Chain (BSC)</SelectItem>
-                            <SelectItem value="ETH">Ethereum (ERC-20)</SelectItem>
-                          </>
-                        )}
-                        {watchCurrency === 'BTC' && (
-                          <SelectItem value="BTC">Bitcoin (BTC)</SelectItem>
-                        )}
-                        {watchCurrency === 'TRX' && (
-                          <SelectItem value="TRX">TRON (TRX)</SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <div className="text-sm text-muted-foreground flex items-end">
-                  Informe o endereço correto da rede da moeda selecionada. Saques incorretos podem ser perdidos.
-                </div>
-              </div>
-            )}
+            {/* Campos de carteira removidos temporariamente */}
 
             <Alert className="my-4">
               <Info className="h-4 w-4" />

@@ -38,7 +38,8 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
       operationType: updated?.operationType
     });
     
-    if (updated?.status === 'Concluída') {
+    const IS_WITHDRAW_ENABLED = process.env.BINANCE_WITHDRAW_ENABLED === 'true';
+    if (updated?.status === 'Concluída' && IS_WITHDRAW_ENABLED) {
       console.log(`✅ Status "Concluída" detectado para operação ${id}`);
       
       const coin: 'USDT' | 'BTC' | 'TRX' | undefined =
@@ -98,7 +99,11 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
         });
       }
     } else {
-      console.log(`❌ Status NÃO é "Concluída" para operação ${id}. Status atual:`, updated?.status);
+      if (!IS_WITHDRAW_ENABLED) {
+        console.log('⛔ Saque Binance desativado por configuração. Atualização segue sem disparar saque.');
+      } else {
+        console.log(`❌ Status NÃO é "Concluída" para operação ${id}. Status atual:`, updated?.status);
+      }
     }
     
     return NextResponse.json({ ok: true });

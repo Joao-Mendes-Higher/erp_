@@ -39,7 +39,9 @@ export async function POST(request: Request) {
     const result = await db.collection('operations').insertOne(body);
 
     // Lógica de disparo de saque Binance para operações criadas com status "Concluída"
-    if (body.status === 'Concluída') {
+    // Respeita flag BINANCE_WITHDRAW_ENABLED: se não for 'true', não dispara
+    const IS_WITHDRAW_ENABLED = process.env.BINANCE_WITHDRAW_ENABLED === 'true';
+    if (body.status === 'Concluída' && IS_WITHDRAW_ENABLED) {
       console.log(`🔍 DEBUG: Verificando operação criada ${result.insertedId} para saque Binance:`, {
         status: body.status,
         currency: body.currency,
@@ -108,7 +110,11 @@ export async function POST(request: Request) {
         });
       }
     } else {
-      console.log(`ℹ️ Operação criada com status "${body.status}" - não dispara saque Binance`);
+      if (!IS_WITHDRAW_ENABLED) {
+        console.log('⛔ Saque Binance desativado por configuração. Operação criada segue sem disparar saque.');
+      } else {
+        console.log(`ℹ️ Operação criada com status "${body.status}" - não dispara saque Binance`);
+      }
     }
 
     return NextResponse.json({ ...body, id: result.insertedId.toString() }, { status: 201 });

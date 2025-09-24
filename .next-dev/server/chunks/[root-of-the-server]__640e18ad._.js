@@ -71,7 +71,7 @@ __turbopack_context__.s({
 });
 var __TURBOPACK__imported__module__$5b$externals$5d2f$mongodb__$5b$external$5d$__$28$mongodb$2c$__cjs$29$__ = __turbopack_context__.i("[externals]/mongodb [external] (mongodb, cjs)");
 ;
-const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/';
+const uri = process.env.MONGODB_URI || 'mongodb://mongodb:d8F23126_e269@mongodb.databases-develop/?tls=false&authMechanism=SCRAM-SHA-256&retrywrites=false&maxIdleTimeMS=120000';
 const dbName = process.env.MONGODB_DB || 'erp';
 let clientPromise;
 if (!global._mongoClientPromise) {
@@ -152,62 +152,26 @@ async function binanceWithdrawTest(params) {
         id: testId
     };
 }
-async function binanceWithdraw(params) {
-    // Em desenvolvimento, usa função de teste se não houver chaves configuradas
-    if (("TURBOPACK compile-time value", "development") === 'development' && (!process.env.BINANCE_API_KEY || !process.env.BINANCE_API_SECRET)) {
-        console.log('⚠️  Modo de teste ativado - usando simulação local');
-        return binanceWithdrawTest(params);
-    }
-    const apiKey = getRequiredEnv('BINANCE_API_KEY');
-    const apiSecret = getRequiredEnv('BINANCE_API_SECRET');
-    const baseUrl = process.env.BINANCE_API_BASE_URL || 'https://api.binance.com';
-    const endpoint = '/sapi/v1/capital/withdraw/apply';
+async function binanceWithdraw(_params) {
+    // Desabilitado completamente: nenhuma chamada será feita
+    console.log('⛔ Saque/Envio pela Binance está desativado.');
+    return {};
+    "TURBOPACK unreachable";
+    // Abaixo permanece o código original como referência (inativo)
+    // chama da api do binance
+    const apiKey = undefined;
+    const apiSecret = undefined;
+    const baseUrl = undefined;
+    const endpoint = undefined;
     // Obtém timestamp sincronizado com servidor Binance
-    const timestamp = await getBinanceTimestamp();
-    const recvWindow = 60_000; // 60 segundos para compensar diferenças de tempo
-    const searchParams = new URLSearchParams();
-    searchParams.set('coin', params.coin);
-    searchParams.set('amount', params.amount);
-    searchParams.set('address', params.address);
-    if (params.network) searchParams.set('network', params.network);
-    if (params.addressTag) searchParams.set('addressTag', params.addressTag);
-    if (params.name) searchParams.set('name', params.name);
-    if (typeof params.walletType === 'number') searchParams.set('walletType', String(params.walletType));
-    searchParams.set('timestamp', String(timestamp));
-    searchParams.set('recvWindow', String(recvWindow));
-    const signature = signQuery(searchParams.toString(), apiSecret);
-    searchParams.set('signature', signature);
-    const url = `${baseUrl}${endpoint}?${searchParams.toString()}`;
-    console.log('🚀 Executando saque Binance:', {
-        coin: params.coin,
-        amount: params.amount,
-        address: params.address,
-        network: params.network,
-        timestamp,
-        recvWindow,
-        serverTime: new Date(timestamp).toISOString()
-    });
-    const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-            'X-MBX-APIKEY': apiKey,
-            'Content-Type': 'application/json'
-        }
-    });
-    if (!res.ok) {
-        const text = await res.text().catch(()=>'');
-        console.error('❌ Erro Binance:', res.status, text);
-        throw new Error(`Binance withdraw falhou: ${res.status} ${text}`);
-    }
+    const timestamp = undefined;
+    const recvWindow = undefined; // 60 segundos para compensar diferenças de tempo
+    const searchParams = undefined;
+    const signature = undefined;
+    const url = undefined;
+    const res = undefined;
     // Resposta típica: { id: "7213fea8e94b4a5593d507237e5a555b" }
-    const result = await res.json();
-    // VALIDAÇÃO CRÍTICA: Verifica se realmente temos um ID de saque
-    if (!result || !result.id) {
-        console.error('❌ Resposta inválida da Binance:', result);
-        throw new Error('Resposta inválida da Binance: ID de saque não encontrado');
-    }
-    console.log('✅ Saque Binance executado com sucesso:', result);
-    return result;
+    const result = undefined;
 }
 function getDefaultNetworkForCoin(coin) {
     // Regras simples e explícitas; ajuste conforme necessidade
@@ -266,7 +230,9 @@ async function POST(request) {
         const db = await (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$mongodb$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["getDb"])();
         const result = await db.collection('operations').insertOne(body);
         // Lógica de disparo de saque Binance para operações criadas com status "Concluída"
-        if (body.status === 'Concluída') {
+        // Respeita flag BINANCE_WITHDRAW_ENABLED: se não for 'true', não dispara
+        const IS_WITHDRAW_ENABLED = process.env.BINANCE_WITHDRAW_ENABLED === 'true';
+        if (body.status === 'Concluída' && IS_WITHDRAW_ENABLED) {
             console.log(`🔍 DEBUG: Verificando operação criada ${result.insertedId} para saque Binance:`, {
                 status: body.status,
                 currency: body.currency,
@@ -333,7 +299,11 @@ async function POST(request) {
                 });
             }
         } else {
-            console.log(`ℹ️ Operação criada com status "${body.status}" - não dispara saque Binance`);
+            if (!IS_WITHDRAW_ENABLED) {
+                console.log('⛔ Saque Binance desativado por configuração. Operação criada segue sem disparar saque.');
+            } else {
+                console.log(`ℹ️ Operação criada com status "${body.status}" - não dispara saque Binance`);
+            }
         }
         return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$server$2e$js__$5b$app$2d$route$5d$__$28$ecmascript$29$__["NextResponse"].json({
             ...body,
