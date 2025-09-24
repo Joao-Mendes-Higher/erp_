@@ -541,11 +541,6 @@ body {
   margin-bottom: .25rem;
 }
 
-.my-2 {
-  margin-top: .5rem;
-  margin-bottom: .5rem;
-}
-
 .my-4 {
   margin-top: 1rem;
   margin-bottom: 1rem;
@@ -1792,10 +1787,6 @@ body {
 
 .opacity-70 {
   opacity: .7;
-}
-
-.opacity-80 {
-  opacity: .8;
 }
 
 .opacity-90 {
