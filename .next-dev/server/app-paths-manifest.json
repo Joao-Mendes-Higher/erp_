@@ -3,4 +3,5 @@
   "/api/operations/[id]/route": "app/api/operations/[id]/route.js",
   "/api/operations/route": "app/api/operations/route.js",
   "/api/rates/route": "app/api/rates/route.js"
+
 }

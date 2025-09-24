@@ -4062,6 +4062,15 @@ var _s = __turbopack_context__.k.signature();
 ;
 ;
 ;
+function formatCPF(rawValue) {
+    const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 11);
+    const len = digitsOnly.length;
+    if (len === 0) return '';
+    if (len <= 3) return digitsOnly;
+    if (len <= 6) return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3)}`;
+    if (len <= 9) return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3, 6)}.${digitsOnly.slice(6)}`;
+    return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3, 6)}.${digitsOnly.slice(6, 9)}-${digitsOnly.slice(9)}`;
+}
 function formatCNPJ(rawValue) {
     const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 14);
     const len = digitsOnly.length;
@@ -4071,6 +4080,13 @@ function formatCNPJ(rawValue) {
     if (len <= 8) return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2, 5)}.${digitsOnly.slice(5)}`;
     if (len <= 12) return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2, 5)}.${digitsOnly.slice(5, 8)}/${digitsOnly.slice(8)}`;
     return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2, 5)}.${digitsOnly.slice(5, 8)}/${digitsOnly.slice(8, 12)}-${digitsOnly.slice(12)}`;
+}
+function formatDocument(rawValue) {
+    const digitsOnly = rawValue.replace(/\D/g, '');
+    if (digitsOnly.length <= 11) {
+        return formatCPF(rawValue);
+    }
+    return formatCNPJ(rawValue);
 }
 // Schema simplificado sem validação dinâmica de valor mínimo
 const detailsSchema = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["object"])({
@@ -4087,7 +4103,7 @@ const detailsSchema = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_m
     time: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["string"])().min(1, "O horário é obrigatório."),
     companyName: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["string"])().min(1, "O nome da empresa é obrigatório."),
     cnpj: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["string"])().min(1, "O CNPJ é obrigatório."),
-    compliceConfirmed: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["boolean"])(),
+    compliceConfirmed: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["boolean"])().optional(),
     operationType: (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$zod$2f$v3$2f$types$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["enum"])([
         "entrada",
         "saida"
@@ -4115,7 +4131,7 @@ const cambioProviders = [
     "TERRA INVESTIMENTOS 75%",
     "EFEX 100%",
     "BRAZA BANK 65%",
-    "OUREBANK 65%"
+    "OURIBANK 65%"
 ];
 const otcIndicators = [
     "IZI PAY",
@@ -4123,14 +4139,14 @@ const otcIndicators = [
     "NTX"
 ];
 // Valor mínimo base em USD
-const USD_MINIMUM = 5000;
+const USD_MINIMUM = 1;
 const defaultFormValues = {
     date: new Date(),
     flow: undefined,
     time: '',
     companyName: '',
     cnpj: '',
-    compliceConfirmed: false,
+    compliceConfirmed: true,
     salesperson: '',
     operationType: undefined,
     currency: '',
@@ -4344,11 +4360,17 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useEffect"])({
         "AddOperationForm.useEffect": ()=>{
             if (operationToEdit) {
+                const normalizedFlow = (operationToEdit.flow || 'D0').toString().toUpperCase();
+                const normalizedCurrency = (operationToEdit.currency || '').toString().toUpperCase();
+                const normalizedOperationType = (operationToEdit.operationType || '').toString();
                 form.reset({
                     ...operationToEdit,
                     date: new Date(operationToEdit.date),
                     time: operationToEdit.time || '',
-                    compliceConfirmed: operationToEdit.compliceConfirmed || false,
+                    flow: normalizedFlow,
+                    currency: normalizedCurrency,
+                    operationType: normalizedOperationType === 'entrada' || normalizedOperationType === 'saida' ? normalizedOperationType : 'entrada',
+                    compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
                     brlValue: operationToEdit.brlValue
                 });
                 setModality(operationToEdit.modality);
@@ -4356,6 +4378,16 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                 setOtcRate(operationToEdit.otcRate?.toString() || '');
                 setOtcIndicator(operationToEdit.otcIndicator || '');
                 setCambioProvider(operationToEdit.cambioProvider || '');
+                setDetailsData({
+                    ...operationToEdit,
+                    date: new Date(operationToEdit.date),
+                    time: operationToEdit.time || '',
+                    flow: normalizedFlow,
+                    currency: normalizedCurrency,
+                    operationType: normalizedOperationType === 'entrada' || normalizedOperationType === 'saida' ? normalizedOperationType : 'entrada',
+                    compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
+                    brlValue: operationToEdit.brlValue
+                });
                 setStep(1);
             } else {
                 form.reset(defaultFormValues);
@@ -4403,30 +4435,29 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
         isInitialized,
         fetchExchangeRates
     ]);
+    const [spreadPercentage, setSpreadPercentage] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(0);
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useEffect"])({
         "AddOperationForm.useEffect": ()=>{
             if (watchClientRate > 0 && watchLevelingRate > 0 && watchCurrencyValue > 0) {
-                // Regra de negócio do spread absoluto
-                // Entrada: Nivela - Cliente | Saída: Cliente - Nivela
                 const isEntrada = watchOperationType === 'entrada';
-                const newSpreadAbsolute = isEntrada ? watchLevelingRate - watchClientRate : watchClientRate - watchLevelingRate;
+                const diferencaTaxas = isEntrada ? watchLevelingRate - watchClientRate : watchClientRate - watchLevelingRate;
+                const newSpreadAbsolute = diferencaTaxas;
                 setSpreadAbsolute(newSpreadAbsolute);
-                // Spread em BRL baseado no valor da operação
-                const brlValue = getBRLValue(watchCurrency || 'USD', watchCurrencyValue);
-                const newSpreadBRL = newSpreadAbsolute * brlValue;
+                const newSpreadBRL = watchCurrencyValue * newSpreadAbsolute;
                 setSpreadBRL(newSpreadBRL);
+                const spreadPct = watchLevelingRate > 0 ? newSpreadAbsolute / watchLevelingRate * 100 : 0;
+                setSpreadPercentage(spreadPct);
             } else {
                 setSpreadAbsolute(0);
                 setSpreadBRL(0);
+                setSpreadPercentage(0);
             }
         }
     }["AddOperationForm.useEffect"], [
         watchClientRate,
         watchLevelingRate,
         watchCurrencyValue,
-        watchCurrency,
-        watchOperationType,
-        getBRLValue
+        watchOperationType
     ]);
     const handleDetailsSubmit = async (data)=>{
         // Validação manual do valor mínimo - TEMPORARIAMENTE DESABILITADA PARA TESTES
@@ -4516,11 +4547,11 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
         // Calcular valores para a operação
         const usdValue = getUSDValue(detailsData.currency, detailsData.currencyValue);
         const brlValue = getBRLValue(detailsData.currency, detailsData.currencyValue);
-        const operationStatus = detailsData.compliceConfirmed ? 'Concluída' : 'Stand by';
+        const operationStatus = 'Concluída';
         // Cálculo do modal apenas para operações concluídas
         const repassePercent = operationRepasse || 0; // porcentagem
-        // Lucro bruto em BRL (spread em BRL): valor da operação em BRL * spread absoluto
-        const lucroBruto = operationStatus === 'Concluída' ? brlValue * spreadAbsolute : undefined;
+        // Lucro bruto em BRL (spread em BRL): USD * (diferença de taxa em BRL/USD)
+        const lucroBruto = ("TURBOPACK compile-time truthy", 1) ? usdValue * spreadAbsolute : ("TURBOPACK unreachable", undefined);
         // IOF incide sobre o valor da operação em BRL (0,38%)
         const repasseValor = lucroBruto !== undefined ? lucroBruto * (repassePercent / 100) : undefined;
         const impostosIOF = repasseValor !== undefined ? repasseValor * 0.0038 : undefined; // 0,38% do Repasse
@@ -4533,6 +4564,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
             brlValue,
             spreadPercent: spreadAbsolute,
             spreadBRL,
+            compliceConfirmed: detailsData.compliceConfirmed ?? true,
             modality,
             otcType,
             otcRate: otcRate ? parseFloat(otcRate) : undefined,
@@ -4548,7 +4580,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                 maximumFractionDigits: 2
             })}`,
             repasse: operationRepasse,
-            operationValue: operationStatus === 'Concluída' ? brlValue : undefined,
+            operationValue: ("TURBOPACK compile-time truthy", 1) ? brlValue : ("TURBOPACK unreachable", undefined),
             receitaBruta: lucroBruto,
             receitaLiquida: receitaLiquida,
             customerWalletAddress: detailsData.customerWalletAddress || undefined,
@@ -4708,11 +4740,11 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                             }, void 0)
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/operation/add-operation-form.tsx",
+
                                                             lineNumber: 534,
+
+                                                            lineNumber: 559,
                                                             columnNumber: 21
-                                                        }, void 0)
-                                                    ]
-                                                }, void 0, true, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
                                                     lineNumber: 527,
                                                     columnNumber: 19
@@ -4747,7 +4779,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Select"], {
                                                     onValueChange: field.onChange,
-                                                    value: field.value,
+                                                    value: field.value ?? undefined,
                                                     children: [
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FormControl"], {
                                                             children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["SelectTrigger"], {
@@ -4801,7 +4833,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                             columnNumber: 19
                                                         }, void 0)
                                                     ]
-                                                }, void 0, true, {
+                                                }, String(field.value ?? 'empty'), true, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
                                                     lineNumber: 542,
                                                     columnNumber: 55
@@ -4937,7 +4969,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                     render: ({ field })=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FormItem"], {
                                             children: [
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FormLabel"], {
-                                                    children: "CNPJ"
+                                                    children: "CPF/CNPJ"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
                                                     lineNumber: 578,
@@ -4947,10 +4979,10 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                     children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
                                                         type: "text",
                                                         inputMode: "numeric",
-                                                        placeholder: "00.000.000/0000-00",
+                                                        placeholder: "000.000.000-00 ou 00.000.000/0000-00",
                                                         maxLength: 18,
                                                         value: field.value || '',
-                                                        onChange: (e)=>field.onChange(formatCNPJ(e.target.value))
+                                                        onChange: (e)=>field.onChange(formatDocument(e.target.value))
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/operation/add-operation-form.tsx",
                                                         lineNumber: 582,
@@ -5141,7 +5173,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FormControl"], {
                                                     children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$radio$2d$group$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["RadioGroup"], {
                                                         onValueChange: field.onChange,
-                                                        value: field.value,
+                                                        value: field.value ?? undefined,
                                                         className: "flex items-center space-x-4",
                                                         children: [
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FormItem"], {
@@ -5245,7 +5277,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                 }, void 0),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Select"], {
                                                     onValueChange: field.onChange,
-                                                    value: field.value,
+                                                    value: field.value ?? undefined,
                                                     children: [
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$form$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FormControl"], {
                                                             children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["SelectTrigger"], {
@@ -5371,7 +5403,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                                                             columnNumber: 19
                                                         }, void 0)
                                                     ]
-                                                }, void 0, true, {
+                                                }, String(field.value ?? 'empty'), true, {
                                                     fileName: "[project]/src/components/operation/add-operation-form.tsx",
                                                     lineNumber: 614,
                                                     columnNumber: 65
@@ -6456,6 +6488,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardContent"], {
                         children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$radio$2d$group$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["RadioGroup"], {
+                            value: cambioProvider,
                             onValueChange: handleCambioSubmit,
                             className: "grid grid-cols-2 md:grid-cols-4 gap-4",
                             children: cambioProviders.map((provider)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -6507,7 +6540,7 @@ function AddOperationForm({ onSaveOperation, operationToEdit }) {
         columnNumber: 5
     }, this);
 }
-_s(AddOperationForm, "qCi7lgGz9Ec6bYbF8o53iDbv+8Y=", false, function() {
+_s(AddOperationForm, "1RDaJVShc6wzxsX7vXeS1H5+Oes=", false, function() {
     return [
         __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$hooks$2f$use$2d$toast$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useToast"],
         __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2d$hook$2d$form$2f$dist$2f$index$2e$esm$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useForm"]
@@ -7134,8 +7167,7 @@ function OperationsDashboard() {
         if (!operationToConfirm) return;
         try {
             await (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$services$2f$operationService$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["updateOperation"])(operationToConfirm.id, {
-                status: 'Concluída',
-                compliceConfirmed: true
+                status: 'Concluída'
             });
             toast({
                 title: 'Operação confirmada!',
