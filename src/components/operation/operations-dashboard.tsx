@@ -119,7 +119,7 @@ export default function OperationsDashboard() {
   const confirmStatusChange = async () => {
     if (!operationToConfirm) return;
     try {
-      await updateOperation(operationToConfirm.id, { status: 'Concluída', compliceConfirmed: true });
+      await updateOperation(operationToConfirm.id, { status: 'Concluída' });
       toast({ title: 'Operação confirmada!', description: 'Status alterado para Concluída.' });
       fetchOperations();
     } catch (error) {

@@ -26,6 +26,16 @@ import { getOperations } from '@/services/operationService';
 import type { ExchangeRate } from '@/types/common.types';
 import { exchangeRateService } from '@/services/exchangeRateService';
 
+function formatCPF(rawValue: string): string {
+  const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 11);
+  const len = digitsOnly.length;
+  if (len === 0) return '';
+  if (len <= 3) return digitsOnly;
+  if (len <= 6) return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3)}`;
+  if (len <= 9) return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3, 6)}.${digitsOnly.slice(6)}`;
+  return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3, 6)}.${digitsOnly.slice(6, 9)}-${digitsOnly.slice(9)}`;
+}
+
 function formatCNPJ(rawValue: string): string {
   const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 14);
   const len = digitsOnly.length;
@@ -37,6 +47,14 @@ function formatCNPJ(rawValue: string): string {
   return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2, 5)}.${digitsOnly.slice(5, 8)}/${digitsOnly.slice(8, 12)}-${digitsOnly.slice(12)}`;
 }
 
+function formatDocument(rawValue: string): string {
+  const digitsOnly = rawValue.replace(/\D/g, '');
+  if (digitsOnly.length <= 11) {
+    return formatCPF(rawValue);
+  }
+  return formatCNPJ(rawValue);
+}
+
 // Schema simplificado sem validação dinâmica de valor mínimo
 const detailsSchema = z.object({
   date: z.date({ required_error: "A data é obrigatória." }),
@@ -44,7 +62,7 @@ const detailsSchema = z.object({
   time: z.string().min(1, "O horário é obrigatório."),
   companyName: z.string().min(1, "O nome da empresa é obrigatório."),
   cnpj: z.string().min(1, "O CNPJ é obrigatório."),
-  compliceConfirmed: z.boolean(),
+  compliceConfirmed: z.boolean().optional(),
   operationType: z.enum(["entrada", "saida"], { required_error: "O tipo de operação é obrigatório." }),
   currency: z.string().min(1, "A moeda é obrigatória."),
   currencyValue: z.coerce.number().min(0, "O valor deve ser positivo."),
@@ -73,12 +91,12 @@ const cambioProviders = [
   "TERRA INVESTIMENTOS 75%",
   "EFEX 100%",
   "BRAZA BANK 65%",
-  "OUREBANK 65%",
+  "OURIBANK 65%",
 ];
 const otcIndicators = ["IZI PAY", "PERSONAL", "NTX"];
 
 // Valor mínimo base em USD
-const USD_MINIMUM = 5000;
+const USD_MINIMUM = 1;
 
 const defaultFormValues = {
   date: new Date(),
@@ -86,7 +104,7 @@ const defaultFormValues = {
   time: '',
   companyName: '',
   cnpj: '',
-  compliceConfirmed: false,
+  compliceConfirmed: true,
   salesperson: '',
   operationType: undefined as 'entrada' | 'saida' | undefined,
   currency: '',
@@ -230,7 +248,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const watchLevelingRate = form.watch("levelingRate");
   const watchCurrencyValue = form.watch("currencyValue");
   const watchCurrency = form.watch("currency");
-  const watchCompliceConfirmed = form.watch("compliceConfirmed");
   const watchOperationType = form.watch("operationType");
 
   // Inicialização: carrega valores fallback primeiro, depois tenta buscar cotações reais
@@ -274,11 +291,17 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   useEffect(() => {
     if (operationToEdit) {
+      const normalizedFlow = ((operationToEdit.flow || 'D0').toString().toUpperCase()) as 'D0' | 'D1' | 'D2';
+      const normalizedCurrency = (operationToEdit.currency || '').toString().toUpperCase();
+      const normalizedOperationType = (operationToEdit.operationType || '').toString() as 'entrada' | 'saida' | '';
       form.reset({
         ...operationToEdit,
         date: new Date(operationToEdit.date),
         time: operationToEdit.time || '',
-        compliceConfirmed: operationToEdit.compliceConfirmed || false,
+        flow: normalizedFlow,
+        currency: normalizedCurrency,
+        operationType: (normalizedOperationType === 'entrada' || normalizedOperationType === 'saida') ? (normalizedOperationType as 'entrada' | 'saida') : 'entrada',
+        compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
         brlValue: operationToEdit.brlValue,
       });
       setModality(operationToEdit.modality);
@@ -286,6 +309,16 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setOtcRate(operationToEdit.otcRate?.toString() || '');
       setOtcIndicator(operationToEdit.otcIndicator || '');
       setCambioProvider(operationToEdit.cambioProvider || '');
+      setDetailsData({
+        ...operationToEdit,
+        date: new Date(operationToEdit.date),
+        time: operationToEdit.time || '',
+        flow: normalizedFlow,
+        currency: normalizedCurrency,
+        operationType: (normalizedOperationType === 'entrada' || normalizedOperationType === 'saida') ? (normalizedOperationType as 'entrada' | 'saida') : 'entrada',
+        compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
+        brlValue: operationToEdit.brlValue,
+      });
       setStep(1);
     } else {
       form.reset(defaultFormValues);
@@ -312,26 +345,31 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     return () => clearTimeout(t);
   }, [watchCurrency, isInitialized, fetchExchangeRates]);
 
+  const [spreadPercentage, setSpreadPercentage] = useState(0);
+
   useEffect(() => {
     if (watchClientRate > 0 && watchLevelingRate > 0 && watchCurrencyValue > 0) {
-      // Regra de negócio do spread absoluto
-      // Entrada: Nivela - Cliente | Saída: Cliente - Nivela
       const isEntrada = watchOperationType === 'entrada';
-      const newSpreadAbsolute = isEntrada
+  
+      const diferencaTaxas = isEntrada
         ? (watchLevelingRate - watchClientRate)
         : (watchClientRate - watchLevelingRate);
+  
+
+      const newSpreadAbsolute = diferencaTaxas;
       setSpreadAbsolute(newSpreadAbsolute);
 
-      // Spread em BRL baseado no valor da operação
-      const brlValue = getBRLValue(watchCurrency || 'USD', watchCurrencyValue);
-      const newSpreadBRL = newSpreadAbsolute * brlValue;
+      const newSpreadBRL = watchCurrencyValue * newSpreadAbsolute;
       setSpreadBRL(newSpreadBRL);
+  
+      const spreadPct = watchLevelingRate > 0 ? (newSpreadAbsolute / watchLevelingRate) * 100 : 0;
+      setSpreadPercentage(spreadPct);
     } else {
       setSpreadAbsolute(0);
       setSpreadBRL(0);
+      setSpreadPercentage(0);
     }
-  }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchCurrency, watchOperationType, getBRLValue]);
-
+  }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchOperationType]);
 
 
   const handleDetailsSubmit = async (data: DetailsFormData) => {
@@ -423,12 +461,12 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     const usdValue = getUSDValue(detailsData.currency, detailsData.currencyValue);
     const brlValue = getBRLValue(detailsData.currency, detailsData.currencyValue);
 
-    const operationStatus = detailsData.compliceConfirmed ? 'Concluída' : 'Stand by';
+    const operationStatus = 'Concluída';
 
     // Cálculo do modal apenas para operações concluídas
     const repassePercent = operationRepasse || 0; // porcentagem
-    // Lucro bruto em BRL (spread em BRL): valor da operação em BRL * spread absoluto
-    const lucroBruto = operationStatus === 'Concluída' ? (brlValue * spreadAbsolute) : undefined;
+    // Lucro bruto em BRL (spread em BRL): USD * (diferença de taxa em BRL/USD)
+    const lucroBruto = operationStatus === 'Concluída' ? (usdValue * spreadAbsolute) : undefined;
     // IOF incide sobre o valor da operação em BRL (0,38%)
     const repasseValor = lucroBruto !== undefined ? (lucroBruto * (repassePercent / 100)) : undefined;
     const impostosIOF = repasseValor !== undefined ? (repasseValor * 0.0038) : undefined; // 0,38% do Repasse
@@ -444,6 +482,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       brlValue, // Valor em BRL para referência
       spreadPercent: spreadAbsolute, // Agora é spread absoluto
       spreadBRL, // Spread em BRL
+      compliceConfirmed: detailsData.compliceConfirmed ?? true,
       modality,
       otcType,
       otcRate: otcRate ? parseFloat(otcRate) : undefined,
@@ -525,7 +564,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 </FormItem>
               )} />
               <FormField control={form.control} name="flow" render={({ field }) => (
-                <FormItem><FormLabel>Fluxo</FormLabel><Select onValueChange={field.onChange} value={field.value}>
+                <FormItem><FormLabel>Fluxo</FormLabel><Select key={String(field.value ?? 'empty')} onValueChange={field.onChange} value={field.value ?? undefined}>
                   <FormControl><SelectTrigger><SelectValue placeholder="Selecione o fluxo" /></SelectTrigger></FormControl>
                   <SelectContent><SelectItem value="D0">D0</SelectItem><SelectItem value="D1">D1</SelectItem><SelectItem value="D2">D2</SelectItem></SelectContent>
                 </Select><FormMessage /></FormItem>
@@ -562,42 +601,35 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               <FormField control={form.control} name="cnpj" render={({ field }) => (
                 <FormItem>
                   <FormLabel>
-                    CNPJ
+                    CPF/CNPJ
                   </FormLabel>
                   <FormControl>
-                    <Input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="00.000.000/0000-00"
-                      maxLength={18}
-                      value={field.value || ''}
-                      onChange={(e) => field.onChange(formatCNPJ(e.target.value))}
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                    maxLength={18} // 14 para CPF formatado, 18 para CNPJ formatado
+                    value={field.value || ''}
+                    onChange={(e) => field.onChange(formatDocument(e.target.value))}
                     />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
-              <FormField control={form.control} name="compliceConfirmed" render={({ field }) => (
-                <FormItem className="space-y-3"><FormLabel>Complice Confirmado</FormLabel><FormControl>
-                  <RadioGroup onValueChange={(value) => field.onChange(value === 'true')} value={field.value ? 'true' : 'false'} className="flex items-center space-x-4">
-                    <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="true" /></FormControl><FormLabel className="font-normal">Sim</FormLabel></FormItem>
-                    <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="false" /></FormControl><FormLabel className="font-normal">Não</FormLabel></FormItem>
-                  </RadioGroup>
-                </FormControl><FormMessage /></FormItem>
-              )} />
+                            {/* Campo de confirmação do complice removido */}
               <FormField control={form.control} name="salesperson" render={({ field }) => (
                 <FormItem><FormLabel>Operador da Mesa</FormLabel><FormControl><Input placeholder="Ex: João Silva" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="operationType" render={({ field }) => (
                 <FormItem className="space-y-3"><FormLabel>Tipo de Operação da Moeda</FormLabel><FormControl>
-                  <RadioGroup onValueChange={field.onChange} value={field.value} className="flex items-center space-x-4">
+                  <RadioGroup onValueChange={field.onChange} value={field.value ?? undefined} className="flex items-center space-x-4">
                     <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="entrada" /></FormControl><FormLabel className="font-normal">Entrada da Moeda</FormLabel></FormItem>
                     <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="saida" /></FormControl><FormLabel className="font-normal">Saída da Moeda</FormLabel></FormItem>
                   </RadioGroup>
                 </FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="currency" render={({ field }) => (
-                <FormItem><FormLabel>Moeda Negociada</FormLabel><Select onValueChange={field.onChange} value={field.value}>
+                <FormItem><FormLabel>Moeda Negociada</FormLabel><Select key={String(field.value ?? 'empty')} onValueChange={field.onChange} value={field.value ?? undefined}>
                   <FormControl><SelectTrigger><SelectValue placeholder="Selecione a moeda" /></SelectTrigger></FormControl>
                   <SelectContent>
                     <SelectItem value="USDT">USDT - Tether USD</SelectItem>
@@ -630,17 +662,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               </AlertDescription>
             </Alert>
 
-            {!watchCompliceConfirmed && (
-              <Alert variant="destructive" className="my-2">
-                <Info className="h-4 w-4" />
-                <AlertDescription>
-                  <div className="flex items-center justify-between">
-                    <div className="font-medium">Operação em Stand by</div>
-                    <div className="text-sm opacity-80">Aguardando confirmação do Complice</div>
-                  </div>
-                </AlertDescription>
-              </Alert>
-            )}
+            {/* Alerta de operação em standby removido */}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-3">
@@ -795,7 +817,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
           <CardTitle>Repasse Higher por Corretora</CardTitle>
           <CardDescription>Selecione o percentual de repasse da corretora para a Higher.</CardDescription>
         </CardHeader><CardContent>
-            <RadioGroup onValueChange={handleCambioSubmit} className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <RadioGroup value={cambioProvider} onValueChange={handleCambioSubmit} className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {cambioProviders.map(provider => (
                 <div key={provider}>
                   <RadioGroupItem value={provider} id={provider} className="peer sr-only" />
