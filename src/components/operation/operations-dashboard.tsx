@@ -28,6 +28,7 @@ import type { Operation } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getOperations, addOperation, updateOperation, deleteOperation } from '@/services/operationService';
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
@@ -46,6 +47,7 @@ export default function OperationsDashboard() {
   const [operationToConfirm, setOperationToConfirm] = useState<Operation | null>(null);
   const [filterCompany, setFilterCompany] = useState('');
   const [filterCurrencyValue, setFilterCurrencyValue] = useState('');
+  const [filterModality, setFilterModality] = useState<'Todas' | 'Câmbio' | 'OTC'>('Todas');
   const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>(() => {
     const to = startOfDay(new Date());
     const from = startOfDay(subDays(to, 6));
@@ -176,7 +178,8 @@ export default function OperationsDashboard() {
       const companyMatch = name.includes(filterCompany.toLowerCase());
       const brlString = brl.toLocaleString('pt-BR');
       const valueMatch = filterCurrencyValue === '' || brlString.includes(filterCurrencyValue);
-      return companyMatch && valueMatch;
+      const modalityMatch = filterModality === 'Todas' || op.modality === filterModality;
+      return companyMatch && valueMatch && modalityMatch;
   });
 
   const rangeLabel = useMemo(() => {
@@ -197,7 +200,7 @@ export default function OperationsDashboard() {
         <div className="col-span-1 md:col-span-1 lg:col-span-3 p-4 border rounded-md bg-card">
           <div className="flex items-center justify-between mb-2">
             <div className="font-semibold">Operações por dia</div>
-            <div className="flex items-center gap-2 text-sm">
+              <div className="flex items-center gap-2 text-sm">
               <span>Período:</span>
               <Popover>
                 <PopoverTrigger asChild>
@@ -218,6 +221,18 @@ export default function OperationsDashboard() {
                   />
                 </PopoverContent>
               </Popover>
+              <div className="hidden sm:block h-5 w-px bg-border mx-2" />
+              <span className="whitespace-nowrap">Modalidade:</span>
+              <Select value={filterModality} onValueChange={(v: any) => setFilterModality(v)}>
+                <SelectTrigger className="h-8 w-[120px]">
+                  <SelectValue placeholder="Todas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todas">Todas</SelectItem>
+                  <SelectItem value="Câmbio">Câmbio</SelectItem>
+                  <SelectItem value="OTC">OTC</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <ChartContainer config={{ ops: { label: 'Operações', color: 'hsl(var(--primary))' } }} className="h-48 w-full">
@@ -288,6 +303,8 @@ export default function OperationsDashboard() {
               <Table>
                   <TableHeader>
                       <TableRow>
+                          <TableHead>ID</TableHead>
+                          <TableHead>Data</TableHead>
                           <TableHead>CNPJ</TableHead>
                           <TableHead>Cliente</TableHead>
                           <TableHead>Tipo</TableHead>
@@ -300,6 +317,8 @@ export default function OperationsDashboard() {
                   <TableBody>
                       {filteredOperations.length > 0 ? filteredOperations.map(op => (
                           <TableRow key={op.id} className={op.status === 'Stand by' ? 'bg-yellow-50/40' : ''}>
+                              <TableCell className="font-mono text-xs text-muted-foreground">{op.id}</TableCell>
+                              <TableCell>{op.date ? new Date(op.date).toLocaleDateString('pt-BR') : ''}</TableCell>
                               <TableCell className="font-medium">{op.cnpj}</TableCell>
                               <TableCell>{op.customer}</TableCell>
                               <TableCell className='capitalize'>{op.operationType}</TableCell>
