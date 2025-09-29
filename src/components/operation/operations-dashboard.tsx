@@ -201,39 +201,27 @@ export default function OperationsDashboard() {
           <div className="flex items-center justify-between mb-2">
             <div className="font-semibold">Operações por dia</div>
               <div className="flex items-center gap-2 text-sm">
-              <span>Período:</span>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" size="sm" className="font-normal">
-                    {rangeLabel}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="end">
-                  <Calendar
-                    mode="range"
-                    numberOfMonths={2}
-                    selected={{ from: dateRange.from, to: dateRange.to }}
-                    onSelect={(range: any) => {
-                      if (!range?.from || !range?.to) return;
-                      setDateRange({ from: startOfDay(range.from), to: startOfDay(range.to) });
-                    }}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-              <div className="hidden sm:block h-5 w-px bg-border mx-2" />
-              <span className="whitespace-nowrap">Modalidade:</span>
-              <Select value={filterModality} onValueChange={(v: any) => setFilterModality(v)}>
-                <SelectTrigger className="h-8 w-[120px]">
-                  <SelectValue placeholder="Todas" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Todas">Todas</SelectItem>
-                  <SelectItem value="Câmbio">Câmbio</SelectItem>
-                  <SelectItem value="OTC">OTC</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+                <span>Período:</span>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="font-normal">
+                      {rangeLabel}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="end">
+                    <Calendar
+                      mode="range"
+                      numberOfMonths={2}
+                      selected={{ from: dateRange.from, to: dateRange.to }}
+                      onSelect={(range: any) => {
+                        if (!range?.from || !range?.to) return;
+                        setDateRange({ from: startOfDay(range.from), to: startOfDay(range.to) });
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
           </div>
           <ChartContainer config={{ ops: { label: 'Operações', color: 'hsl(var(--primary))' } }} className="h-48 w-full">
             <LineChart data={chartData} margin={{ left: 8, right: 8, top: 8, bottom: 0 }}>
@@ -272,27 +260,40 @@ export default function OperationsDashboard() {
                       </DialogContent>
                   </Dialog>
               </div>
-              <div className="flex items-center gap-4 pt-4 mt-4 border-t">
-                  <div className="relative">
-                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                      placeholder="Filtrar por Empresa..."
-                      value={filterCompany}
-                      onChange={(e) => setFilterCompany(e.target.value)}
-                      className="pl-8 max-w-sm"
-                  />
-                  </div>
-                  <div className="relative">
-                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input
-                          type="text"
-                          placeholder="Filtrar por Valor (BRL)..."
-                          value={filterCurrencyValue}
-                          onChange={(e) => setFilterCurrencyValue(e.target.value)}
-                          className="pl-8 max-w-sm"
-                      />
-                  </div>
-              </div>
+               <div className="flex items-center gap-4 pt-4 mt-4 border-t">
+                   <div className="relative">
+                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                   <Input
+                       placeholder="Filtrar por Empresa..."
+                       value={filterCompany}
+                       onChange={(e) => setFilterCompany(e.target.value)}
+                       className="pl-8 max-w-sm"
+                   />
+                   </div>
+                   <div className="relative">
+                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                       <Input
+                           type="text"
+                           placeholder="Filtrar por Valor (BRL)..."
+                           value={filterCurrencyValue}
+                           onChange={(e) => setFilterCurrencyValue(e.target.value)}
+                           className="pl-8 max-w-sm"
+                       />
+                   </div>
+                   <div className="flex items-center gap-2">
+                       <span className="text-sm text-muted-foreground">Modalidade:</span>
+                       <Select value={filterModality} onValueChange={(v: any) => setFilterModality(v)}>
+                         <SelectTrigger className="h-8 w-[120px]">
+                           <SelectValue placeholder="Todas" />
+                         </SelectTrigger>
+                         <SelectContent>
+                           <SelectItem value="Todas">Todas</SelectItem>
+                           <SelectItem value="Câmbio">Câmbio</SelectItem>
+                           <SelectItem value="OTC">OTC</SelectItem>
+                         </SelectContent>
+                       </Select>
+                   </div>
+               </div>
           </CardHeader>
           <CardContent>
             {isLoading ? (
