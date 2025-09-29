@@ -23,9 +23,11 @@ import { AddOperationForm } from './add-operation-form';
 import MetricCard from '@/components/metric-card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Line, LineChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { subDays, format as formatDate, startOfDay } from 'date-fns';
+import { subDays, format as formatDate, startOfDay, addDays, isAfter, isBefore } from 'date-fns';
 import type { Operation } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 import { getOperations, addOperation, updateOperation, deleteOperation } from '@/services/operationService';
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
@@ -44,7 +46,11 @@ export default function OperationsDashboard() {
   const [operationToConfirm, setOperationToConfirm] = useState<Operation | null>(null);
   const [filterCompany, setFilterCompany] = useState('');
   const [filterCurrencyValue, setFilterCurrencyValue] = useState('');
-  const [rangeDays, setRangeDays] = useState<number>(7);
+  const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>(() => {
+    const to = startOfDay(new Date());
+    const from = startOfDay(subDays(to, 6));
+    return { from, to };
+  });
   const { toast } = useToast();
 
   const fetchOperations = async () => {
@@ -66,37 +72,27 @@ export default function OperationsDashboard() {
 
   // Dados do gráfico: agrega por dia dentro do range selecionado
   const chartData = useMemo(() => {
-    const cutoff = subDays(new Date(), rangeDays - 1);
+    const { from, to } = dateRange;
     const byDay = new Map<string, number>();
     operations.forEach(op => {
-      // Validação de data para evitar erro "Invalid time value"
       if (!op.date) return;
-      
       try {
-        const dateObj = new Date(op.date);
-        if (isNaN(dateObj.getTime())) {
-          console.warn(`Data inválida encontrada na operação ${op.id}:`, op.date);
-          return;
-        }
-        
-        const d = startOfDay(dateObj);
-        if (d < cutoff) return;
+        const d = startOfDay(new Date(op.date));
+        if (isNaN(d.getTime())) return;
+        if (isBefore(d, from) || isAfter(d, to)) return;
         const key = d.toISOString().slice(0, 10);
         byDay.set(key, (byDay.get(key) || 0) + 1);
-      } catch (error) {
-        console.warn(`Erro ao processar data da operação ${op.id}:`, op.date, error);
+      } catch {
         return;
       }
     });
-    // Garante todos os dias do período
     const out: { date: string; count: number }[] = [];
-    for (let i = rangeDays - 1; i >= 0; i--) {
-      const d = startOfDay(subDays(new Date(), i));
+    for (let d = from; !isAfter(d, to); d = addDays(d, 1)) {
       const key = d.toISOString().slice(0, 10);
       out.push({ date: formatDate(d, 'dd/MM'), count: byDay.get(key) || 0 });
     }
     return out;
-  }, [operations, rangeDays]);
+  }, [operations, dateRange]);
 
   const handleSaveOperation = async (operationData: Omit<Operation, 'id'>, id?: string) => {
     try {
@@ -170,24 +166,25 @@ export default function OperationsDashboard() {
   };
 
   const filteredOperations = operations.filter(op => {
-      // Validação de campos obrigatórios para evitar erros de renderização
-      if (!op.date || !op.customer || !op.operationType || !op.modality || op.brlValue === undefined) {
-        console.warn(`Operação ${op.id} com campos obrigatórios ausentes:`, {
-          hasDate: !!op.date,
-          hasCustomer: !!op.customer,
-          hasOperationType: !!op.operationType,
-          hasModality: !!op.modality,
-          hasBrlValue: op.brlValue !== undefined
-        });
-        return false; // Filtra operações incompletas
-      }
-      
+      // Torna a listagem mais tolerante: aceita companyName ou customer, e brlValue numérico
+      const hasName = Boolean(op.companyName || op.customer);
+      const hasBasics = Boolean(op.date && hasName && op.operationType && op.modality);
+      if (!hasBasics) return false;
+      const brl = Number(op.brlValue);
+      if (!isFinite(brl)) return false;
       const name = (op.companyName || op.customer || '').toLowerCase();
       const companyMatch = name.includes(filterCompany.toLowerCase());
-      const brlString = (op.brlValue ?? 0).toLocaleString('pt-BR');
+      const brlString = brl.toLocaleString('pt-BR');
       const valueMatch = filterCurrencyValue === '' || brlString.includes(filterCurrencyValue);
       return companyMatch && valueMatch;
   });
+
+  const rangeLabel = useMemo(() => {
+    const { from, to } = dateRange;
+    const fromStr = formatDate(from, 'dd/MM/yyyy');
+    const toStr = formatDate(to, 'dd/MM/yyyy');
+    return `${fromStr} — ${toStr}`;
+  }, [dateRange]);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -202,17 +199,25 @@ export default function OperationsDashboard() {
             <div className="font-semibold">Operações por dia</div>
             <div className="flex items-center gap-2 text-sm">
               <span>Período:</span>
-              <select
-                className="border rounded px-2 py-1"
-                value={rangeDays}
-                onChange={(e) => setRangeDays(parseInt(e.target.value, 10))}
-              >
-                <option value={7}>7 dias</option>
-                <option value={14}>14 dias</option>
-                <option value={30}>30 dias</option>
-                <option value={60}>60 dias</option>
-                <option value={90}>90 dias</option>
-              </select>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="font-normal">
+                    {rangeLabel}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="end">
+                  <Calendar
+                    mode="range"
+                    numberOfMonths={2}
+                    selected={{ from: dateRange.from, to: dateRange.to }}
+                    onSelect={(range: any) => {
+                      if (!range?.from || !range?.to) return;
+                      setDateRange({ from: startOfDay(range.from), to: startOfDay(range.to) });
+                    }}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
           <ChartContainer config={{ ops: { label: 'Operações', color: 'hsl(var(--primary))' } }} className="h-48 w-full">
