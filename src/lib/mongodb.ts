@@ -7,6 +7,7 @@ declare global {
   var _mongoDb: Db | undefined;
 }
 
+//
 const uri =
   process.env.MONGODB_URI ||
   "mongodb://mongodb:d8F23126_e269@mongodb.databases-develop/?tls=false&authMechanism=SCRAM-SHA-256&retrywrites=false&maxIdleTimeMS=120000";
