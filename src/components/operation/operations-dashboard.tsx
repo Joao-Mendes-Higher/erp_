@@ -72,11 +72,18 @@ export default function OperationsDashboard() {
     fetchOperations();
   }, []);
 
-  // Dados do gráfico: agrega por dia dentro do range selecionado
+  // Total exibido no card: geral ou filtrado por modalidade
+  const totalCount = useMemo(() => {
+    if (filterModality === 'Todas') return operations.length;
+    return operations.filter(op => op.modality === filterModality).length;
+  }, [operations, filterModality]);
+
+  // Dados do gráfico: agrega por dia dentro do range selecionado e respeita filtro de modalidade
   const chartData = useMemo(() => {
     const { from, to } = dateRange;
     const byDay = new Map<string, number>();
-    operations.forEach(op => {
+    const opsForChart = filterModality === 'Todas' ? operations : operations.filter(op => op.modality === filterModality);
+    opsForChart.forEach(op => {
       if (!op.date) return;
       try {
         const d = startOfDay(new Date(op.date));
@@ -94,7 +101,7 @@ export default function OperationsDashboard() {
       out.push({ date: formatDate(d, 'dd/MM'), count: byDay.get(key) || 0 });
     }
     return out;
-  }, [operations, dateRange]);
+  }, [operations, dateRange, filterModality]);
 
   const handleSaveOperation = async (operationData: Omit<Operation, 'id'>, id?: string) => {
     try {
@@ -194,7 +201,7 @@ export default function OperationsDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard
           title="Total de Operações"
-          value={isLoading ? "---" : operations.length.toString()}
+          value={isLoading ? "---" : totalCount.toString()}
           icon={TrendingUp}
         />
         <div className="col-span-1 md:col-span-1 lg:col-span-3 p-4 border rounded-md bg-card">
