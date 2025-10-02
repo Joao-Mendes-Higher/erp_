@@ -204,7 +204,7 @@ class UnifiedExchangeService {
       try {
         const binanceRates = await binanceRateService.getAllRates();
         binanceRates.forEach((rate, currency) => {
-          if (['BTC', 'TRX', 'USDT'].includes(currency)) {
+          if (['BTC', 'TRX', 'USDT', 'ETH', 'USDC'].includes(currency)) {
             bacenRates.set(currency, rate);
           }
         });

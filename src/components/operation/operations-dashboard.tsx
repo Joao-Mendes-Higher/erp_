@@ -175,11 +175,12 @@ export default function OperationsDashboard() {
   };
 
   const filteredOperations = operations.filter(op => {
-      // Torna a listagem mais tolerante: aceita companyName ou customer, e brlValue numérico
+      // Basear lista no valor pela taxa do cliente
       const hasName = Boolean(op.companyName || op.customer);
       const hasBasics = Boolean(op.date && hasName && op.operationType && op.modality);
       if (!hasBasics) return false;
-      const brl = Number(op.brlValue);
+      const byClientRate = op.operationValue ?? (op.clientRate ? Math.round((op.currencyValue * op.clientRate) * 100) / 100 : NaN);
+      const brl = Number(byClientRate);
       if (!isFinite(brl)) return false;
       const name = (op.companyName || op.customer || '').toLowerCase();
       const companyMatch = name.includes(filterCompany.toLowerCase());
@@ -331,7 +332,12 @@ export default function OperationsDashboard() {
                               <TableCell>{op.customer}</TableCell>
                               <TableCell className='capitalize'>{op.operationType}</TableCell>
                               <TableCell>{op.modality}</TableCell>
-                              <TableCell>{op.brlValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</TableCell>
+                              <TableCell>
+                                {(() => {
+                                  const byClientRate = op.operationValue ?? (op.clientRate ? Math.round((op.currencyValue * op.clientRate) * 100) / 100 : undefined);
+                                  return byClientRate != null ? byClientRate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-';
+                                })()}
+                              </TableCell>
                               <TableCell>
                                   <div className="flex items-center gap-2">
                                     {op.status === 'Stand by' ? (

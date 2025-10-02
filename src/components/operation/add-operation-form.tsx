@@ -353,6 +353,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   }, [watchCurrency, isInitialized, fetchExchangeRates]);
 
   const [spreadPercentage, setSpreadPercentage] = useState(0);
+  // Exibição formatada do valor da moeda (com milhares/decimais) e foco
+  const [currencyValueDisplay, setCurrencyValueDisplay] = useState<string>("");
+  const [isCurrencyValueFocused, setIsCurrencyValueFocused] = useState<boolean>(false);
 
   useEffect(() => {
     if (watchClientRate > 0 && watchLevelingRate > 0 && watchCurrencyValue > 0) {
@@ -377,6 +380,34 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setSpreadPercentage(0);
     }
   }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchOperationType]);
+
+  // Sincroniza exibição quando valor muda externamente (mas NÃO durante digitação)
+  useEffect(() => {
+    if (isCurrencyValueFocused) return;
+    const decimals = (() => {
+      if (watchCurrency === 'BTC') return 8;
+      if (watchCurrency === 'TRX') return 0;
+      return 2;
+    })();
+    if (typeof watchCurrencyValue === 'number' && isFinite(watchCurrencyValue)) {
+      setCurrencyValueDisplay(
+        watchCurrencyValue.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+      );
+    } else {
+      setCurrencyValueDisplay("");
+    }
+  }, [watchCurrencyValue, watchCurrency, isCurrencyValueFocused]);
+
+  const parsePtBrNumber = (value: string): number => {
+    if (!value) return 0;
+    // Permite que o usuário digite com ponto/virgula
+    const normalized = value
+      .replace(/\s/g, '')
+      .replace(/\./g, '')
+      .replace(/,/g, '.');
+    const n = Number(normalized);
+    return isFinite(n) ? n : 0;
+  };
 
 
   const handleDetailsSubmit = async (data: DetailsFormData) => {
@@ -499,7 +530,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       customer: detailsData.companyName,
       amount: `US$ ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / R$ ${brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       repasse: operationRepasse,
-      operationValue: operationStatus === 'Concluída' ? brlValue : undefined,
+      operationValue: operationStatus === 'Concluída' ? Math.round((detailsData.currencyValue * detailsData.clientRate) * 100) / 100 : undefined,
       receitaBruta: lucroBruto,
       receitaLiquida: receitaLiquida,
       // Campos de carteira removidos temporariamente
@@ -647,9 +678,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               <FormField control={form.control} name="currency" render={({ field }) => (
                 <FormItem><FormLabel>Moeda Negociada</FormLabel><Select key={String(field.value ?? 'empty')} onValueChange={field.onChange} value={field.value ?? undefined}>
                   <FormControl><SelectTrigger><SelectValue placeholder="Selecione a moeda" /></SelectTrigger></FormControl>
-                  <SelectContent>
+                  <SelectContent className="max-h-64 overflow-y-auto">
                     <SelectItem value="USDT">USDT - Tether USD</SelectItem>
+                    <SelectItem value="USDC">USDC - USD Coin</SelectItem>
                     <SelectItem value="BTC">BTC - Bitcoin</SelectItem>
+                    <SelectItem value="ETH">ETH - Ethereum</SelectItem>
                     <SelectItem value="TRX">TRX - Tron</SelectItem>
                     <SelectItem value="USD">USD - Dólar Americano</SelectItem>
                     <SelectItem value="EUR">EUR - Euro</SelectItem>
@@ -696,11 +729,26 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                       </FormLabel>
                       <FormControl>
                         <input
-                          type="number"
-                          step={currentCurrency === 'BTC' ? '0.00000001' : currentCurrency === 'TRX' ? '1' : '0.01'}
+                          inputMode={currentCurrency === 'TRX' ? 'numeric' : 'decimal'}
                           placeholder={`Mínimo: ${formattedMinValue} ${currentCurrency}`}
                           className="text-2xl font-bold text-center text-green-600 h-[120px] w-full py-4 px-6 border border-gray-300 rounded"
-                          {...field}
+                          value={currencyValueDisplay}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setCurrencyValueDisplay(raw);
+                            const parsed = parsePtBrNumber(raw);
+                            // Não arredonda durante digitação para não mover cursor
+                            field.onChange(parsed);
+                          }}
+                          onFocus={() => setIsCurrencyValueFocused(true)}
+                          onBlur={() => {
+                            setIsCurrencyValueFocused(false);
+                            const decimals = currentCurrency === 'BTC' ? 8 : currentCurrency === 'TRX' ? 0 : 2;
+                            const factor = Math.pow(10, decimals);
+                            const rounded = Math.round((field.value || 0) * factor) / factor;
+                            field.onChange(rounded);
+                            setCurrencyValueDisplay(rounded.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+                          }}
                         />
                       </FormControl>
                       <FormMessage />
@@ -718,6 +766,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                       ? `R$ ${getBRLValue(watchCurrency, watchCurrencyValue).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                       : 'R$ 0,00'}
                   </div>
+                  {watchCurrency && watchCurrencyValue > 0 && watchClientRate > 0 && (
+                    <div className="text-center text-sm text-muted-foreground mt-1">
+                      <>Pela taxa do cliente: R$ {(Math.round((watchCurrencyValue * watchClientRate) * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>
+                    </div>
+                  )}
                   {watchCurrency && (
                     <div className="text-center text-sm text-muted-foreground mt-2">
                       <>Taxa: 1 {watchCurrency} = R$ {(exchangeRates.get(watchCurrency)?.rateToBRL || 1).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}</>

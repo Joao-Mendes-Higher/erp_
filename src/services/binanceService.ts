@@ -60,9 +60,11 @@ class BinanceRateService {
       // Encontrar os símbolos que precisamos
       const btcUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.BTC_USDT);
       const trxUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.TRX_USDT);
+      const ethUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.ETH_USDT);
+      const usdcUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.USDC_USDT);
       const usdtBrl = apiData.find(item => item.symbol === BINANCE_SYMBOLS.USDT_BRL);
       
-      const rates = this.convertToStandardFormat(btcUsdt, trxUsdt, usdtBrl);
+      const rates = this.convertToStandardFormat(btcUsdt, trxUsdt, ethUsdt, usdcUsdt, usdtBrl);
       
       // Cachear resultado
       this.cache.set('all_rates', {
@@ -83,6 +85,8 @@ class BinanceRateService {
   private convertToStandardFormat(
     btcUsdt?: BinanceTickerResponse,
     trxUsdt?: BinanceTickerResponse,
+    ethUsdt?: BinanceTickerResponse,
+    usdcUsdt?: BinanceTickerResponse,
     usdtBrl?: BinanceTickerResponse
   ): ExchangeRate[] {
     const rates: ExchangeRate[] = [];
@@ -129,6 +133,32 @@ class BinanceRateService {
         source: 'binance'
       });
       this.log('info', `TRX: $${trxPrice}`);
+    }
+    
+    // ETH
+    if (ethUsdt) {
+      const ethPrice = parseFloat(ethUsdt.price);
+      rates.push({
+        currency: 'ETH',
+        rateToUSD: ethPrice,
+        rateToBRL: ethPrice * usdToBrlRate,
+        lastUpdated: now,
+        source: 'binance'
+      });
+      this.log('info', `ETH: $${ethPrice}`);
+    }
+    
+    // USDC (estável ~1 USD)
+    if (usdcUsdt) {
+      const usdcPrice = parseFloat(usdcUsdt.price); // geralmente ~1
+      rates.push({
+        currency: 'USDC',
+        rateToUSD: usdcPrice,
+        rateToBRL: usdcPrice * usdToBrlRate,
+        lastUpdated: now,
+        source: 'binance'
+      });
+      this.log('info', `USDC: $${usdcPrice}`);
     }
     
     return rates;
