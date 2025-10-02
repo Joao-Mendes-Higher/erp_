@@ -353,6 +353,8 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   }, [watchCurrency, isInitialized, fetchExchangeRates]);
 
   const [spreadPercentage, setSpreadPercentage] = useState(0);
+  // Exibição formatada do valor da moeda (com milhares/decimais)
+  const [currencyValueDisplay, setCurrencyValueDisplay] = useState<string>("");
 
   useEffect(() => {
     if (watchClientRate > 0 && watchLevelingRate > 0 && watchCurrencyValue > 0) {
@@ -377,6 +379,33 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setSpreadPercentage(0);
     }
   }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchOperationType]);
+
+  // Sincroniza exibição formatada quando o valor numérico mudar externamente
+  useEffect(() => {
+    const decimals = (() => {
+      if (watchCurrency === 'BTC') return 8;
+      if (watchCurrency === 'TRX') return 0;
+      return 2;
+    })();
+    if (typeof watchCurrencyValue === 'number' && isFinite(watchCurrencyValue)) {
+      setCurrencyValueDisplay(
+        watchCurrencyValue.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+      );
+    } else {
+      setCurrencyValueDisplay("");
+    }
+  }, [watchCurrencyValue, watchCurrency]);
+
+  const parsePtBrNumber = (value: string): number => {
+    if (!value) return 0;
+    // Permite que o usuário digite com ponto/virgula
+    const normalized = value
+      .replace(/\s/g, '')
+      .replace(/\./g, '')
+      .replace(/,/g, '.');
+    const n = Number(normalized);
+    return isFinite(n) ? n : 0;
+  };
 
 
   const handleDetailsSubmit = async (data: DetailsFormData) => {
@@ -647,7 +676,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               <FormField control={form.control} name="currency" render={({ field }) => (
                 <FormItem><FormLabel>Moeda Negociada</FormLabel><Select key={String(field.value ?? 'empty')} onValueChange={field.onChange} value={field.value ?? undefined}>
                   <FormControl><SelectTrigger><SelectValue placeholder="Selecione a moeda" /></SelectTrigger></FormControl>
-                  <SelectContent>
+                  <SelectContent className="max-h-64 overflow-y-auto">
                     <SelectItem value="USDT">USDT - Tether USD</SelectItem>
                     <SelectItem value="BTC">BTC - Bitcoin</SelectItem>
                     <SelectItem value="TRX">TRX - Tron</SelectItem>
@@ -696,11 +725,24 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                       </FormLabel>
                       <FormControl>
                         <input
-                          type="number"
-                          step={currentCurrency === 'BTC' ? '0.00000001' : currentCurrency === 'TRX' ? '1' : '0.01'}
+                          inputMode={currentCurrency === 'TRX' ? 'numeric' : 'decimal'}
                           placeholder={`Mínimo: ${formattedMinValue} ${currentCurrency}`}
                           className="text-2xl font-bold text-center text-green-600 h-[120px] w-full py-4 px-6 border border-gray-300 rounded"
-                          {...field}
+                          value={currencyValueDisplay}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setCurrencyValueDisplay(raw);
+                            const parsed = parsePtBrNumber(raw);
+                            // Ajusta decimais por moeda
+                            const decimals = currentCurrency === 'BTC' ? 8 : currentCurrency === 'TRX' ? 0 : 2;
+                            const factor = Math.pow(10, decimals);
+                            const rounded = Math.round(parsed * factor) / factor;
+                            field.onChange(rounded);
+                          }}
+                          onBlur={() => {
+                            const decimals = currentCurrency === 'BTC' ? 8 : currentCurrency === 'TRX' ? 0 : 2;
+                            setCurrencyValueDisplay((field.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+                          }}
                         />
                       </FormControl>
                       <FormMessage />
