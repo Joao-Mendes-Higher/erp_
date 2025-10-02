@@ -21,5 +21,7 @@ export const BINANCE_CONFIG: BinanceConfig = {
 export const BINANCE_SYMBOLS = {
   BTC_USDT: 'BTCUSDT',
   TRX_USDT: 'TRXUSDT',
+  ETH_USDT: 'ETHUSDT',
+  USDC_USDT: 'USDCUSDT',
   USDT_BRL: 'USDTBRL'
 } as const;

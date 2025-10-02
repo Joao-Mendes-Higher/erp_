@@ -680,7 +680,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                   <FormControl><SelectTrigger><SelectValue placeholder="Selecione a moeda" /></SelectTrigger></FormControl>
                   <SelectContent className="max-h-64 overflow-y-auto">
                     <SelectItem value="USDT">USDT - Tether USD</SelectItem>
+                    <SelectItem value="USDC">USDC - USD Coin</SelectItem>
                     <SelectItem value="BTC">BTC - Bitcoin</SelectItem>
+                    <SelectItem value="ETH">ETH - Ethereum</SelectItem>
                     <SelectItem value="TRX">TRX - Tron</SelectItem>
                     <SelectItem value="USD">USD - Dólar Americano</SelectItem>
                     <SelectItem value="EUR">EUR - Euro</SelectItem>
