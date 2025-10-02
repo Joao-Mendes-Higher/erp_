@@ -499,7 +499,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       customer: detailsData.companyName,
       amount: `US$ ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / R$ ${brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       repasse: operationRepasse,
-      operationValue: operationStatus === 'Concluída' ? brlValue : undefined,
+      operationValue: operationStatus === 'Concluída' ? Math.round((detailsData.currencyValue * detailsData.clientRate) * 100) / 100 : undefined,
       receitaBruta: lucroBruto,
       receitaLiquida: receitaLiquida,
       // Campos de carteira removidos temporariamente
@@ -718,6 +718,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                       ? `R$ ${getBRLValue(watchCurrency, watchCurrencyValue).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                       : 'R$ 0,00'}
                   </div>
+                  {watchCurrency && watchCurrencyValue > 0 && watchClientRate > 0 && (
+                    <div className="text-center text-sm text-muted-foreground mt-1">
+                      <>Pela taxa do cliente: R$ {(Math.round((watchCurrencyValue * watchClientRate) * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>
+                    </div>
+                  )}
                   {watchCurrency && (
                     <div className="text-center text-sm text-muted-foreground mt-2">
                       <>Taxa: 1 {watchCurrency} = R$ {(exchangeRates.get(watchCurrency)?.rateToBRL || 1).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}</>
