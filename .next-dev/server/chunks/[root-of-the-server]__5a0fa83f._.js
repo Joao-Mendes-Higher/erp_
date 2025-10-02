@@ -71,8 +71,10 @@ __turbopack_context__.s({
 });
 var __TURBOPACK__imported__module__$5b$externals$5d2f$mongodb__$5b$external$5d$__$28$mongodb$2c$__cjs$29$__ = __turbopack_context__.i("[externals]/mongodb [external] (mongodb, cjs)");
 ;
-const uri = process.env.MONGODB_URI || 'mongodb://mongodb:d8F23126_e269@mongodb.databases-develop/?tls=false&authMechanism=SCRAM-SHA-256&retrywrites=false&maxIdleTimeMS=120000';
-const dbName = process.env.MONGODB_DB || 'erp';
+//
+const uri = process.env.MONGODB_URI || "mongodb://localhost:27017/";
+const dbName = process.env.MONGODB_DB || "erp";
+console.log(uri);
 let clientPromise;
 if (!global._mongoClientPromise) {
     const client = new __TURBOPACK__imported__module__$5b$externals$5d2f$mongodb__$5b$external$5d$__$28$mongodb$2c$__cjs$29$__["MongoClient"](uri);

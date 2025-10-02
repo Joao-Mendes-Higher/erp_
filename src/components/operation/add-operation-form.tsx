@@ -353,8 +353,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   }, [watchCurrency, isInitialized, fetchExchangeRates]);
 
   const [spreadPercentage, setSpreadPercentage] = useState(0);
-  // Exibição formatada do valor da moeda (com milhares/decimais)
+  // Exibição formatada do valor da moeda (com milhares/decimais) e foco
   const [currencyValueDisplay, setCurrencyValueDisplay] = useState<string>("");
+  const [isCurrencyValueFocused, setIsCurrencyValueFocused] = useState<boolean>(false);
 
   useEffect(() => {
     if (watchClientRate > 0 && watchLevelingRate > 0 && watchCurrencyValue > 0) {
@@ -380,8 +381,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     }
   }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchOperationType]);
 
-  // Sincroniza exibição formatada quando o valor numérico mudar externamente
+  // Sincroniza exibição quando valor muda externamente (mas NÃO durante digitação)
   useEffect(() => {
+    if (isCurrencyValueFocused) return;
     const decimals = (() => {
       if (watchCurrency === 'BTC') return 8;
       if (watchCurrency === 'TRX') return 0;
@@ -394,7 +396,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     } else {
       setCurrencyValueDisplay("");
     }
-  }, [watchCurrencyValue, watchCurrency]);
+  }, [watchCurrencyValue, watchCurrency, isCurrencyValueFocused]);
 
   const parsePtBrNumber = (value: string): number => {
     if (!value) return 0;
@@ -733,15 +735,17 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                             const raw = e.target.value;
                             setCurrencyValueDisplay(raw);
                             const parsed = parsePtBrNumber(raw);
-                            // Ajusta decimais por moeda
+                            // Não arredonda durante digitação para não mover cursor
+                            field.onChange(parsed);
+                          }}
+                          onFocus={() => setIsCurrencyValueFocused(true)}
+                          onBlur={() => {
+                            setIsCurrencyValueFocused(false);
                             const decimals = currentCurrency === 'BTC' ? 8 : currentCurrency === 'TRX' ? 0 : 2;
                             const factor = Math.pow(10, decimals);
-                            const rounded = Math.round(parsed * factor) / factor;
+                            const rounded = Math.round((field.value || 0) * factor) / factor;
                             field.onChange(rounded);
-                          }}
-                          onBlur={() => {
-                            const decimals = currentCurrency === 'BTC' ? 8 : currentCurrency === 'TRX' ? 0 : 2;
-                            setCurrencyValueDisplay((field.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+                            setCurrencyValueDisplay(rounded.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
                           }}
                         />
                       </FormControl>

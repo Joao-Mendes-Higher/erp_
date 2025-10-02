@@ -1,5 +1,5 @@
 {
-  "sorted_middleware": [],
+  "version": 3,
   "middleware": {
     "/": {
       "files": [
@@ -11,15 +11,15 @@
       "page": "/",
       "matchers": [
         {
-          "regexp": "/:nextData(_next/data/[^/]{1,})?/financeiro/:path*{(\\\\.json)}?",
+          "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/financeiro(?:\\/((?:[^\\/#\\?]+?)(?:\\/(?:[^\\/#\\?]+?))*))?(\\\\.json)?[\\/#\\?]?$",
           "originalSource": "/financeiro/:path*"
         },
         {
-          "regexp": "/:nextData(_next/data/[^/]{1,})?/operacional/:path*{(\\\\.json)}?",
+          "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/operacional(?:\\/((?:[^\\/#\\?]+?)(?:\\/(?:[^\\/#\\?]+?))*))?(\\\\.json)?[\\/#\\?]?$",
           "originalSource": "/operacional/:path*"
         },
         {
-          "regexp": "/:nextData(_next/data/[^/]{1,})?/admin/:path*{(\\\\.json)}?",
+          "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/admin(?:\\/((?:[^\\/#\\?]+?)(?:\\/(?:[^\\/#\\?]+?))*))?(\\\\.json)?[\\/#\\?]?$",
           "originalSource": "/admin/:path*"
         }
       ],
@@ -27,13 +27,15 @@
       "assets": [],
       "env": {
         "__NEXT_BUILD_ID": "development",
-        "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "ZxlLmb6JdaiB6nKluBUO7PIHAipTMUNdH6qfkO4IhOo=",
-        "__NEXT_PREVIEW_MODE_ID": "5196ecf3ef938e0c86d9b1cbc754eca9",
-        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "df040f1ad2380c2c3fa243366a993cfa936f572ef939852a215f3bcab3107524",
-        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "651a5ba1672889a9cb7adfb3684202aed5fe3435a2ee3061d2ab5fadba34d492"
+        "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "hTI+HYDULYUmYgJdcbHaljWzwJpnB4QOG09Npx41sbI=",
+        "__NEXT_PREVIEW_MODE_ID": "226b9aceec2019fac19a0b50c69e6048",
+        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "05fac24dab600cb50733eceabfff6ebc8584b88a2ce2e4b9515486a770bfda67",
+        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "16b98a8b88d8833a7d27f47d2cee0b03aa094e16983ec854f373f879be6aea8e"
       }
     }
   },
-  "instrumentation": null,
+  "sortedMiddleware": [
+    "/"
+  ],
   "functions": {}
 }
