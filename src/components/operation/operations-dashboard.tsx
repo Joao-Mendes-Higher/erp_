@@ -331,7 +331,17 @@ export default function OperationsDashboard() {
                               <TableCell>{op.customer}</TableCell>
                               <TableCell className='capitalize'>{op.operationType}</TableCell>
                               <TableCell>{op.modality}</TableCell>
-                              <TableCell>{op.brlValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</TableCell>
+                              <TableCell>
+                                <div className="flex flex-col">
+                                  <span>{op.brlValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} <span className="text-xs text-muted-foreground">(tempo real)</span></span>
+                                  <span className="text-muted-foreground">
+                                    {(() => {
+                                      const byClientRate = op.operationValue ?? (op.clientRate ? Math.round((op.currencyValue * op.clientRate) * 100) / 100 : undefined);
+                                      return byClientRate != null ? byClientRate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-';
+                                    })()} <span className="text-xs">(taxa cliente)</span>
+                                  </span>
+                                </div>
+                              </TableCell>
                               <TableCell>
                                   <div className="flex items-center gap-2">
                                     {op.status === 'Stand by' ? (
