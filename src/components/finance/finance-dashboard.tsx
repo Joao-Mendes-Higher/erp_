@@ -139,7 +139,10 @@ export default function FinanceDashboard() {
   };
 
   const downloadBinary = (filename: string, bytes: Uint8Array, mime: string) => {
-    const blob = new Blob([bytes], { type: mime });
+    const ab = new ArrayBuffer(bytes.length);
+    const view = new Uint8Array(ab);
+    view.set(bytes);
+    const blob = new Blob([ab], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -341,15 +344,13 @@ export default function FinanceDashboard() {
                           <div><p className="text-sm text-muted-foreground">Data</p><p>{new Date(op.date).toLocaleDateString('pt-BR')}</p></div>
                           <div><p className="text-sm text-muted-foreground">Tipo</p><p className="capitalize">{op.operationType}</p></div>
                           <div><p className="text-sm text-muted-foreground">Valor ({op.currency})</p><p>{op.currencyValue != null ? op.currencyValue.toLocaleString('pt-BR') : '-'}</p></div>
-                          <div>
-                            <p className="text-sm text-muted-foreground">Valor (BRL) - tempo real</p>
-                            <p>{op.brlValue != null ? op.brlValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-'}</p>
-                            <p className="text-sm text-muted-foreground mt-1">Valor (BRL) - taxa cliente</p>
-                            <p>{(() => {
-                              const byClientRate = op.operationValue ?? (op.clientRate ? Math.round((op.currencyValue * op.clientRate) * 100) / 100 : undefined);
-                              return byClientRate != null ? byClientRate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-';
-                            })()}</p>
-                          </div>
+                           <div>                   
+                             <p className="text-sm text-muted-foreground">Valor (BRL)</p>
+                             <p>{(() => {
+                               const byClientRate = op.operationValue ?? (op.clientRate ? Math.round((op.currencyValue * op.clientRate) * 100) / 100 : undefined);
+                               return byClientRate != null ? byClientRate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-';
+                             })()}</p>
+                           </div>
                           <div><p className="text-sm text-muted-foreground">Taxa Cliente</p><p>{op.clientRate ?? '-'}</p></div>
                           <div><p className="text-sm text-muted-foreground">Taxa Nivela</p><p>{op.levelingRate ?? '-'}</p></div>
                           <div><p className="text-sm text-muted-foreground">Spread Absoluto</p><p>{op.spreadPercent != null ? op.spreadPercent.toFixed(4) : '-'}</p></div>
