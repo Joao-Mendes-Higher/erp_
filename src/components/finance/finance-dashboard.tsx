@@ -233,6 +233,84 @@ export default function FinanceDashboard() {
     downloadBinary(`modais-calculo-${ts}.csv`, bytes, 'text/csv;charset=ISO-8859-1');
   };
 
+  const handleSendCsvToAccounting = async () => {
+    const rows = buildAllModalData();
+    if (rows.length === 0) {
+      toast({ title: 'Sem dados', description: 'Não há operações concluídas para enviar.' });
+      return;
+    }
+
+    const headerMap: Record<string, string> = {
+      date: 'Data',
+      companyName: 'Empresa',
+      modality: 'Modalidade',
+      operationType: 'Tipo de Operação',
+      currency: 'Moeda',
+      currencyValue: 'Valor (Moeda)',
+      brlValue: 'Valor (BRL)',
+      clientRate: 'Taxa Cliente',
+      levelingRate: 'Taxa Nivela',
+      spreadAbsolute: 'Spread Absoluto',
+      spreadBRL: 'Spread (BRL)',
+      provider: 'Provedor',
+      repasseHigherPercent: '% Repasse Higher',
+      repasseHigherValor: 'Repasse Higher (R$)',
+      corretoraPercent: '% Taxa Corretora',
+      corretoraValor: 'Taxa Corretora (R$)',
+      operationValue: 'Valor da Operação',
+      lucroBruto: 'Receita Bruta',
+      impostosIOF: 'IOF',
+      pisCofins: 'PIS/COFINS',
+      repasseValor: 'Repasse (R$)',
+      reportBc: 'Report BC',
+      receitaLiquida: 'Receita Líquida',
+    };
+
+    const allKeys = Object.keys(rows[0] as Record<string, any>);
+    const keys = allKeys.filter(k => !['id', 'cambioProvider', 'repassePercent'].includes(k));
+    const order = (ks: string[]) => {
+      const kSet = new Set(ks);
+      const desired = [
+        'date','companyName','modality','operationType','currency','currencyValue','brlValue',
+        'clientRate','levelingRate','spreadAbsolute','spreadBRL',
+        'provider','operationValue','lucroBruto',
+        'corretoraPercent','corretoraValor',
+        'repasseHigherPercent','repasseHigherValor',
+        'impostosIOF','pisCofins','reportBc','receitaLiquida'
+      ];
+      return desired.filter(k => kSet.has(k));
+    };
+    const orderedKeys = order(keys);
+    const sep = ';';
+    const formatValue = (v: any) => {
+      if (v === null || v === undefined) return '';
+      if (typeof v === 'number') {
+        return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+      }
+      return String(v).replace(/\"/g, '""');
+    };
+    const esc = (v: any) => `"${formatValue(v)}"`;
+    const header = orderedKeys.map(k => headerMap[k] ?? k).join(sep);
+    const lines = rows.map(r => orderedKeys.map(k => esc((r as any)[k])).join(sep));
+    const csv = [header, ...lines].join('\n');
+
+    try {
+      const res = await fetch('/api/reports/send-csv', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csv, subject: 'Relatório CSV - Financeiro' })
+      });
+      if (!res.ok) {
+        const detail = await res.json().catch(() => ({}));
+        toast({ variant: 'destructive', title: 'Falha ao enviar', description: (detail as any)?.message || 'Erro ao enviar e-mail.' });
+        return;
+      }
+      toast({ title: 'Enviado!', description: 'CSV enviado à contabilidade com sucesso.' });
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao enviar', description: 'Verifique sua conexão e tente novamente.' });
+    }
+  };
+
   const handleExportAllPdf = () => {
     const rows = buildAllModalData();
     const w = window.open('', '_blank');
@@ -318,6 +396,7 @@ export default function FinanceDashboard() {
               <Button variant="secondary" size="sm" onClick={handleExportAllJson}>Exportar JSON</Button>
               <Button variant="secondary" size="sm" onClick={handleExportAllCsv}>Exportar CSV</Button>
               <Button variant="secondary" size="sm" onClick={handleExportAllPdf}>Exportar PDF</Button>
+              <Button variant="default" size="sm" onClick={handleSendCsvToAccounting}>Enviar à Contabilidade</Button>
             </div>
           </div>
         </CardHeader>
