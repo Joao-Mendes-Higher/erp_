@@ -14,9 +14,9 @@ async function getGraphAccessToken(): Promise<string> {
   const clientId = process.env.GRAPH_CLIENT_ID;
   const clientSecret = process.env.GRAPH_CLIENT_SECRET;
 
-  assert(tenantId, 'ttF8Q~BGQsBgghRYcLEyq5jMMydBL7oP2bGjXbnj');
-  assert(clientId, 'd724b97a-be28-4faf-aebd-e4e298b6c0a3');
-  assert(clientSecret, 'Client Secret');
+  assert(tenantId, 'GRAPH_TENANT_ID ausente');
+  assert(clientId, 'GRAPH_CLIENT_ID ausente');
+  assert(clientSecret, 'GRAPH_CLIENT_SECRET ausente');
 
   const form = new URLSearchParams();
   form.set('client_id', clientId);
