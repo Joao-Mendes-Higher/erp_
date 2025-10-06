@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const csv = body?.csv || '';
     const subject = body?.subject || 'Relatório Financeiro - CSV';
     const toEmail = body?.to || process.env.ACCOUNTING_EMAIL;
-    const fromEmail = process.env.SENDER_EMAIL || 'no-reply@higherglobal.com.br';
+    const fromEmail = process.env.SENDER_EMAIL || 'no-reply@mail.higherglobal.com.br';
     const tenantId = process.env.GRAPH_TENANT_ID;
     const clientId = process.env.GRAPH_CLIENT_ID;
     const clientSecret = process.env.GRAPH_CLIENT_SECRET;
