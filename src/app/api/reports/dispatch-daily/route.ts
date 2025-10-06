@@ -16,8 +16,17 @@ function endOfLocalDay(d: Date): Date {
   return nd;
 }
 
-export async function POST() {
+export async function POST(request?: Request) {
   try {
+    const debug = (() => {
+      try {
+        const url = request ? new URL(request.url) : null;
+        return url?.searchParams.get('debug') === 'true';
+      } catch {
+        return false;
+      }
+    })();
+
     const toEmail = process.env.ACCOUNTING_EMAIL;
     const tenantId = process.env.GRAPH_TENANT_ID;
     const clientId = process.env.GRAPH_CLIENT_ID;
@@ -46,7 +55,8 @@ export async function POST() {
       .toArray();
 
     if (!ops || ops.length === 0) {
-      return NextResponse.json({ ok: true, message: 'Sem operações concluídas hoje. Nada a enviar.' }, { status: 200 });
+      const resp = { ok: true, message: 'Sem operações concluídas hoje. Nada a enviar.', start, end };
+      return NextResponse.json(debug ? resp : { ok: true, message: resp.message }, { status: 200 });
     }
 
     // Monta CSV similar ao FinanceDashboard
@@ -161,7 +171,8 @@ export async function POST() {
       attachmentFilename: filename,
     });
 
-    return NextResponse.json({ ok: true, sent: rows.length });
+    const resp = { ok: true, sent: rows.length, toEmail, subject, start, end };
+    return NextResponse.json(debug ? resp : { ok: true, sent: rows.length });
   } catch (error) {
     console.error('POST /api/reports/dispatch-daily error', error);
     return NextResponse.json({ message: 'Erro interno' }, { status: 500 });

@@ -44,6 +44,14 @@ export async function sendMailViaGraph(params: SendMailParams): Promise<void> {
 
   const accessToken = await getGraphAccessToken();
 
+  // Log não sensível para rastreamento
+  console.log('[GraphMail] Preparando envio', {
+    fromEmail,
+    toEmail,
+    subject,
+    hasAttachment: Boolean(attachmentBase64 && attachmentFilename),
+  });
+
   const message: any = {
     subject,
     body: {
@@ -85,6 +93,8 @@ export async function sendMailViaGraph(params: SendMailParams): Promise<void> {
     const err = await sendRes.text();
     throw new Error(`Falha ao enviar e-mail via Graph: ${sendRes.status} ${err}`);
   }
+
+  console.log('[GraphMail] Envio concluído com sucesso');
 }
 
 
