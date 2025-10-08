@@ -118,3 +118,15 @@ ingress:
       hosts:
         - erp.production.higher.systems
 
+env:
+  - name: ACCOUNTING_EMAIL
+    value: "joao.mendes@higherglobal.com.br"
+  - name: GRAPH_TENANT_ID
+    value: "ttF8Q~BGQsBgghRYcLEyq5jMMydBL7oP2bGjXbnj"
+  - name: GRAPH_CLIENT_ID
+    value: "d724b97a-be28-4faf-aebd-e4e298b6c0a3"
+  - name: GRAPH_CLIENT_SECRET
+    value: "Client Secret"
+  - name: SENDER_EMAIL
+    value: "no-reply@mail.higherglobal.com.br"
+
