@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const csv = body?.csv || '';
     const subject = body?.subject || 'Relatório Financeiro - CSV';
     const toEmail = body?.to || process.env.ACCOUNTING_EMAIL;
-    const fromEmail = process.env.SENDER_EMAIL || 'no-reply@mail.higherglobal.com.br';
+    const fromEmail = process.env.SENDER_EMAIL;
     const tenantId = process.env.GRAPH_TENANT_ID;
     const clientId = process.env.GRAPH_CLIENT_ID;
     const clientSecret = process.env.GRAPH_CLIENT_SECRET;
@@ -25,6 +25,9 @@ export async function POST(request: Request) {
     }
     if (!toEmail) {
       return NextResponse.json({ message: 'Destinatário ausente. Configure ACCOUNTING_EMAIL ou envie em to.' }, { status: 400 });
+    }
+    if (!fromEmail) {
+      return NextResponse.json({ message: 'Remetente ausente. Configure SENDER_EMAIL.' }, { status: 500 });
     }
     if (!tenantId || !clientId || !clientSecret) {
       return NextResponse.json({ message: 'Variáveis GRAPH_TENANT_ID/GRAPH_CLIENT_ID/GRAPH_CLIENT_SECRET ausentes' }, { status: 500 });
@@ -45,7 +48,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('POST /api/reports/send-csv error', error);
-    return NextResponse.json({ message: 'Erro interno ao enviar e-mail' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Erro interno ao enviar e-mail';
+    return NextResponse.json({ message }, { status: 500 });
   }
 }
 
