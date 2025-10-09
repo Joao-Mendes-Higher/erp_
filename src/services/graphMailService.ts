@@ -10,13 +10,28 @@ type SendMailParams = {
 };
 
 async function getGraphAccessToken(): Promise<string> {
-  const tenantId = process.env.GRAPH_TENANT_ID;
-  const clientId = process.env.GRAPH_CLIENT_ID;
-  const clientSecret = process.env.GRAPH_CLIENT_SECRET;
+  // Saneamento básico: remover espaços e aspas acidentais
+  const tenantIdRaw = process.env.GRAPH_TENANT_ID;
+  const clientIdRaw = process.env.GRAPH_CLIENT_ID;
+  const clientSecretRaw = process.env.GRAPH_CLIENT_SECRET;
 
-  assert(tenantId, 'GRAPH_TENANT_ID ausente');
-  assert(clientId, 'GRAPH_CLIENT_ID ausente');
-  assert(clientSecret, 'GRAPH_CLIENT_SECRET ausente');
+  assert(tenantIdRaw, 'GRAPH_TENANT_ID ausente');
+  assert(clientIdRaw, 'GRAPH_CLIENT_ID ausente');
+  assert(clientSecretRaw, 'GRAPH_CLIENT_SECRET ausente');
+
+  const sanitize = (v: string) => v.trim().replace(/^['"]|['"]$/g, '');
+  const tenantId = sanitize(tenantIdRaw);
+  const clientId = sanitize(clientIdRaw);
+  const clientSecret = sanitize(clientSecretRaw);
+
+  // Validar formato do tenant: GUID (Directory ID) ou domínio verificado
+  const tenantLooksGuid = /^[0-9a-fA-F-]{36}$/.test(tenantId);
+  const tenantLooksDomain = /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(tenantId);
+  if (!tenantLooksGuid && !tenantLooksDomain) {
+    throw new Error(
+      `GRAPH_TENANT_ID inválido: "${tenantId}". Informe o Directory (GUID) ou domínio (ex.: contoso.onmicrosoft.com).`
+    );
+  }
 
   const form = new URLSearchParams();
   form.set('client_id', clientId);
@@ -24,7 +39,7 @@ async function getGraphAccessToken(): Promise<string> {
   form.set('grant_type', 'client_credentials');
   form.set('scope', 'https://graph.microsoft.com/.default');
 
-  const tokenRes = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
+  const tokenRes = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: form.toString(),
