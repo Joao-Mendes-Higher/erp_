@@ -39,11 +39,11 @@ spec:
             - name: ACCOUNTING_EMAIL
               value: "joao.mendes@higherglobal.com.br"
             - name: GRAPH_TENANT_ID
-              value: "d724b97a-be28-4faf-aebd-e4e298b6c0a3"
+              value: "36963788-648c-477f-8114-7e0406fc4e65"
             - name: GRAPH_CLIENT_ID
-              value: "ttF8Q~BGQsBgghRYcLEyq5jMMydBL7oP2bGjXbnj"
+              value: "7cbaef32-5661-476a-b78b-ae3e84711dc3"
             - name: GRAPH_CLIENT_SECRET
-              value: "Client Secret"
+              value: "ttF8Q~BGQsBgghRYcLEyq5jMMydBL7oP2bGjXbnj"
             - name: SENDER_EMAIL
               value: "no-reply@mail.higherglobal.com.br"
             {{- if $.Values.elastic.enabled }}
