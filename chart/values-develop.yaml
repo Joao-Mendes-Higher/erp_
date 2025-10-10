@@ -115,4 +115,5 @@ cronjob:
   enabled: true
   schedule: "* * * * *"  # A cada 1 minuto (para teste)
   timeZone: "America/Sao_Paulo"
+  useSimple: true  # Usar versão simples que testa múltiplas URLs
 

@@ -1,4 +1,4 @@
-{{- if .Values.cronjob.enabled }}
+{{- if and .Values.cronjob.enabled (not .Values.cronjob.useSimple) }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -30,26 +30,41 @@ spec:
                   echo "🚀 Iniciando envio de relatório diário..."
                   echo "📅 Data/Hora: $(date)"
                   
-                  # Aguarda o serviço estar disponível (máximo 2 minutos)
-                  echo "⏳ Aguardando serviço estar disponível..."
-                  timeout=120
-                  elapsed=0
-                  until curl -f --connect-timeout 10 --max-time 30 http://{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}/ 2>/dev/null; do
-                    echo "⏳ Aguardando serviço... (${elapsed}s/${timeout}s)"
-                    sleep 10
-                    elapsed=$((elapsed + 10))
-                    if [ $elapsed -ge $timeout ]; then
-                      echo "❌ Timeout: Serviço não ficou disponível em ${timeout}s"
-                      exit 1
+                  # Testa diferentes nomes de serviço possíveis
+                  echo "🔍 Testando conectividade com diferentes serviços..."
+                  
+                  # Lista de possíveis nomes de serviço
+                  services=(
+                    "{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}"
+                    "{{ include "chart.fullname" . }}:{{ .Values.service.port }}"
+                    "cryptouse-erp-service:{{ .Values.service.port }}"
+                    "cryptouse-erp:{{ .Values.service.port }}"
+                    "localhost:{{ .Values.service.port }}"
+                  )
+                  
+                  service_found=""
+                  for service in "${services[@]}"; do
+                    echo "🧪 Testando: http://$service/"
+                    if curl -f --connect-timeout 5 --max-time 10 "http://$service/" 2>/dev/null; then
+                      echo "✅ Serviço encontrado: $service"
+                      service_found="$service"
+                      break
+                    else
+                      echo "❌ Falhou: $service"
                     fi
                   done
+                  
+                  if [ -z "$service_found" ]; then
+                    echo "❌ Nenhum serviço encontrado. Tentando diretamente os endpoints..."
+                    service_found="{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}"
+                  fi
                   
                   echo "✅ Serviço disponível! Testando endpoints..."
                   
                   # Testa primeiro o endpoint dispatch-daily
                   echo "🧪 Testando /api/reports/dispatch-daily..."
                   response1=$(curl -s -w "\n%{http_code}" --connect-timeout 30 --max-time 60 -X POST \
-                    http://{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}/api/reports/dispatch-daily \
+                    "http://$service_found/api/reports/dispatch-daily" \
                     -H "Content-Type: application/json" \
                     -H "User-Agent: CronJob-DailyReport/1.0" \
                     -d '{"debug": true}')
@@ -69,7 +84,7 @@ spec:
                   # Se não funcionou, tenta send-csv com CSV vazio (para teste)
                   echo "🧪 Testando /api/reports/send-csv..."
                   response2=$(curl -s -w "\n%{http_code}" --connect-timeout 30 --max-time 60 -X POST \
-                    http://{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}/api/reports/send-csv \
+                    "http://$service_found/api/reports/send-csv" \
                     -H "Content-Type: application/json" \
                     -H "User-Agent: CronJob-DailyReport/1.0" \
                     -d '{"csv": "Data;Empresa;Valor\n2025-10-10;Teste;100", "subject": "Teste CronJob"}')
