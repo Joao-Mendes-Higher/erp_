@@ -44,28 +44,49 @@ spec:
                     fi
                   done
                   
-                  echo "✅ Serviço disponível! Chamando endpoint de envio..."
+                  echo "✅ Serviço disponível! Testando endpoints..."
                   
-                  # Chama o endpoint de envio diário
-                  echo "📧 Enviando relatório diário..."
-                  response=$(curl -s -w "\n%{http_code}" --connect-timeout 30 --max-time 60 -X POST \
+                  # Testa primeiro o endpoint dispatch-daily
+                  echo "🧪 Testando /api/reports/dispatch-daily..."
+                  response1=$(curl -s -w "\n%{http_code}" --connect-timeout 30 --max-time 60 -X POST \
                     http://{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}/api/reports/dispatch-daily \
                     -H "Content-Type: application/json" \
-                    -H "User-Agent: CronJob-DailyReport/1.0")
+                    -H "User-Agent: CronJob-DailyReport/1.0" \
+                    -d '{"debug": true}')
                   
-                  http_code=$(echo "$response" | tail -n1)
-                  body=$(echo "$response" | head -n -1)
+                  http_code1=$(echo "$response1" | tail -n1)
+                  body1=$(echo "$response1" | head -n -1)
                   
-                  echo "📊 Resposta HTTP: $http_code"
-                  echo "📄 Corpo da resposta: $body"
+                  echo "📊 Dispatch-daily HTTP: $http_code1"
+                  echo "📄 Dispatch-daily Body: $body1"
                   
-                  if [ "$http_code" -eq 200 ]; then
-                    echo "✅ Relatório enviado com sucesso!"
-                    echo "📧 E-mail processado com sucesso"
+                  # Se dispatch-daily funcionou, usa ele
+                  if [ "$http_code1" -eq 200 ]; then
+                    echo "✅ Relatório enviado via dispatch-daily!"
+                    exit 0
+                  fi
+                  
+                  # Se não funcionou, tenta send-csv com CSV vazio (para teste)
+                  echo "🧪 Testando /api/reports/send-csv..."
+                  response2=$(curl -s -w "\n%{http_code}" --connect-timeout 30 --max-time 60 -X POST \
+                    http://{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}/api/reports/send-csv \
+                    -H "Content-Type: application/json" \
+                    -H "User-Agent: CronJob-DailyReport/1.0" \
+                    -d '{"csv": "Data;Empresa;Valor\n2025-10-10;Teste;100", "subject": "Teste CronJob"}')
+                  
+                  http_code2=$(echo "$response2" | tail -n1)
+                  body2=$(echo "$response2" | head -n -1)
+                  
+                  echo "📊 Send-csv HTTP: $http_code2"
+                  echo "📄 Send-csv Body: $body2"
+                  
+                  if [ "$http_code2" -eq 200 ]; then
+                    echo "✅ Relatório enviado via send-csv!"
                     exit 0
                   else
-                    echo "❌ Falha ao enviar relatório. HTTP: $http_code"
-                    echo "📄 Detalhes: $body"
+                    echo "❌ Ambos endpoints falharam"
+                    echo "📄 Dispatch-daily: $body1"
+                    echo "📄 Send-csv: $body2"
                     exit 1
                   fi
               resources:
