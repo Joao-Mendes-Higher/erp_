@@ -118,3 +118,9 @@ ingress:
       hosts:
         - erp.production.higher.systems
 
+# CronJob para envio automático de relatórios diários
+cronjob:
+  enabled: true
+  schedule: "0 18 * * *"  # Todos os dias às 18:00 (6 PM)
+  timeZone: "America/Sao_Paulo"
+
