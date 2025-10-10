@@ -113,7 +113,7 @@ ingress:
 # CronJob para envio automático de relatórios diários
 cronjob:
   enabled: true
-  schedule: "* * * * *"  # A cada 1 minuto (para teste)
+  schedule: "0 18 * * *"  # Todos os dias às 18:00 (6 PM)
   timeZone: "America/Sao_Paulo"
   useSimple: true  # Usar versão simples que testa múltiplas URLs
 
