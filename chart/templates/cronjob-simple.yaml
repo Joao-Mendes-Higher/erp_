@@ -31,16 +31,10 @@ spec:
                   echo "📅 Data/Hora: $(date)"
                   
                   # Lista de possíveis URLs para testar
-                  urls=(
-                    "http://{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}/api/reports/dispatch-daily"
-                    "http://{{ include "chart.fullname" . }}:{{ .Values.service.port }}/api/reports/dispatch-daily"
-                    "http://cryptouse-erp-service:{{ .Values.service.port }}/api/reports/dispatch-daily"
-                    "http://cryptouse-erp:{{ .Values.service.port }}/api/reports/dispatch-daily"
-                    "http://localhost:{{ .Values.service.port }}/api/reports/dispatch-daily"
-                  )
+                  urls="http://{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}/api/reports/dispatch-daily http://{{ include "chart.fullname" . }}:{{ .Values.service.port }}/api/reports/dispatch-daily http://cryptouse-erp-service:{{ .Values.service.port }}/api/reports/dispatch-daily http://cryptouse-erp:{{ .Values.service.port }}/api/reports/dispatch-daily http://localhost:{{ .Values.service.port }}/api/reports/dispatch-daily"
                   
                   success=false
-                  for url in "${urls[@]}"; do
+                  for url in $urls; do
                     echo "🧪 Testando: $url"
                     response=$(curl -s -w "\n%{http_code}" --connect-timeout 10 --max-time 30 -X POST \
                       "$url" \
