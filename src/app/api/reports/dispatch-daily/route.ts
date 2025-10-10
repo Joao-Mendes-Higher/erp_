@@ -44,6 +44,8 @@ export async function POST(request?: Request) {
     const start = startOfLocalDay(now);
     const end = endOfLocalDay(now);
 
+    console.log(`[DispatchDaily] Buscando operações entre ${start.toISOString()} e ${end.toISOString()}`);
+
     const db = await getDb();
     const ops = await db
       .collection('operations')
@@ -54,8 +56,11 @@ export async function POST(request?: Request) {
       .sort({ date: 1 })
       .toArray();
 
+    console.log(`[DispatchDaily] Encontradas ${ops.length} operações concluídas hoje`);
+
     if (!ops || ops.length === 0) {
       const resp = { ok: true, message: 'Sem operações concluídas hoje. Nada a enviar.', start, end };
+      console.log(`[DispatchDaily] ${resp.message}`);
       return NextResponse.json(debug ? resp : { ok: true, message: resp.message }, { status: 200 });
     }
 
@@ -162,6 +167,8 @@ export async function POST(request?: Request) {
     const base64 = Buffer.from(csv, 'utf-8').toString('base64');
     const subject = `Relatório CSV - Diário (${start.toLocaleDateString('pt-BR')})`;
 
+    console.log(`[DispatchDaily] Enviando e-mail para ${toEmail} com ${rows.length} operações`);
+    
     await sendMailViaGraph({
       fromEmail,
       toEmail,
@@ -171,6 +178,8 @@ export async function POST(request?: Request) {
       attachmentFilename: filename,
     });
 
+    console.log(`[DispatchDaily] E-mail enviado com sucesso! Assunto: ${subject}`);
+    
     const resp = { ok: true, sent: rows.length, toEmail, subject, start, end };
     return NextResponse.json(debug ? resp : { ok: true, sent: rows.length });
   } catch (error) {

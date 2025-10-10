@@ -27,18 +27,28 @@ spec:
                 - -c
                 - |
                   set -e
-                  echo "Iniciando envio de relatório diário..."
+                  echo "🚀 Iniciando envio de relatório diário..."
+                  echo "📅 Data/Hora: $(date)"
                   
-                  # Aguarda o serviço estar disponível
-                  echo "Aguardando serviço estar disponível..."
-                  until curl -f http://{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}/api/health 2>/dev/null; do
-                    echo "Aguardando serviço..."
-                    sleep 5
+                  # Aguarda o serviço estar disponível (máximo 2 minutos)
+                  echo "⏳ Aguardando serviço estar disponível..."
+                  timeout=120
+                  elapsed=0
+                  until curl -f --connect-timeout 10 --max-time 30 http://{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}/ 2>/dev/null; do
+                    echo "⏳ Aguardando serviço... (${elapsed}s/${timeout}s)"
+                    sleep 10
+                    elapsed=$((elapsed + 10))
+                    if [ $elapsed -ge $timeout ]; then
+                      echo "❌ Timeout: Serviço não ficou disponível em ${timeout}s"
+                      exit 1
+                    fi
                   done
                   
+                  echo "✅ Serviço disponível! Chamando endpoint de envio..."
+                  
                   # Chama o endpoint de envio diário
-                  echo "Enviando relatório diário..."
-                  response=$(curl -s -w "\n%{http_code}" -X POST \
+                  echo "📧 Enviando relatório diário..."
+                  response=$(curl -s -w "\n%{http_code}" --connect-timeout 30 --max-time 60 -X POST \
                     http://{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}/api/reports/dispatch-daily \
                     -H "Content-Type: application/json" \
                     -H "User-Agent: CronJob-DailyReport/1.0")
@@ -46,15 +56,16 @@ spec:
                   http_code=$(echo "$response" | tail -n1)
                   body=$(echo "$response" | head -n -1)
                   
-                  echo "Resposta HTTP: $http_code"
-                  echo "Corpo da resposta: $body"
+                  echo "📊 Resposta HTTP: $http_code"
+                  echo "📄 Corpo da resposta: $body"
                   
                   if [ "$http_code" -eq 200 ]; then
                     echo "✅ Relatório enviado com sucesso!"
+                    echo "📧 E-mail processado com sucesso"
                     exit 0
                   else
                     echo "❌ Falha ao enviar relatório. HTTP: $http_code"
-                    echo "$body"
+                    echo "📄 Detalhes: $body"
                     exit 1
                   fi
               resources:
