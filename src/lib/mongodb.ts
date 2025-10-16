@@ -7,28 +7,18 @@ declare global {
   var _mongoDb: Db | undefined;
 }
 
-const isProd = process.env.NODE_ENV === "production";
-const fallbackK8sUri =
-  "mongodb://erp:si1Z889Bxxmsoyio@mongodb.databases-production.svc.cluster.local/erp?tls=false&authMechanism=SCRAM-SHA-256&retrywrites=false&maxIdleTimeMS=120000";
-
-const localDefaultUri =
-  process.env.MONGODB_LOCAL_URI ||
-  "mongodb://localhost:27017/erp";
-
-const resolvedUri =
+//
+const uri =
   process.env.MONGODB_URI ||
-  (isProd ? fallbackK8sUri : localDefaultUri);
-
+  "mongodb://erp:si1Z889Bxxmsoyio@mongodb.databases-production.svc.cluster.local/erp?tls=false&authMechanism=SCRAM-SHA-256&retrywrites=false&maxIdleTimeMS=120000";
 const dbName = process.env.MONGODB_DB || "erp";
 
-if (!process.env.MONGODB_URI) {
-  console.log(`[mongodb] Usando URI padrão (${isProd ? "k8s" : "local"}): ${resolvedUri}`);
-}
+console.log(uri);
 
 let clientPromise: Promise<MongoClient>;
 
 if (!global._mongoClientPromise) {
-  const client = new MongoClient(resolvedUri);
+  const client = new MongoClient(uri);
   global._mongoClientPromise = client.connect();
 }
 
