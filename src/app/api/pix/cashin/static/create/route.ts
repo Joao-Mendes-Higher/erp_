@@ -1,31 +1,263 @@
 import { NextResponse } from "next/server";
 
+// Função para registrar logs detalhados
+function logError(message: string, error: any, requestInfo?: any) {
+  console.error(`[PIX API] ${message}`, {
+    error: error instanceof Error ? {
+      message: error.message,
+      stack: error.stack,
+      name: error.name
+    } : error,
+    timestamp: new Date().toISOString(),
+    requestInfo
+  });
+}
+
+// Função para fazer login e obter token JWT
+async function authenticateWithHigher(requestId: string): Promise<string> {
+  const API_BASE_URL = 'https://api.production.higher.systems';
+  
+  console.log(`[PIX API] [${requestId}] Fazendo login na Higher API...`);
+  
+  const loginResponse = await fetch(`${API_BASE_URL}/v1/authentication/login`, {
+    method: 'POST',
+    headers: {
+      'accept': '*/*',
+      'Content-Type': 'application/json',
+      'Authorization': 'Basic YWIyMTRjMjQtMTc0ZS00NTkyLWI3ODAtMTkxMmQxMTM3Y2M4OjEyMzQ='
+    }
+  });
+  
+  if (!loginResponse.ok) {
+    const errorData = await loginResponse.json().catch(() => ({}));
+    console.error(`[PIX API] [${requestId}] Erro no login:`, {
+      status: loginResponse.status,
+      statusText: loginResponse.statusText,
+      errorData
+    });
+    throw new Error(`Erro no login: ${errorData.message || loginResponse.statusText || 'Desconhecido'}`);
+  }
+  
+  // A API retorna o token JWT diretamente como texto, não como JSON
+  const token = await loginResponse.text();
+  
+  if (!token || token.trim() === '') {
+    console.error(`[PIX API] [${requestId}] Token vazio na resposta do login`);
+    throw new Error('Token vazio na resposta do login');
+  }
+  
+  console.log(`[PIX API] [${requestId}] Login realizado com sucesso`);
+  return token;
+}
+
 export async function POST(request: Request) {
+  const requestId = crypto.randomUUID();
+  
   try {
-    const body = await request.json();
+    console.log(`[PIX API] [${requestId}] Requisição recebida para gerar QRCode PIX`);
+    
+    let body;
+    try {
+      body = await request.json();
+    } catch (parseError) {
+      logError("Erro ao processar corpo da requisição", parseError, { requestId });
+      return NextResponse.json(
+        { success: false, error: "Formato de requisição inválido", requestId },
+        { status: 400 }
+      );
+    }
+    
     const { amount, clientEmail } = body;
 
-    if (!amount || !clientEmail) {
+    // Validação dos dados de entrada
+    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+      console.log(`[PIX API] [${requestId}] Valor inválido: ${amount}`);
       return NextResponse.json(
-        { success: false, error: "Valor e e-mail do cliente são obrigatórios" },
+        { success: false, error: "Valor deve ser um número positivo", requestId },
         { status: 400 }
       );
     }
 
-    // Aqui você implementaria a lógica para gerar o QRCode PIX
-    // Exemplo de resposta simulada
-    const qrCodeData = {
-      qrcode: "00020101021226880014br.gov.bcb.pix2566exemplo@higher.com.br5204000053039865802BR5925Higher Global Payments6009Sao Paulo62070503***63041234",
-      qrcode_image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEAAQMAAABmvDolAAAABlBMVEX///8AAABVwtN+AAAB70lEQVR42uyYMY7EIAxFHaUcgSNxJI7AUTgSR+AIHMX7LWMnszO7K1VTRIqUhJfYfvkYJ4T4yU9+QiWRVVZ3bzMV2d1Faq1Fc3NvM7Gv7W1mYl/b28zEPqfNVGVzF9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3F9ndRWZ3l/8AyiGBSQGmWYIAAAAASUVORK5CYII=",
-      transaction_id: "PIX" + Date.now().toString(),
-      expiration_date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
-    };
+    if (!clientEmail || typeof clientEmail !== 'string' || !clientEmail.includes('@')) {
+      console.log(`[PIX API] [${requestId}] E-mail inválido: ${clientEmail}`);
+      return NextResponse.json(
+        { success: false, error: "E-mail do cliente inválido", requestId },
+        { status: 400 }
+      );
+    }
 
-    return NextResponse.json({ success: true, data: qrCodeData });
+    try {
+      // Configuração da API de produção
+      const API_BASE_URL = 'https://api.production.higher.systems';
+      
+      console.log(`[PIX API] [${requestId}] Gerando QRCode PIX para valor: ${amount}, e-mail: ${clientEmail}`);
+      
+      // Fazer login para obter token JWT
+      const jwtToken = await authenticateWithHigher(requestId);
+      
+      // Chamada real para API
+      try {
+        console.log(`[PIX API] [${requestId}] Chamando API: ${API_BASE_URL}/v1/pix/cashin/static/create`);
+        
+        // Obter a chave PIX primeiro
+        const pixKeyResponse = await fetch(`${API_BASE_URL}/v1/accountmanager/showpixkey?email=${encodeURIComponent(clientEmail)}`, {
+          method: 'GET',
+          headers: { 
+            'APIKEY': 'a492bdb0-838a-49c3-9e7e-ad3e9c1d24a7',
+            'Authorization': `Bearer ${jwtToken}`,
+            'X-Tenant': 'ab214c24-174e-4592-b780-1912d1137cc8',
+            'ServiceAccountName': 'adm',
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        if (!pixKeyResponse.ok) {
+          const errorData = await pixKeyResponse.json().catch(() => ({}));
+          console.error(`[PIX API] [${requestId}] Erro ao obter chave PIX:`, {
+            status: pixKeyResponse.status,
+            statusText: pixKeyResponse.statusText,
+            errorData
+          });
+          throw new Error(`Erro ao obter chave PIX: ${errorData.message || pixKeyResponse.statusText || 'Desconhecido'}`);
+        }
+        
+        const pixKeyData = await pixKeyResponse.text();
+        const pixKey = pixKeyData?.trim() || "ae39e5ad-89ae-4b73-9879-e83224814353";
+        
+        console.log(`[PIX API] [${requestId}] Chave PIX obtida: ${pixKey}`);
+        
+        // Agora gerar o QR code PIX
+        const bankApiResponse = await fetch(`${API_BASE_URL}/v1/pix/cashin/static/create`, {
+          method: 'POST',
+          headers: { 
+            'APIKEY': 'a492bdb0-838a-49c3-9e7e-ad3e9c1d24a7',
+            'Authorization': `Bearer ${jwtToken}`,
+            'X-Tenant': 'ab214c24-174e-4592-b780-1912d1137cc8',
+            'ServiceAccountName': 'adm',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ 
+            merchant: {
+              merchantCategoryCode: "0000",
+              postalCode: "71880000",
+              city: "São Paulo",
+              name: "Higher Global Payments"
+            },
+            key: pixKey,
+            amount: Number(amount),
+            transactionIdentification: `HH-${requestId.substring(0, 13).toUpperCase()}`,
+            email: clientEmail,
+            tags: [],
+            additionalInformation: "Pagamento Higher"
+          })
+        });
+        
+        if (!bankApiResponse.ok) {
+          const errorData = await bankApiResponse.json().catch(() => ({}));
+          console.error(`[PIX API] [${requestId}] Erro na resposta da API:`, {
+            status: bankApiResponse.status,
+            statusText: bankApiResponse.statusText,
+            errorData
+          });
+          throw new Error(`Erro na API: ${errorData.message || bankApiResponse.statusText || 'Desconhecido'}`);
+        }
+        
+        const bankApiData = await bankApiResponse.json();
+        console.log(`[PIX API] [${requestId}] Resposta da API recebida:`, bankApiData);
+        
+        // Log detalhado dos campos disponíveis na resposta
+        console.log(`[PIX API] [${requestId}] 🔍 Campos disponíveis na resposta:`, {
+          hasReference: !!bankApiData.reference,
+          hasDataReference: !!bankApiData.data?.reference,
+          hasId: !!bankApiData.id,
+          hasTransactionId: !!bankApiData.transaction_id,
+          hasDataId: !!bankApiData.data?.id,
+          hasDataTransactionId: !!bankApiData.data?.transaction_id,
+          allKeys: Object.keys(bankApiData),
+          dataKeys: bankApiData.data ? Object.keys(bankApiData.data) : 'no data object'
+        });
+        
+        // Obter o código PIX único
+        const pixCode = bankApiData.emvqrcps || bankApiData.data?.qrcode || bankApiData.qrcode || bankApiData.pixCopiaECola;
+        
+        // O transactionIdentification que enviamos é o que deve ser usado como transaction_id
+        // Ele será o mesmo reference que aparecerá no extrato
+        const transactionIdentification = `HH-${requestId.substring(0, 13).toUpperCase()}`;
+        
+        // Verificar se a API retornou algum reference diferente (caso raro)
+        const bankReference = bankApiData.reference || bankApiData.data?.reference;
+        
+        // Usar o transactionIdentification como transaction_id (sempre)
+        const finalTransactionId = transactionIdentification;
+        
+        console.log(`[PIX API] [${requestId}] TransactionIdentification enviado: ${transactionIdentification}`);
+        console.log(`[PIX API] [${requestId}] Reference retornado pela API: ${bankReference || 'nenhum'}`);
+        console.log(`[PIX API] [${requestId}] Transaction ID final (usando transactionIdentification): ${finalTransactionId}`);
+        
+        // Mapear a resposta da API para o formato esperado pelo frontend
+        const qrCodeData = {
+          qrcode: pixCode,
+          qrcode_image: bankApiData.data?.qrcode_image || bankApiData.qrcode_image || bankApiData.imagemQrcode,
+          transaction_id: finalTransactionId, // Usar o ID final (bankReference ou fallback)
+          pix_code_hash: pixCode ? pixCode.substring(0, 50) : transactionIdentification, // Hash parcial para busca
+          expiration_date: bankApiData.data?.expiration_date || bankApiData.expiration_date || bankApiData.dataExpiracao || new Date(Date.now() + 20 * 60 * 1000).toISOString(), // 20 minutos
+          // Informações adicionais para facilitar identificação posterior
+          amount: amount, // Valor do PIX para identificação
+          client_email: clientEmail, // Email do cliente
+          created_at: new Date().toISOString(), // Data de criação
+          bank_transaction_id: bankReference || finalTransactionId, // ID do banco ou fallback
+          // Informações da resposta da API para debug
+          api_response_fields: process.env.NODE_ENV === 'development' ? {
+            available_fields: Object.keys(bankApiData),
+            emvqrcps: !!bankApiData.emvqrcps,
+            qrcode: !!bankApiData.qrcode,
+            transaction_id: !!bankApiData.transaction_id,
+            id: !!bankApiData.id,
+            reference: !!bankApiData.reference,
+            transaction_identification_sent: transactionIdentification,
+            bank_reference_returned: bankReference,
+            final_transaction_id: finalTransactionId,
+            using_transaction_identification: true
+          } : undefined
+        };
+
+        console.log(`[PIX API] [${requestId}] ✅ QRCode PIX gerado com sucesso`);
+        console.log(`[PIX API] [${requestId}] 📋 Detalhes da transação:`);
+        console.log(`[PIX API] [${requestId}] - ID: ${qrCodeData.transaction_id?.substring(0, 50)}...`);
+        console.log(`[PIX API] [${requestId}] - Valor: R$ ${amount}`);
+        console.log(`[PIX API] [${requestId}] - Cliente: ${clientEmail}`);
+        console.log(`[PIX API] [${requestId}] - Hash para busca: ${qrCodeData.pix_code_hash}`);
+        return NextResponse.json({ 
+          success: true, 
+          data: qrCodeData,
+          requestId
+        });
+      } catch (apiError) {
+        console.error(`[PIX API] [${requestId}] Erro ao processar resposta da API bancária:`, apiError);
+        throw new Error(`Falha ao processar resposta da API bancária: ${apiError instanceof Error ? apiError.message : String(apiError)}`);
+      }
+      
+    } catch (serviceError) {
+      logError("Erro ao comunicar com serviço bancário para gerar PIX", serviceError, { requestId, amount, clientEmail });
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: "Falha na comunicação com o serviço bancário", 
+          requestId,
+          details: process.env.NODE_ENV === 'development' ? (serviceError instanceof Error ? serviceError.message : String(serviceError)) : undefined
+        },
+        { status: 503 }
+      );
+    }
   } catch (error) {
-    console.error("Erro ao gerar QRCode PIX:", error);
+    logError("Erro não esperado ao gerar QRCode PIX", error, { requestId });
     return NextResponse.json(
-      { success: false, error: "Falha ao gerar QRCode PIX" },
+      { 
+        success: false, 
+        error: "Falha ao processar a requisição de PIX", 
+        requestId,
+        details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
+      },
       { status: 500 }
     );
   }

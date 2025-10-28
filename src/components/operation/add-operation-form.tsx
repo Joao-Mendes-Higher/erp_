@@ -700,10 +700,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                     key={String(field.value ?? 'empty')} 
                     onValueChange={field.onChange} 
                     value={field.value ?? undefined}
-                    disabled={isPaymentConfirmed}
                   >
                     <FormControl>
-                      <SelectTrigger className={isPaymentConfirmed ? "bg-muted" : ""}>
+                      <SelectTrigger>
                         <SelectValue placeholder="Selecione a moeda" />
                       </SelectTrigger>
                     </FormControl>
@@ -738,7 +737,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                   <div className="space-y-2">
                     <div className="font-semibold">✅ Pagamento PIX Confirmado</div>
                     <div>
-                      Os campos de moeda, valor da operação e valor em BRL foram pré-preenchidos com base no pagamento PIX confirmado.
+                      O pagamento PIX foi confirmado. Você pode ajustar a moeda negociada e o valor da operação conforme necessário.
                     </div>
                   </div>
                 </AlertDescription>
@@ -776,10 +775,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                         <input
                           inputMode={currentCurrency === 'TRX' ? 'numeric' : 'decimal'}
                           placeholder={`Mínimo: ${formattedMinValue} ${currentCurrency}`}
-                          className={`text-2xl font-bold text-center text-green-600 h-[120px] w-full py-4 px-6 border border-gray-300 rounded ${isPaymentConfirmed ? 'bg-muted cursor-not-allowed' : ''}`}
+                          className="text-2xl font-bold text-center text-green-600 h-[120px] w-full py-4 px-6 border border-gray-300 rounded"
                           value={currencyValueDisplay}
                           onChange={(e) => {
-                            if (isPaymentConfirmed) return;
                             const raw = e.target.value;
                             setCurrencyValueDisplay(raw);
                             const parsed = parsePtBrNumber(raw);
@@ -787,10 +785,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                             field.onChange(parsed);
                           }}
                           onFocus={() => {
-                            if (!isPaymentConfirmed) setIsCurrencyValueFocused(true);
+                            setIsCurrencyValueFocused(true);
                           }}
                           onBlur={() => {
-                            if (isPaymentConfirmed) return;
                             setIsCurrencyValueFocused(false);
                             const decimals = currentCurrency === 'BTC' ? 8 : currentCurrency === 'TRX' ? 0 : 2;
                             const factor = Math.pow(10, decimals);
@@ -798,7 +795,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                             field.onChange(rounded);
                             setCurrencyValueDisplay(rounded.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
                           }}
-                          readOnly={isPaymentConfirmed}
                         />
                       </FormControl>
                       <FormMessage />

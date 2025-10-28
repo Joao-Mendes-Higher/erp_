@@ -131,15 +131,14 @@ export function PaymentSelectionForm({ onPaymentConfirmed, onBack }: PaymentSele
     }
 
     setIsGeneratingPix(true);
+    
     try {
-      const pixKeyResponse = await fetch('https://api.production.higher.systems/api/accountmanager/showpixkey');
-      if (!pixKeyResponse.ok) {
-        throw new Error('Falha ao obter chave PIX');
-      }
-      const pixKeyData = await pixKeyResponse.json();
-      
       const pixAmount = Math.min(remainingAmount, watchPixAmount);
-      const qrCodeResponse = await fetch('https://api.production.higher.systems/api/pix/cashin/static/create', {
+      
+      console.log(`[PIX] Gerando novo PIX - Valor: ${pixAmount}, Cliente: ${clientEmail}`);
+      
+      // Chamar endpoint real para gerar PIX
+      const response = await fetch('/api/pix/cashin/static/create', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -150,12 +149,22 @@ export function PaymentSelectionForm({ onPaymentConfirmed, onBack }: PaymentSele
         }),
       });
       
-      if (!qrCodeResponse.ok) {
-        throw new Error('Falha ao gerar QRCode PIX');
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error(`[PIX] Erro na resposta HTTP (${response.status}):`, errorData);
+        throw new Error(errorData.error || `Falha ao gerar QRCode PIX (${response.status})`);
       }
       
-      const qrCodeData = await qrCodeResponse.json();
-      const { transaction_id, qrcode } = qrCodeData.data;
+      const data = await response.json();
+      
+      if (!data.success) {
+        console.error(`[PIX] Resposta com erro:`, data);
+        throw new Error(data.error || 'Falha ao gerar PIX');
+      }
+      
+      console.log(`[PIX] PIX gerado com sucesso:`, data);
+      
+      const { transaction_id, qrcode } = data.data;
       
       const newPix: PixPayment = {
         id: transaction_id,
@@ -171,30 +180,31 @@ export function PaymentSelectionForm({ onPaymentConfirmed, onBack }: PaymentSele
         setIsTotalValueLocked(true);
       }
       
-      checkPaymentStatus(transaction_id, clientEmail);
+      // Iniciar verificação de status do pagamento usando o valor esperado
+      checkPaymentStatus(transaction_id, clientEmail, pixAmount);
       
       toast({
         title: "PIX Gerado!",
-        description: `Novo PIX de R$ ${pixAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} foi gerado.`
+        description: `Novo PIX de R$ ${pixAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} foi gerado. Aguardando pagamento...`
       });
       
     } catch (error) {
-      console.error('Erro ao gerar PIX:', error);
+      console.error('[PIX] Erro ao gerar PIX:', error);
       toast({
         variant: "destructive",
         title: "Erro ao gerar PIX",
-        description: "Não foi possível gerar o PIX."
+        description: error instanceof Error ? error.message : "Não foi possível gerar o PIX."
       });
     } finally {
       setIsGeneratingPix(false);
     }
   };
   
-  const checkPaymentStatus = async (transactionId: string, clientEmail: string) => {
+  const checkPaymentStatus = async (transactionId: string, clientEmail: string, expectedAmount: number) => {
     try {
       setIsCheckingPayments(true);
       let attempts = 0;
-      const maxAttempts = 60;
+      const maxAttempts = 360; // 30 minutos de verificação (360 * 5 segundos)
       
       const checkInterval = setInterval(async () => {
         attempts++;
@@ -202,41 +212,83 @@ export function PaymentSelectionForm({ onPaymentConfirmed, onBack }: PaymentSele
         if (attempts > maxAttempts) {
           clearInterval(checkInterval);
           setIsCheckingPayments(false);
+          
+          // Notificar o usuário que o tempo de verificação expirou
+          toast({
+            variant: "destructive",
+            title: "Verificação expirada",
+            description: "O tempo de verificação do pagamento expirou. Se você já realizou o pagamento, aguarde alguns instantes e verifique novamente."
+          });
           return;
         }
         
         try {
-          const statusResponse = await fetch(`https://api.production.higher.systems/api/accountmanager/showstatements?clientEmail=${encodeURIComponent(clientEmail)}&transactionId=${transactionId}`);
+          // Não depender do estado dentro do polling: usar o valor esperado
+          const pixAmount = expectedAmount;
+          console.log(`[PIX] Verificando pagamento ID=${transactionId} com valor R$ ${pixAmount}`);
           
-          if (statusResponse.ok) {
-            const statusData = await statusResponse.json();
+          // Chamar endpoint real para verificar status do pagamento
+          const statusResponse = await fetch(`/api/accountmanager/showstatements?clientEmail=${encodeURIComponent(clientEmail)}&transactionId=${transactionId}&pixAmount=${pixAmount}`);
+          
+          if (!statusResponse.ok) {
+            const errorData = await statusResponse.json();
+            console.error(`[PIX] Erro ao verificar status (HTTP ${statusResponse.status}):`, errorData);
             
-            if (statusData.data.status === 'completed') {
-              setPixPayments(prev => 
-                prev.map(pix => 
-                  pix.id === transactionId 
-                    ? { ...pix, status: 'confirmed' as const }
-                    : pix
-                )
-              );
-              
+            // Se houver muitos erros consecutivos, podemos considerar pausar as verificações
+            if (attempts % 5 === 0) { // A cada 5 tentativas com erro
               toast({
-                title: "PIX Confirmado!",
-                description: `PIX de R$ ${statusData.data.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} foi confirmado.`
+                variant: "destructive",
+                title: "Problemas na verificação",
+                description: "Estamos enfrentando dificuldades para verificar o status do pagamento. Continuaremos tentando."
               });
-              
-              clearInterval(checkInterval);
-              setIsCheckingPayments(false);
             }
+            return;
+          }
+          
+          const statusData = await statusResponse.json();
+          
+          if (!statusData.success) {
+            console.error(`[PIX] Resposta de erro do servidor:`, statusData);
+            return;
+          }
+          
+          console.log(`[PIX] Status atual do pagamento:`, statusData.data);
+          
+          // Verificar se o pagamento foi confirmado
+          if (statusData.data.status === 'paid') {
+            // Usar o valor esperado ou o retornado pela API
+            const amount = expectedAmount || statusData.data.amount || 0;
+            
+            setPixPayments(prev => 
+              prev.map(pix => 
+                pix.id === transactionId 
+                  ? { ...pix, status: 'confirmed' as const }
+                  : pix
+              )
+            );
+            
+            toast({
+              title: "PIX Confirmado!",
+              description: `PIX de R$ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} foi confirmado.`
+            });
+            
+            clearInterval(checkInterval);
+            setIsCheckingPayments(false);
           }
         } catch (error) {
           console.error('Erro ao verificar status do pagamento:', error);
         }
-      }, 5000);
+      }, 5000); // Verificação a cada 5 segundos
       
     } catch (error) {
       console.error('Erro ao iniciar verificação de pagamento:', error);
       setIsCheckingPayments(false);
+      
+      toast({
+        variant: "destructive",
+        title: "Erro na verificação",
+        description: "Não foi possível iniciar a verificação do pagamento. Tente novamente mais tarde."
+      });
     }
   };
 
