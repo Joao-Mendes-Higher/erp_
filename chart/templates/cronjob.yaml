@@ -1,0 +1,114 @@
+{{- if false }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "chart.fullname" . }}-daily-report
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.cronjob.schedule | quote }}
+  timeZone: {{ .Values.cronjob.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- include "chart.selectorLabels" . | nindent 12 }}
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: daily-report-sender
+              image: curlimages/curl:latest
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -e
+                  echo "🚀 Iniciando envio de relatório diário..."
+                  echo "📅 Data/Hora: $(date)"
+                  
+                  # Testa diferentes nomes de serviço possíveis
+                  echo "🔍 Testando conectividade com diferentes serviços..."
+                  
+                  # Lista de possíveis nomes de serviço
+                  services=(
+                    "{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}"
+                    "{{ include "chart.fullname" . }}:{{ .Values.service.port }}"
+                    "cryptouse-erp-service:{{ .Values.service.port }}"
+                    "cryptouse-erp:{{ .Values.service.port }}"
+                    "localhost:{{ .Values.service.port }}"
+                  )
+                  
+                  service_found=""
+                  for service in "${services[@]}"; do
+                    echo "🧪 Testando: http://$service/"
+                    if curl -f --connect-timeout 5 --max-time 10 "http://$service/" 2>/dev/null; then
+                      echo "✅ Serviço encontrado: $service"
+                      service_found="$service"
+                      break
+                    else
+                      echo "❌ Falhou: $service"
+                    fi
+                  done
+                  
+                  if [ -z "$service_found" ]; then
+                    echo "❌ Nenhum serviço encontrado. Tentando diretamente os endpoints..."
+                    service_found="{{ include "chart.fullname" . }}-service:{{ .Values.service.port }}"
+                  fi
+                  
+                  echo "✅ Serviço disponível! Testando endpoints..."
+                  
+                  # Testa primeiro o endpoint dispatch-daily
+                  echo "🧪 Testando /api/reports/dispatch-daily..."
+                  response1=$(curl -s -w "\n%{http_code}" --connect-timeout 30 --max-time 60 -X POST \
+                    "http://$service_found/api/reports/dispatch-daily" \
+                    -H "Content-Type: application/json" \
+                    -H "User-Agent: CronJob-DailyReport/1.0" \
+                    -d '{"debug": true}')
+                  
+                  http_code1=$(echo "$response1" | tail -n1)
+                  body1=$(echo "$response1" | head -n -1)
+                  
+                  echo "📊 Dispatch-daily HTTP: $http_code1"
+                  echo "📄 Dispatch-daily Body: $body1"
+                  
+                  # Se dispatch-daily funcionou, usa ele
+                  if [ "$http_code1" -eq 200 ]; then
+                    echo "✅ Relatório enviado via dispatch-daily!"
+                    exit 0
+                  fi
+                  
+                  # Se não funcionou, tenta send-csv com CSV vazio (para teste)
+                  echo "🧪 Testando /api/reports/send-csv..."
+                  response2=$(curl -s -w "\n%{http_code}" --connect-timeout 30 --max-time 60 -X POST \
+                    "http://$service_found/api/reports/send-csv" \
+                    -H "Content-Type: application/json" \
+                    -H "User-Agent: CronJob-DailyReport/1.0" \
+                    -d '{"csv": "Data;Empresa;Valor\n2025-10-10;Teste;100", "subject": "Teste CronJob"}')
+                  
+                  http_code2=$(echo "$response2" | tail -n1)
+                  body2=$(echo "$response2" | head -n -1)
+                  
+                  echo "📊 Send-csv HTTP: $http_code2"
+                  echo "📄 Send-csv Body: $body2"
+                  
+                  if [ "$http_code2" -eq 200 ]; then
+                    echo "✅ Relatório enviado via send-csv!"
+                    exit 0
+                  else
+                    echo "❌ Ambos endpoints falharam"
+                    echo "📄 Dispatch-daily: $body1"
+                    echo "📄 Send-csv: $body2"
+                    exit 1
+                  fi
+              resources:
+                requests:
+                  memory: "64Mi"
+                  cpu: "50m"
+                limits:
+                  memory: "128Mi"
+                  cpu: "100m"
+{{- end }}
