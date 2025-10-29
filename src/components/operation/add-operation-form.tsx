@@ -25,6 +25,7 @@ import type { Operation } from '@/lib/types';
 import { getOperations } from '@/services/operationService';
 import type { ExchangeRate } from '@/types/common.types';
 import { exchangeRateService } from '@/services/exchangeRateService';
+import { PaymentSelectionForm } from './payment-selection-form';
 
 function formatCPF(rawValue: string): string {
   const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 11);
@@ -55,7 +56,6 @@ function formatDocument(rawValue: string): string {
   return formatCNPJ(rawValue);
 }
 
-// Schema simplificado sem validação dinâmica de valor mínimo
 const detailsSchema = z.object({
   date: z.date({ required_error: "A data é obrigatória." }),
   flow: z.enum(["D0", "D1", "D2"], { required_error: "O fluxo é obrigatório." }),
@@ -83,7 +83,6 @@ interface AddOperationFormProps {
   operationToEdit?: Operation | null;
 }
 
-// Para o operacional: exibir Repasse Higher por corretora (percentual que fica para a Higher)
 const cambioProviders = [
   "BS2 70%",
   "MONEYCORP 70%",
@@ -122,7 +121,7 @@ const defaultFormValues = {
 
 
 export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperationFormProps) {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0); // Iniciar com step 0 para novas operações
   const [detailsData, setDetailsData] = useState<DetailsFormData | null>(null);
   const [modality, setModality] = useState<'OTC' | 'Câmbio' | null>(null);
   const [otcType, setOtcType] = useState<'Nativa Higher' | 'Indicador' | null>(null);
@@ -132,6 +131,8 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [cambioProvider, setCambioProvider] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
   const [knownCompanies, setKnownCompanies] = useState<{ companyName: string; cnpj: string }[]>([]);
+  const [paymentData, setPaymentData] = useState<{ currency: string; currencyValue: number; brlValue: number } | null>(null);
+  const [isPaymentConfirmed, setIsPaymentConfirmed] = useState(false);
 
   // Estados para cotações em tempo real
   const [exchangeRates, setExchangeRates] = useState<Map<string, ExchangeRate>>(new Map());
@@ -209,17 +210,15 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       return USD_MINIMUM;
     }
 
-    // Converte USD 5000 para a moeda específica
     if (rate.rateToUSD > 0) {
       const minValue = USD_MINIMUM / rate.rateToUSD;
 
-      // Formata conforme o tipo de moeda
       if (currency === 'BTC') {
-        return Math.round(minValue * 100000000) / 100000000; // 8 decimais para BTC
+        return Math.round(minValue * 100000000) / 100000000; // 
       } else if (currency === 'TRX') {
-        return Math.round(minValue); // Número inteiro para TRX
+        return Math.round(minValue);
       } else {
-        return Math.round(minValue * 100) / 100; // 2 decimais para outras moedas
+        return Math.round(minValue * 100) / 100;
       }
     }
 
@@ -326,10 +325,10 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
         brlValue: operationToEdit.brlValue,
       });
-      setStep(1);
+      setStep(1); // Para edição, vai direto para o formulário
     } else {
       form.reset(defaultFormValues);
-      setStep(1);
+      // Para novas operações, manter step 0 (tela de pagamento)
       setDetailsData(null);
       setModality(null);
       setOtcType(null);
@@ -337,8 +336,20 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setOtcIndicator('');
       setOtcCustomIndicator('');
       setCambioProvider('');
+      setPaymentData(null);
+      setIsPaymentConfirmed(false);
+      // Não alterar o step aqui, manter o valor inicial (0)
     }
   }, [operationToEdit, form]);
+
+  // Pré-preencher campos quando pagamento for confirmado
+  useEffect(() => {
+    if (isPaymentConfirmed && paymentData) {
+      form.setValue('currency', paymentData.currency);
+      form.setValue('currencyValue', paymentData.currencyValue);
+      form.setValue('brlValue', paymentData.brlValue);
+    }
+  }, [isPaymentConfirmed, paymentData, form]);
 
   const [spreadAbsolute, setSpreadAbsolute] = useState(0);
   const [spreadBRL, setSpreadBRL] = useState(0);
@@ -410,36 +421,33 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   };
 
 
+  const handlePaymentConfirmed = (data: { totalBrlValue: number }) => {
+    setPaymentData({
+      currency: 'BRL', // PIX sempre em BRL
+      currencyValue: data.totalBrlValue,
+      brlValue: data.totalBrlValue
+    });
+    setIsPaymentConfirmed(true);
+    setStep(1); // Volta para o formulário principal com dados pré-preenchidos
+  };
+
   const handleDetailsSubmit = async (data: DetailsFormData) => {
-    // Validação manual do valor mínimo - TEMPORARIAMENTE DESABILITADA PARA TESTES
-    // const minValue = getMinimumValue(data.currency);
-    // if (data.currencyValue < minValue) {
-    //   form.setError("currencyValue", {
-    //     message: `O valor mínimo para ${data.currency} é ${minValue.toLocaleString('pt-BR')} (equivalente a USD 5.000)`
-    //   });
-    //   return;
-    // }
+    // Se o pagamento foi confirmado, usa os dados do pagamento
+    if (isPaymentConfirmed && paymentData) {
+      const finalData = { 
+        ...data, 
+        currency: paymentData.currency,
+        currencyValue: paymentData.currencyValue,
+        brlValue: paymentData.brlValue
+      };
+      setDetailsData(finalData);
+      setStep(2);
+      return;
+    }
 
-    // Validação de spread mínimo por moeda (admin) já na primeira tela - TEMPORARIAMENTE DESABILITADA PARA TESTES
-    // try {
-    //   const res = await fetch('/api/admin/spreads', { cache: 'no-store' });
-    //   if (res.ok) {
-    //     const cfg = await res.json();
-    //     const spreads = (cfg?.spreads || []) as Array<{ currency: string; minSpread: number }>;
-    //     const min = spreads.find(s => s.currency === data.currency)?.minSpread ?? 0;
-    //     if (spreadAbsolute < min) {
-    //       toast({ variant: 'destructive', title: 'Spread abaixo do mínimo', description: `Para ${data.currency}, o mínimo é ${min.toFixed(4)}. Ajuste as taxas antes de prosseguir.` });
-    //       return;
-    //     }
-    //   }
-    // } catch {}
-
-    // Calcular valor BRL no momento do submit
-    const brlValue = getBRLValue(data.currency, data.currencyValue);
-    const finalData = { ...data, brlValue };
-
-    setDetailsData(finalData);
-    setStep(2);
+    // Se não há pagamento confirmado, vai para tela de seleção de pagamento
+    setDetailsData(data);
+    setStep(0); // Vai para tela de seleção de pagamento
   };
 
   const selectModality = (selectedModality: 'OTC' | 'Câmbio') => {
@@ -575,18 +583,28 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         setOtcType(null);
         return;
       }
-      setStep(step - 1)
-    };
+      setStep(step - 1);
+    } else if (step === 1) {
+      // Volta para a tela de pagamento
+      setStep(0);
+    }
   }
 
   return (
     <div className="p-1">
       {isLoading && <div className="absolute inset-0 bg-white/80 z-50 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>}
 
-      {step > 1 && (
+      {step > 0 && (
         <Button variant="ghost" onClick={goBack} className="mb-4">
           <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
         </Button>
+      )}
+
+      {step === 0 && (
+        <PaymentSelectionForm 
+          onPaymentConfirmed={handlePaymentConfirmed}
+          onBack={goBack}
+        />
       )}
 
       {step === 1 && (
@@ -676,29 +694,55 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 </FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="currency" render={({ field }) => (
-                <FormItem><FormLabel>Moeda Negociada</FormLabel><Select key={String(field.value ?? 'empty')} onValueChange={field.onChange} value={field.value ?? undefined}>
-                  <FormControl><SelectTrigger><SelectValue placeholder="Selecione a moeda" /></SelectTrigger></FormControl>
-                  <SelectContent className="max-h-64 overflow-y-auto">
-                    <SelectItem value="USDT">USDT - Tether USD</SelectItem>
-                    <SelectItem value="USDC">USDC - USD Coin</SelectItem>
-                    <SelectItem value="BTC">BTC - Bitcoin</SelectItem>
-                    <SelectItem value="ETH">ETH - Ethereum</SelectItem>
-                    <SelectItem value="TRX">TRX - Tron</SelectItem>
-                    <SelectItem value="USD">USD - Dólar Americano</SelectItem>
-                    <SelectItem value="EUR">EUR - Euro</SelectItem>
-                    <SelectItem value="AED">AED - Dirham dos Emirados Árabes Unidos</SelectItem>
-                    <SelectItem value="GBP">GBP - Libra Esterlina</SelectItem>
-                    <SelectItem value="CHF">CHF - Franco Suíço</SelectItem>
-                    <SelectItem value="CAD">CAD - Dólar Canadense</SelectItem>
-                    <SelectItem value="CNY">CNY - Yuan Chinês</SelectItem>
-                    <SelectItem value="MXN">MXN - Peso Mexicano</SelectItem>
-                    <SelectItem value="CLP">CLP - Peso Chileno</SelectItem>
-                  </SelectContent>
-                </Select><FormMessage /></FormItem>
+                <FormItem>
+                  <FormLabel>Moeda Negociada</FormLabel>
+                  <Select 
+                    key={String(field.value ?? 'empty')} 
+                    onValueChange={field.onChange} 
+                    value={field.value ?? undefined}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione a moeda" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent className="max-h-64 overflow-y-auto">
+                      <SelectItem value="USDT">USDT - Tether USD</SelectItem>
+                      <SelectItem value="USDC">USDC - USD Coin</SelectItem>
+                      <SelectItem value="BTC">BTC - Bitcoin</SelectItem>
+                      <SelectItem value="ETH">ETH - Ethereum</SelectItem>
+                      <SelectItem value="TRX">TRX - Tron</SelectItem>
+                      <SelectItem value="USD">USD - Dólar Americano</SelectItem>
+                      <SelectItem value="EUR">EUR - Euro</SelectItem>
+                      <SelectItem value="AED">AED - Dirham dos Emirados Árabes Unidos</SelectItem>
+                      <SelectItem value="GBP">GBP - Libra Esterlina</SelectItem>
+                      <SelectItem value="CHF">CHF - Franco Suíço</SelectItem>
+                      <SelectItem value="CAD">CAD - Dólar Canadense</SelectItem>
+                      <SelectItem value="CNY">CNY - Yuan Chinês</SelectItem>
+                      <SelectItem value="MXN">MXN - Peso Mexicano</SelectItem>
+                      <SelectItem value="CLP">CLP - Peso Chileno</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
               )} />
             </div>
 
             {/* Campos de carteira removidos temporariamente */}
+
+            {isPaymentConfirmed && (
+              <Alert className="my-4 border-green-200 bg-green-50">
+                <Info className="h-4 w-4 text-green-600" />
+                <AlertDescription className="text-green-800">
+                  <div className="space-y-2">
+                    <div className="font-semibold">✅ Pagamento PIX Confirmado</div>
+                    <div>
+                      O pagamento PIX foi confirmado. Você pode ajustar a moeda negociada e o valor da operação conforme necessário.
+                    </div>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
 
             <Alert className="my-4">
               <Info className="h-4 w-4" />
@@ -740,7 +784,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                             // Não arredonda durante digitação para não mover cursor
                             field.onChange(parsed);
                           }}
-                          onFocus={() => setIsCurrencyValueFocused(true)}
+                          onFocus={() => {
+                            setIsCurrencyValueFocused(true);
+                          }}
                           onBlur={() => {
                             setIsCurrencyValueFocused(false);
                             const decimals = currentCurrency === 'BTC' ? 8 : currentCurrency === 'TRX' ? 0 : 2;

@@ -9,16 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { AddOperationForm } from './add-operation-form';
 import MetricCard from '@/components/metric-card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
@@ -45,6 +36,7 @@ export default function OperationsDashboard() {
   const [operationToEdit, setOperationToEdit] = useState<Operation | null>(null);
   const [operationToDelete, setOperationToDelete] = useState<Operation | null>(null);
   const [operationToConfirm, setOperationToConfirm] = useState<Operation | null>(null);
+  const [isConfirmCloseOpen, setIsConfirmCloseOpen] = useState(false);
   const [filterCompany, setFilterCompany] = useState('');
   const [filterCurrencyValue, setFilterCurrencyValue] = useState('');
   const [filterModality, setFilterModality] = useState<'Todas' | 'Câmbio' | 'OTC'>('Todas');
@@ -250,7 +242,14 @@ export default function OperationsDashboard() {
                       <CardTitle>Histórico de Operações</CardTitle>
                       <CardDescription>Acompanhe as operações mais recentes.</CardDescription>
                   </div>
-                  <Dialog open={isFormOpen} onOpenChange={onDialogChange}>
+                  <Dialog open={isFormOpen} onOpenChange={(open) => {
+                      if (open === false) {
+                          // Ao tentar fechar, mostrar confirmação
+                          setIsConfirmCloseOpen(true);
+                      } else {
+                          onDialogChange(open);
+                      }
+                  }}>
                       <DialogTrigger asChild>
                           <Button onClick={() => setOperationToEdit(null)}>
                               <PlusCircle className="mr-2 h-4 w-4" />
@@ -267,6 +266,24 @@ export default function OperationsDashboard() {
                           <AddOperationForm onSaveOperation={handleSaveOperation} operationToEdit={operationToEdit} />
                       </DialogContent>
                   </Dialog>
+                  
+                  <AlertDialog open={isConfirmCloseOpen} onOpenChange={setIsConfirmCloseOpen}>
+                      <AlertDialogContent>
+                          <AlertDialogHeader>
+                              <AlertDialogTitle>Tem certeza que deseja sair?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                  Você está no meio do processo de geração de PIX. Se sair agora, todos os dados inseridos serão perdidos.
+                              </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                              <AlertDialogCancel onClick={() => setIsConfirmCloseOpen(false)}>Cancelar</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => {
+                                  setIsConfirmCloseOpen(false);
+                                  onDialogChange(false);
+                              }}>Sim, quero sair</AlertDialogAction>
+                          </AlertDialogFooter>
+                      </AlertDialogContent>
+                  </AlertDialog>
               </div>
                <div className="flex items-center gap-4 pt-4 mt-4 border-t">
                    <div className="relative">
