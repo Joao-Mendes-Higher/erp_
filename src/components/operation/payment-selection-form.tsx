@@ -145,7 +145,7 @@ export function PaymentSelectionForm({ onPaymentConfirmed, onBack }: PaymentSele
         },
         body: JSON.stringify({
           amount: pixAmount,
-          clientEmail: clientEmail
+          clientEmail: clientEmail,
         }),
       });
       
@@ -353,15 +353,18 @@ export function PaymentSelectionForm({ onPaymentConfirmed, onBack }: PaymentSele
   };
 
   return (
-    <div className="p-1">
-      <Button variant="ghost" onClick={handleBackButton} className="mb-4">
-        <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
-      </Button>
+    <div className="p-2 max-h-screen overflow-hidden">
+      <div className="flex items-center justify-between mb-3">
+        <Button variant="ghost" onClick={handleBackButton} className="p-2">
+          <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
+        </Button>
+        <h1 className="text-lg font-semibold">PIX para pagamento</h1>
+        <div className="w-16"></div> {/* Spacer para centralizar o título */}
+      </div>
 
       <AlertDialog 
         open={isCloseDialogOpen} 
         onOpenChange={(open) => {
-
           if (!open) setIsCloseDialogOpen(false);
         }}
       >
@@ -379,254 +382,249 @@ export function PaymentSelectionForm({ onPaymentConfirmed, onBack }: PaymentSele
         </AlertDialogContent>
       </AlertDialog>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Pagamento PIX</CardTitle>
-          <CardDescription>
-            Informe o valor total da operação em BRL e gere PIX para pagamento.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
-              <div className="grid grid-cols-1 gap-4">
-                <FormField
-                  control={form.control}
-                  name="clientEmail"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>E-mail Cliente</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          placeholder="cliente@exemplo.com"
-                          className="text-md"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                <FormField
-                  control={form.control}
-                  name="totalBrlValue"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Valor Total da Operação (BRL)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          placeholder="0.00"
-                          className="text-2xl font-bold text-center text-green-600 h-16"
-                          disabled={isTotalValueLocked}
-                          value={field.value}
-                          onChange={(e) => {
-                            const value = parseFloat(e.target.value);
-                            if (value < 0) {
-                              field.onChange(0);
-                            } else {
-                              field.onChange(value);
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                      {isTotalValueLocked && (
-                        <p className="text-sm text-muted-foreground">
-                          Valor total bloqueado após gerar o primeiro PIX
-                        </p>
-                      )}
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="pixAmount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Valor de Cada PIX (BRL)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          max={watchTotalBrlValue || undefined}
-                          placeholder="100.00"
-                          className="text-xl font-bold text-center text-blue-600 h-16"
-                          value={field.value}
-                          onChange={(e) => {
-                            const value = parseFloat(e.target.value);
-                            if (value < 0) {
-                              field.onChange(0);
-                            } else if (watchTotalBrlValue && value > watchTotalBrlValue) {
-                              field.onChange(watchTotalBrlValue);
-                            } else {
-                              field.onChange(value);
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                      {watchTotalBrlValue && watchPixAmount && watchPixAmount > watchTotalBrlValue && (
-                        <p className="text-sm text-yellow-600">
-                          ⚠️ Valor do PIX será limitado ao valor total da operação
-                        </p>
-                      )}
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <div className="flex justify-end">
-                <Button type="submit" disabled={watchTotalBrlValue <= 0}>
-                  Definir Valor Total
-                </Button>
-              </div>
-            </form>
-          </Form>
-
-          {watchTotalBrlValue > 0 && (
-            <div className="mt-8 space-y-6">
-              {/* Resumo do Pagamento */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-muted/50 rounded-lg">
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-green-600">
-                    R$ {totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </div>
-                  <div className="text-sm text-muted-foreground">Pago</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-yellow-600">
-                    R$ {totalPending.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </div>
-                  <div className="text-sm text-muted-foreground">Pendente</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-blue-600">
-                    R$ {remainingAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </div>
-                  <div className="text-sm text-muted-foreground">Restante</div>
-                </div>
-              </div>
-
-              <div className="flex justify-center">
-                <Button 
-                  onClick={generateNewPix}
-                  disabled={
-                    isGeneratingPix || 
-                    remainingAmount <= 0 || 
-                    !watchPixAmount || 
-                    watchPixAmount <= 0 ||
-                    watchPixAmount > watchTotalBrlValue
-                  }
-                  size="lg"
-                >
-                  {isGeneratingPix ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Gerando PIX...
-                    </>
-                  ) : (
-                    <>
-                      <QrCode className="mr-2 h-4 w-4" />
-                      Gerar Novo PIX (R$ {watchPixAmount?.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) || '0,00'})
-                    </>
-                  )}
-                </Button>
-              </div>
-
-              {watchPixAmount && watchPixAmount > watchTotalBrlValue && (
-                <Alert className="border-red-200 bg-red-50">
-                  <AlertDescription className="text-red-800">
-                    <div className="font-semibold">❌ Valor do PIX inválido</div>
-                    <div>
-                      O valor do PIX (R$ {watchPixAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}) não pode ser maior que o valor total da operação (R$ {watchTotalBrlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}).
-                    </div>
-                  </AlertDescription>
-                </Alert>
+      <div className="space-y-4">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+            {/* E-mail do Cliente */}
+            <FormField
+              control={form.control}
+              name="clientEmail"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>E-mail Cliente</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="email"
+                      placeholder="cliente@exemplo.com"
+                      className="h-10"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
               )}
+            />
 
-              {watchPixAmount && watchPixAmount > remainingAmount && remainingAmount > 0 && watchPixAmount <= watchTotalBrlValue && (
-                <Alert className="border-yellow-200 bg-yellow-50">
-                  <AlertDescription className="text-yellow-800">
-                    <div className="font-semibold">⚠️ Valor do PIX maior que o restante</div>
-                    <div>
-                      O valor do PIX (R$ {watchPixAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}) é maior que o valor restante (R$ {remainingAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}). 
-                      O PIX será gerado com o valor restante.
-                    </div>
-                  </AlertDescription>
-                </Alert>
-              )}
+            {/* Valores em linha horizontal */}
+            <div className="grid grid-cols-2 gap-3">
+              <FormField
+                control={form.control}
+                name="totalBrlValue"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Valor Total (BRL)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        placeholder="0.00"
+                        className="text-lg font-bold text-center text-green-600 h-12"
+                        disabled={isTotalValueLocked}
+                        value={field.value}
+                        onChange={(e) => {
+                          const value = parseFloat(e.target.value);
+                          if (value < 0) {
+                            field.onChange(0);
+                          } else {
+                            field.onChange(value);
+                          }
+                        }}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                    {isTotalValueLocked && (
+                      <p className="text-xs text-muted-foreground">
+                        Valor bloqueado após primeiro PIX
+                      </p>
+                    )}
+                  </FormItem>
+                )}
+              />
 
-              {pixPayments.length > 0 && (
-                <div className="space-y-4">
-                  <h3 className="text-lg font-semibold">PIX Gerados</h3>
-                  <div className="space-y-3">
-                    {pixPayments.map((pix) => (
-                      <div key={pix.id} className="p-4 border rounded-lg">
-                        <div className="flex items-center justify-between">
-                          <div className="space-y-1">
-                            <div className="font-medium">
-                              R$ {pix.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                            </div>
-                            <div className="text-sm text-muted-foreground font-mono">
-                              {pix.address}
-                            </div>
-                            <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                              pix.status === 'confirmed' 
-                                ? 'bg-green-100 text-green-800' 
-                                : pix.status === 'failed'
-                                ? 'bg-red-100 text-red-800'
-                                : 'bg-yellow-100 text-yellow-800'
-                            }`}>
-                              {pix.status === 'confirmed' && '✅ Confirmado'}
-                              {pix.status === 'failed' && '❌ Falhou'}
-                              {pix.status === 'pending' && '⏳ Pendente'}
-                            </div>
-                          </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => copyPixAddress(pix.id, pix.address)}
-                            disabled={copiedPixId === pix.id}
-                          >
-                            {copiedPixId === pix.id ? (
-                              <Check className="h-4 w-4 text-green-600" />
-                            ) : (
-                              <Copy className="h-4 w-4" />
-                            )}
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+              <FormField
+                control={form.control}
+                name="pixAmount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Valor de Cada PIX (BRL)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        max={watchTotalBrlValue || undefined}
+                        placeholder="100.00"
+                        className="text-lg font-bold text-center text-blue-600 h-12"
+                        value={field.value}
+                        onChange={(e) => {
+                          const value = parseFloat(e.target.value);
+                          if (value < 0) {
+                            field.onChange(0);
+                          } else if (watchTotalBrlValue && value > watchTotalBrlValue) {
+                            field.onChange(watchTotalBrlValue);
+                          } else {
+                            field.onChange(value);
+                          }
+                        }}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                    {watchTotalBrlValue && watchPixAmount && watchPixAmount > watchTotalBrlValue && (
+                      <p className="text-xs text-yellow-600">
+                        ⚠️ Valor será limitado ao total
+                      </p>
+                    )}
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="flex justify-end">
+              <Button type="submit" disabled={watchTotalBrlValue <= 0} className="h-10">
+                Definir Valor Total
+              </Button>
+            </div>
+          </form>
+        </Form>
+
+        {watchTotalBrlValue > 0 && (
+          <div className="space-y-3">
+            {/* Resumo do Pagamento - mais compacto */}
+            <div className="grid grid-cols-3 gap-2 p-3 bg-muted/50 rounded-lg">
+              <div className="text-center">
+                <div className="text-lg font-bold text-green-600">
+                  R$ {totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </div>
-              )}
-
-              <div className="flex justify-center">
-                <Button 
-                  onClick={handlePaymentConfirmed} 
-                  size="lg"
-                  disabled={!isFullyPaid}
-                  className={isFullyPaid ? 'bg-green-600 hover:bg-green-700' : ''}
-                >
-                  {isFullyPaid 
-                    ? 'Pagamento Completo - Continuar' 
-                    : `Faltam R$ ${remainingAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
-                  }
-                </Button>
+                <div className="text-xs text-muted-foreground">Pago</div>
+              </div>
+              <div className="text-center">
+                <div className="text-lg font-bold text-yellow-600">
+                  R$ {totalPending.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </div>
+                <div className="text-xs text-muted-foreground">Pendente</div>
+              </div>
+              <div className="text-center">
+                <div className="text-lg font-bold text-blue-600">
+                  R$ {remainingAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </div>
+                <div className="text-xs text-muted-foreground">Restante</div>
               </div>
             </div>
-          )}
-        </CardContent>
-      </Card>
+
+            {/* Botão de gerar PIX */}
+            <div className="flex justify-center">
+              <Button 
+                onClick={generateNewPix}
+                disabled={
+                  isGeneratingPix || 
+                  remainingAmount <= 0 || 
+                  !watchPixAmount || 
+                  watchPixAmount <= 0 ||
+                  watchPixAmount > watchTotalBrlValue
+                }
+                className="h-10"
+              >
+                {isGeneratingPix ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Gerando PIX...
+                  </>
+                ) : (
+                  <>
+                    <QrCode className="mr-2 h-4 w-4" />
+                    Gerar PIX (R$ {watchPixAmount?.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) || '0,00'})
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {/* Alertas compactos */}
+            {watchPixAmount && watchPixAmount > watchTotalBrlValue && (
+              <Alert className="border-red-200 bg-red-50 p-2">
+                <AlertDescription className="text-red-800 text-sm">
+                  <div className="font-semibold">❌ Valor inválido</div>
+                  <div className="text-xs">
+                    PIX (R$ {watchPixAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}) maior que total (R$ {watchTotalBrlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {watchPixAmount && watchPixAmount > remainingAmount && remainingAmount > 0 && watchPixAmount <= watchTotalBrlValue && (
+              <Alert className="border-yellow-200 bg-yellow-50 p-2">
+                <AlertDescription className="text-yellow-800 text-sm">
+                  <div className="font-semibold">⚠️ PIX maior que restante</div>
+                  <div className="text-xs">
+                    PIX será gerado com valor restante (R$ {remainingAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* Lista de PIX gerados - mais compacta */}
+            {pixPayments.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold">PIX Gerados</h3>
+                <div className="space-y-2 max-h-32 overflow-y-auto">
+                  {pixPayments.map((pix) => (
+                    <div key={pix.id} className="p-2 border rounded text-sm">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                          <div className="font-medium">
+                            R$ {pix.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          </div>
+                          <div className="text-xs text-muted-foreground font-mono truncate max-w-48">
+                            {pix.address}
+                          </div>
+                          <div className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ${
+                            pix.status === 'confirmed' 
+                              ? 'bg-green-100 text-green-800' 
+                              : pix.status === 'failed'
+                              ? 'bg-red-100 text-red-800'
+                              : 'bg-yellow-100 text-yellow-800'
+                          }`}>
+                            {pix.status === 'confirmed' && '✅ Confirmado'}
+                            {pix.status === 'failed' && '❌ Falhou'}
+                            {pix.status === 'pending' && '⏳ Pendente'}
+                          </div>
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => copyPixAddress(pix.id, pix.address)}
+                          disabled={copiedPixId === pix.id}
+                          className="h-8 w-8 p-0"
+                        >
+                          {copiedPixId === pix.id ? (
+                            <Check className="h-3 w-3 text-green-600" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Botão final */}
+            <div className="flex justify-center">
+              <Button 
+                onClick={handlePaymentConfirmed} 
+                className={`h-10 ${isFullyPaid ? 'bg-green-600 hover:bg-green-700' : ''}`}
+                disabled={!isFullyPaid}
+              >
+                {isFullyPaid 
+                  ? 'Pagamento Completo - Continuar' 
+                  : `Faltam R$ ${remainingAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+                }
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

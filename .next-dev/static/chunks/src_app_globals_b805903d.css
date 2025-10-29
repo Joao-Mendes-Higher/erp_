@@ -636,10 +636,6 @@ body {
   margin-top: 1.5rem;
 }
 
-.mt-8 {
-  margin-top: 2rem;
-}
-
 .block {
   display: block;
 }
@@ -705,6 +701,10 @@ body {
   height: 6rem;
 }
 
+.h-3 {
+  height: .75rem;
+}
+
 .h-3\.5 {
   height: .875rem;
 }
@@ -759,6 +759,10 @@ body {
 
 .h-svh {
   height: 100svh;
+}
+
+.max-h-32 {
+  max-height: 8rem;
 }
 
 .max-h-64 {
@@ -819,6 +823,10 @@ body {
 
 .w-2\.5 {
   width: .625rem;
+}
+
+.w-3 {
+  width: .75rem;
 }
 
 .w-3\.5 {
@@ -903,6 +911,10 @@ body {
 
 .max-w-3xl {
   max-width: 48rem;
+}
+
+.max-w-48 {
+  max-width: 12rem;
 }
 
 .max-w-4xl {
@@ -1246,6 +1258,12 @@ body {
   overflow-y: auto;
 }
 
+.truncate {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
 .whitespace-nowrap {
   white-space: nowrap;
 }
@@ -1554,6 +1572,11 @@ body {
 .px-1 {
   padding-left: .25rem;
   padding-right: .25rem;
+}
+
+.px-1\.5 {
+  padding-left: .375rem;
+  padding-right: .375rem;
 }
 
 .px-2 {

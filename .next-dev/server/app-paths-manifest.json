@@ -1,6 +1,5 @@
 {
   "/[sector]/dashboard/page": "app/[sector]/dashboard/page.js",
-  "/_not-found/page": "app/_not-found/page.js",
   "/api/accountmanager/showstatements/route": "app/api/accountmanager/showstatements/route.js",
   "/api/operations/route": "app/api/operations/route.js",
   "/api/pix/cashin/static/create/route": "app/api/pix/cashin/static/create/route.js",

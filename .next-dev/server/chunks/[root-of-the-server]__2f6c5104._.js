@@ -137,10 +137,9 @@ async function GET(request) {
             console.log(`[PIX Status API] [${requestId}] Consultando status real do pagamento para transação ${transactionId}`);
             const jwtToken = await authenticateWithHigher(requestId);
             console.log(`[PIX Status API] [${requestId}] Consultando API: ${API_BASE_URL}/v1/accountmanager/showstatements`);
-            const endDate = new Date();
-            const startDate = new Date();
-            startDate.setDate(endDate.getDate() - 15);
-            const apiResponse = await fetch(`${API_BASE_URL}/v1/accountmanager/showstatements?email=${encodeURIComponent(clientEmail)}&transactionId=${encodeURIComponent(transactionId)}&startDate=${startDate.toISOString().split('T')[0]}&endDate=${endDate.toISOString().split('T')[0]}`, {
+            const today = new Date().toISOString().split('T')[0];
+            console.log(`[PIX Status API] [${requestId}] Período de busca: ${today} (apenas hoje)`);
+            const apiResponse = await fetch(`${API_BASE_URL}/v1/accountmanager/showstatements?email=${encodeURIComponent(clientEmail)}&transactionId=${encodeURIComponent(transactionId)}&startDate=${today}&endDate=${today}`, {
                 method: 'GET',
                 headers: {
                     'APIKEY': 'a492bdb0-838a-49c3-9e7e-ad3e9c1d24a7',
@@ -163,155 +162,26 @@ async function GET(request) {
             console.log(`[PIX Status API] [${requestId}] Resposta da API recebida:`, apiData);
             // Procurar pela transação específica na lista de transações
             const transactions = apiData.transactions || [];
-            console.log(`[PIX Status API] [${requestId}] Buscando transação ID: ${transactionId}`);
-            console.log(`[PIX Status API] [${requestId}] Total de transações encontradas: ${transactions.length}`);
-            // Função para normalizar valores BRL corretamente
-            const normalizeBrl = (s)=>{
-                return parseFloat(s.toString().replace(/[R$\s]/g, '') // remove R$, espaços
-                .replace(/\./g, '') // remove separador de milhar
-                .replace(',', '.') // converte decimal para ponto
-                );
-            };
-            // ESTRATÉGIA MELHORADA: Múltiplas formas de identificação única com logs detalhados
+            console.log(`[PIX Status API] [${requestId}] 🔍 Buscando transação por transaction_id...`);
+            console.log(`[PIX Status API] [${requestId}] Transaction ID: ${transactionId}`);
+            console.log(`[PIX Status API] [${requestId}] Total de transações no extrato: ${transactions.length}`);
+            // VALIDAÇÃO ÚNICA: Busca apenas por transaction_id = reference no extrato
+            // Isso evita falsos positivos ao encontrar outros pagamentos com mesmo valor
             let specificTransaction = null;
             let identificationMethod = 'not_found';
-            console.log(`[PIX Status API] [${requestId}] 🔍 Iniciando busca por transação...`);
-            console.log(`[PIX Status API] [${requestId}] Parâmetros de busca:`, {
-                transactionId: transactionId,
-                pixAmount: pixAmount,
-                transactionIdLength: transactionId.length,
-                transactionIdFirst50: transactionId.substring(0, 50)
-            });
-            // 1. Buscar por reference do banco (transactionIdentification enviado na criação)
-            console.log(`[PIX Status API] [${requestId}] 🔍 Estratégia 1: Busca por reference do banco...`);
-            console.log(`[PIX Status API] [${requestId}] Procurando por reference: ${transactionId}`);
+            // ÚNICA ESTRATÉGIA: Buscar por reference === transaction_id
             specificTransaction = transactions.find((tx)=>tx.reference === transactionId);
             if (specificTransaction) {
                 identificationMethod = 'bank_reference';
-                console.log(`[PIX Status API] [${requestId}] ✅ Encontrado por reference do banco: ${specificTransaction.reference}`);
+                console.log(`[PIX Status API] [${requestId}] ✅ PAGAMENTO CONFIRMADO`);
+                console.log(`[PIX Status API] [${requestId}] Reference: ${specificTransaction.reference}`);
+                console.log(`[PIX Status API] [${requestId}] Valor: ${specificTransaction.amount || specificTransaction.value}`);
+                console.log(`[PIX Status API] [${requestId}] Data: ${specificTransaction.entry_date || specificTransaction.date}`);
+                console.log(`[PIX Status API] [${requestId}] Descrição: ${specificTransaction.description}`);
             } else {
-                console.log(`[PIX Status API] [${requestId}] ❌ Não encontrado por reference do banco`);
-            }
-            if (!specificTransaction) {
-                // 2. Buscar por ID alternativo (transaction_id, id)
-                console.log(`[PIX Status API] [${requestId}] 🔍 Estratégia 2: Busca por ID alternativo...`);
-                specificTransaction = transactions.find((tx)=>tx.transaction_id === transactionId || tx.id === transactionId);
-                if (specificTransaction) {
-                    identificationMethod = 'alternative_id';
-                    console.log(`[PIX Status API] [${requestId}] ✅ Encontrado por ID alternativo: ${specificTransaction.transaction_id || specificTransaction.id}`);
-                } else {
-                    console.log(`[PIX Status API] [${requestId}] ❌ Não encontrado por ID alternativo`);
-                    // 3. Buscar por código PIX parcial (primeiros 50 caracteres)
-                    console.log(`[PIX Status API] [${requestId}] 🔍 Estratégia 3: Busca por código PIX parcial...`);
-                    const pixCodePartial = transactionId.substring(0, 50);
-                    specificTransaction = transactions.find((tx)=>{
-                        const matchesPix = tx.pix_code?.startsWith(pixCodePartial);
-                        const matchesQr = tx.qr_code?.startsWith(pixCodePartial);
-                        const matchesDesc = tx.description?.includes(pixCodePartial);
-                        if (matchesPix || matchesQr || matchesDesc) {
-                            console.log(`[PIX Status API] [${requestId}] 🎯 Match encontrado:`, {
-                                tx_id: tx.id || tx.reference,
-                                matchesPix,
-                                matchesQr,
-                                matchesDesc,
-                                pix_code_sample: tx.pix_code?.substring(0, 50),
-                                qr_code_sample: tx.qr_code?.substring(0, 50),
-                                description: tx.description
-                            });
-                            return true;
-                        }
-                        return false;
-                    });
-                    if (specificTransaction) {
-                        identificationMethod = 'partial_pix_code';
-                        console.log(`[PIX Status API] [${requestId}] ✅ Encontrado por código PIX parcial`);
-                    } else {
-                        console.log(`[PIX Status API] [${requestId}] ❌ Não encontrado por código PIX parcial`);
-                        // 4. ESTRATÉGIA INTELIGENTE: Combinar valor + data + tipo para identificação única
-                        if (pixAmount && parseFloat(pixAmount) > 0) {
-                            console.log(`[PIX Status API] [${requestId}] 🔍 Estratégia 4: Busca por valor + data + tipo...`);
-                            const targetAmount = parseFloat(pixAmount);
-                            // Buscar nos últimos 3 dias
-                            const today = new Date().toISOString().split('T')[0];
-                            const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-                            const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-                            console.log(`[PIX Status API] [${requestId}] 🔍 Buscando por valor R$ ${targetAmount} nos últimos 3 dias (${twoDaysAgo} a ${today})`);
-                            // Primeiro, vamos analisar todas as transações recentes
-                            const recentTransactions = transactions.filter((tx)=>{
-                                const txDate = tx.entry_date || tx.date || tx.created_at;
-                                return txDate === today || txDate === yesterday || txDate === twoDaysAgo;
-                            });
-                            console.log(`[PIX Status API] [${requestId}] 📊 Transações recentes encontradas: ${recentTransactions.length}`);
-                            // Buscar depósitos PIX com valor exato na janela de tempo
-                            const recentPixDeposits = recentTransactions.filter((tx)=>{
-                                const isPixDeposit = tx.reference_type === 'Deposit' && (tx.description?.includes('QRCODE') || tx.description?.includes('PIX') || tx.type?.toLowerCase().includes('pix'));
-                                if (!isPixDeposit) return false;
-                                // Verificar valor com tolerância mínima usando função corrigida
-                                const txAmountStr = tx.amount || tx.value || '0';
-                                const txAmount = normalizeBrl(txAmountStr);
-                                const amountMatch = Math.abs(txAmount - targetAmount) < 0.01;
-                                if (amountMatch) {
-                                    console.log(`[PIX Status API] [${requestId}] 🎯 Depósito PIX com valor correspondente:`, {
-                                        tx_id: tx.id || tx.reference,
-                                        amount: txAmount,
-                                        target_amount: targetAmount,
-                                        date: tx.entry_date || tx.date || tx.created_at,
-                                        description: tx.description
-                                    });
-                                }
-                                return amountMatch;
-                            });
-                            console.log(`[PIX Status API] [${requestId}] 📊 Depósitos PIX com valor correspondente: ${recentPixDeposits.length}`);
-                            if (recentPixDeposits.length === 1) {
-                                specificTransaction = recentPixDeposits[0];
-                                identificationMethod = 'amount_and_date_unique';
-                                console.log(`[PIX Status API] [${requestId}] ✅ Identificado pagamento único por valor+data: ${specificTransaction.reference || specificTransaction.id}`);
-                            } else if (recentPixDeposits.length > 1) {
-                                // Se há múltiplos com mesmo valor, pegar o mais recente
-                                specificTransaction = recentPixDeposits.sort((a, b)=>{
-                                    const dateA = new Date(a.entry_date || a.date || a.created_at).getTime();
-                                    const dateB = new Date(b.entry_date || b.date || b.created_at).getTime();
-                                    return dateB - dateA; // Mais recente primeiro
-                                })[0];
-                                identificationMethod = 'amount_and_date_multiple';
-                                console.log(`[PIX Status API] [${requestId}] ⚠️ Múltiplos pagamentos encontrados (${recentPixDeposits.length}), usando o mais recente: ${specificTransaction.reference || specificTransaction.id}`);
-                            } else {
-                                console.log(`[PIX Status API] [${requestId}] ❌ Nenhum depósito PIX encontrado com valor R$ ${targetAmount}`);
-                                // Log adicional para debug: mostrar todos os depósitos PIX recentes
-                                const allRecentPixDeposits = recentTransactions.filter((tx)=>tx.reference_type === 'Deposit' && (tx.description?.includes('QRCODE') || tx.description?.includes('PIX') || tx.type?.toLowerCase().includes('pix')));
-                                console.log(`[PIX Status API] [${requestId}] 📋 Todos os depósitos PIX recentes (${allRecentPixDeposits.length}):`, allRecentPixDeposits.map((tx)=>({
-                                        id: tx.id || tx.reference,
-                                        amount: tx.amount || tx.value,
-                                        normalized_amount: normalizeBrl(tx.amount || tx.value || '0'),
-                                        date: tx.entry_date || tx.date || tx.created_at,
-                                        description: tx.description?.substring(0, 100)
-                                    })));
-                            }
-                        } else {
-                            console.log(`[PIX Status API] [${requestId}] ❌ Valor do PIX não fornecido - não é possível identificar pagamento sem valor de referência`);
-                        }
-                    }
-                }
-            }
-            console.log(`[PIX Status API] [${requestId}] Resultado da busca: ${specificTransaction ? '✅ ENCONTRADA' : '❌ NÃO ENCONTRADA'}`);
-            if (specificTransaction) {
-                console.log(`[PIX Status API] [${requestId}] 📋 Detalhes da transação encontrada:`, {
-                    id: specificTransaction.id || specificTransaction.reference,
-                    reference: specificTransaction.reference,
-                    amount: specificTransaction.amount || specificTransaction.value,
-                    description: specificTransaction.description,
-                    entry_date: specificTransaction.entry_date || specificTransaction.date,
-                    reference_type: specificTransaction.reference_type || specificTransaction.type,
-                    status: specificTransaction.status,
-                    created_at: specificTransaction.created_at
-                });
-            } else {
-                console.log(`[PIX Status API] [${requestId}] ⚠️ ATENÇÃO: Pagamento PIX não encontrado no extrato`);
-                console.log(`[PIX Status API] [${requestId}] Possíveis causas:`);
-                console.log(`[PIX Status API] [${requestId}] - Pagamento ainda não foi processado pelo banco`);
-                console.log(`[PIX Status API] [${requestId}] - Identificador da transação está incorreto`);
-                console.log(`[PIX Status API] [${requestId}] - Valor do PIX não foi fornecido para identificação`);
-                console.log(`[PIX Status API] [${requestId}] - Pagamento foi feito em data anterior aos últimos 2 dias`);
+                console.log(`[PIX Status API] [${requestId}] ❌ PAGAMENTO NÃO ENCONTRADO`);
+                console.log(`[PIX Status API] [${requestId}] Transaction ID "${transactionId}" não encontrado como reference no extrato`);
+                console.log(`[PIX Status API] [${requestId}] Status: PENDENTE (aguardando processamento do banco)`);
             }
             // Mapear a resposta da API para o formato esperado pelo frontend
             const paymentStatus = {

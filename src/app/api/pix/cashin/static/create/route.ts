@@ -97,7 +97,7 @@ export async function POST(request: Request) {
       
       // Chamada real para API
       try {
-        console.log(`[PIX API] [${requestId}] Chamando API: ${API_BASE_URL}/v1/pix/cashin/static/create`);
+        console.log(`[PIX API] [${requestId}] Chamando API: ${API_BASE_URL}/v1/pix/cashin/immediate/create`);
         
         // Obter a chave PIX primeiro
         const pixKeyResponse = await fetch(`${API_BASE_URL}/v1/accountmanager/showpixkey?email=${encodeURIComponent(clientEmail)}`, {
@@ -126,98 +126,132 @@ export async function POST(request: Request) {
         
         console.log(`[PIX API] [${requestId}] Chave PIX obtida: ${pixKey}`);
         
-        // Agora gerar o QR code PIX
-        const bankApiResponse = await fetch(`${API_BASE_URL}/v1/pix/cashin/static/create`, {
+        // Preparar payload com campos obrigatórios
+        // debtor e additionalInformation são OBRIGATÓRIOS segundo a API
+        // IMPORTANTE: amount.original deve ser em REAIS (não centavos)
+        // O erro "deve ser maior que 1" se refere ao valor mínimo de R$ 1,00
+        const amountInReais = Number(amount);
+        
+        if (amountInReais < 1) {
+          console.warn(`[PIX API] [${requestId}] ⚠️ Valor R$ ${amountInReais} é menor que o mínimo de R$ 1,00`);
+          throw new Error('O valor mínimo para PIX é R$ 1,00');
+        }
+        
+        const payload = {
+          key: pixKey,
+          debtor: {
+            name: "Higher Global Payments",
+            cnpj: "",
+            cpf: ""
+          },
+          amount: {
+            original: amountInReais, // Valor em REAIS
+            changeType: 0
+          },
+          calendar: {
+            expiration: 3600 // 1 hora em segundos
+          },
+          payerQuestion: "",
+          email: clientEmail,
+          clientRequestId: requestId,
+          locationId: 0,
+          additionalInformation: [
+            {
+              key: "info",
+              value: "Pagamento Higher"
+            }
+          ]
+        };
+
+        console.log(`[PIX API] [${requestId}] 💰 Valor do PIX: R$ ${amountInReais.toFixed(2)}`);
+        console.log(`[PIX API] [${requestId}] 📤 Payload enviado para immediate/create:`, JSON.stringify(payload, null, 2));
+
+        // Agora gerar o QR code PIX (dinâmico/imediato)
+        const bankApiResponse = await fetch(`${API_BASE_URL}/v1/pix/cashin/immediate/create`, {
           method: 'POST',
           headers: { 
             'APIKEY': 'a492bdb0-838a-49c3-9e7e-ad3e9c1d24a7',
             'Authorization': `Bearer ${jwtToken}`,
             'X-Tenant': 'ab214c24-174e-4592-b780-1912d1137cc8',
             'ServiceAccountName': 'adm',
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
           },
-          body: JSON.stringify({ 
-            merchant: {
-              merchantCategoryCode: "0000",
-              postalCode: "71880000",
-              city: "São Paulo",
-              name: "Higher Global Payments"
-            },
-            key: pixKey,
-            amount: Number(amount),
-            transactionIdentification: `HH-${requestId.substring(0, 13).toUpperCase()}`,
-            email: clientEmail,
-            tags: [],
-            additionalInformation: "Pagamento Higher"
-          })
+          body: JSON.stringify(payload)
         });
         
         if (!bankApiResponse.ok) {
-          const errorData = await bankApiResponse.json().catch(() => ({}));
+          const errorText = await bankApiResponse.text().catch(() => '');
+          let errorData: any = {};
+          try { errorData = errorText ? JSON.parse(errorText) : {}; } catch { /* resposta não-JSON */ }
           console.error(`[PIX API] [${requestId}] Erro na resposta da API:`, {
             status: bankApiResponse.status,
             statusText: bankApiResponse.statusText,
-            errorData
+            headers: Object.fromEntries(bankApiResponse.headers),
+            errorData: Object.keys(errorData).length ? errorData : errorText || '(sem corpo)',
+            errorsDetail: errorData?.errors ? JSON.parse(JSON.stringify(errorData.errors)) : undefined
           });
           throw new Error(`Erro na API: ${errorData.message || bankApiResponse.statusText || 'Desconhecido'}`);
         }
         
         const bankApiData = await bankApiResponse.json();
-        console.log(`[PIX API] [${requestId}] Resposta da API recebida:`, bankApiData);
+        console.log(`[PIX API] [${requestId}] ✅ Resposta da API recebida:`, JSON.stringify(bankApiData, null, 2));
         
-        // Log detalhado dos campos disponíveis na resposta
-        console.log(`[PIX API] [${requestId}] 🔍 Campos disponíveis na resposta:`, {
-          hasReference: !!bankApiData.reference,
-          hasDataReference: !!bankApiData.data?.reference,
-          hasId: !!bankApiData.id,
-          hasTransactionId: !!bankApiData.transaction_id,
-          hasDataId: !!bankApiData.data?.id,
-          hasDataTransactionId: !!bankApiData.data?.transaction_id,
-          allKeys: Object.keys(bankApiData),
-          dataKeys: bankApiData.data ? Object.keys(bankApiData.data) : 'no data object'
-        });
+        // Extrair dados do novo formato de resposta do immediate/create
+        const transactionId = bankApiData.transactionId; // Campo principal
+        const transactionIdentification = bankApiData.transactionIdentification; // Campo alternativo
+        const pixCode = bankApiData.location?.emv; // QR Code EMV
+        const status = bankApiData.status; // Status: WAITING_PAYMENT, etc
+        const expirationSeconds = bankApiData.calendar?.expiration || 3600;
         
-        // Obter o código PIX único
-        const pixCode = bankApiData.emvqrcps || bankApiData.data?.qrcode || bankApiData.qrcode || bankApiData.pixCopiaECola;
+        // Validar se recebemos os dados essenciais
+        if (!transactionId && !transactionIdentification) {
+          console.error(`[PIX API] [${requestId}] ❌ Resposta não contém transactionId ou transactionIdentification`);
+          throw new Error('API não retornou um ID de transação válido');
+        }
         
-        // O transactionIdentification que enviamos é o que deve ser usado como transaction_id
-        // Ele será o mesmo reference que aparecerá no extrato
-        const transactionIdentification = `HH-${requestId.substring(0, 13).toUpperCase()}`;
+        if (!pixCode) {
+          console.error(`[PIX API] [${requestId}] ❌ Resposta não contém location.emv (QR Code)`);
+          throw new Error('API não retornou o código PIX (EMV)');
+        }
         
-        // Verificar se a API retornou algum reference diferente (caso raro)
-        const bankReference = bankApiData.reference || bankApiData.data?.reference;
+        // Usar transactionId como principal, transactionIdentification como fallback
+        const finalTransactionId = transactionId || transactionIdentification;
         
-        // Usar o transactionIdentification como transaction_id (sempre)
-        const finalTransactionId = transactionIdentification;
+        console.log(`[PIX API] [${requestId}] 📥 Dados extraídos da resposta:`);
+        console.log(`[PIX API] [${requestId}]   - transactionId: ${transactionId}`);
+        console.log(`[PIX API] [${requestId}]   - transactionIdentification: ${transactionIdentification || 'não retornado'}`);
+        console.log(`[PIX API] [${requestId}]   - status: ${status}`);
+        console.log(`[PIX API] [${requestId}]   - QR Code (EMV): ${pixCode.substring(0, 50)}...`);
+        console.log(`[PIX API] [${requestId}]   - Expiração: ${expirationSeconds}s`);
+        console.log(`[PIX API] [${requestId}] 🎯 Transaction ID final: ${finalTransactionId}`);
+        console.log(`[PIX API] [${requestId}] 💡 Este ID será usado como 'reference' no extrato bancário`);
         
-        console.log(`[PIX API] [${requestId}] TransactionIdentification enviado: ${transactionIdentification}`);
-        console.log(`[PIX API] [${requestId}] Reference retornado pela API: ${bankReference || 'nenhum'}`);
-        console.log(`[PIX API] [${requestId}] Transaction ID final (usando transactionIdentification): ${finalTransactionId}`);
+        // Calcular data de expiração baseada nos segundos retornados
+        const expirationDate = new Date(Date.now() + expirationSeconds * 1000).toISOString();
         
         // Mapear a resposta da API para o formato esperado pelo frontend
         const qrCodeData = {
           qrcode: pixCode,
-          qrcode_image: bankApiData.data?.qrcode_image || bankApiData.qrcode_image || bankApiData.imagemQrcode,
-          transaction_id: finalTransactionId, // Usar o ID final (bankReference ou fallback)
-          pix_code_hash: pixCode ? pixCode.substring(0, 50) : transactionIdentification, // Hash parcial para busca
-          expiration_date: bankApiData.data?.expiration_date || bankApiData.expiration_date || bankApiData.dataExpiracao || new Date(Date.now() + 20 * 60 * 1000).toISOString(), // 20 minutos
+          qrcode_image: null, // immediate/create não retorna imagem, apenas EMV
+          transaction_id: finalTransactionId,
+          pix_code_hash: pixCode.substring(0, 50), // Hash parcial para busca
+          expiration_date: expirationDate,
           // Informações adicionais para facilitar identificação posterior
-          amount: amount, // Valor do PIX para identificação
-          client_email: clientEmail, // Email do cliente
-          created_at: new Date().toISOString(), // Data de criação
-          bank_transaction_id: bankReference || finalTransactionId, // ID do banco ou fallback
+          amount: amount, // Valor do PIX em reais
+          client_email: clientEmail,
+          created_at: bankApiData.createAt || new Date().toISOString(),
+          status: status,
           // Informações da resposta da API para debug
           api_response_fields: process.env.NODE_ENV === 'development' ? {
             available_fields: Object.keys(bankApiData),
-            emvqrcps: !!bankApiData.emvqrcps,
-            qrcode: !!bankApiData.qrcode,
-            transaction_id: !!bankApiData.transaction_id,
-            id: !!bankApiData.id,
-            reference: !!bankApiData.reference,
-            transaction_identification_sent: transactionIdentification,
-            bank_reference_returned: bankReference,
+            transactionId: transactionId,
+            transactionIdentification: transactionIdentification,
+            status: status,
+            revision: bankApiData.revision,
+            lastUpdate: bankApiData.lastUpdate,
             final_transaction_id: finalTransactionId,
-            using_transaction_identification: true
+            endpoint_used: 'immediate/create'
           } : undefined
         };
 
