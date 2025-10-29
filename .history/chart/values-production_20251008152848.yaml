@@ -1,0 +1,119 @@
+# Default values for chart.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# nameOverride: ""
+fullnameOverride: "cryptouse-erp"
+
+replicaCount: 1
+
+elastic:
+  enabled: false
+  logLevel: "info" # OFF|CRITICAL|ERROR|WARNING|INFO|DEBUG|TRACE
+  environment: "production"
+  serviceName: "cryptouse-erp"
+  certVerify: "false"
+  apmServerUrl: "http://apm-server.elastic-stack:8200"
+
+externalSecrets:
+  enabled: true
+  dataName: production-main-cryptouse-erp
+  awsDataName: "production/main/cryptouse/cryptouse-erp"
+
+secrets:
+  enabled: false
+
+image:
+  repository: 664418982777.dkr.ecr.sa-east-1.amazonaws.com/cryptouse-erp-production
+  pullPolicy: IfNotPresent
+  tag: "v0.9.0"
+
+serviceAccount:
+  create: true
+  name: "cryptouse-erp"
+
+livenessProbe:
+  failureThreshold: 3
+  httpGet:
+    path: /
+    port: 3000
+    scheme: HTTP
+  periodSeconds: 30
+  initialDelaySeconds: 90
+  successThreshold: 1
+  timeoutSeconds: 5
+
+readinessProbe:
+  failureThreshold: 3
+  httpGet:
+    path: /
+    port: 3000
+    scheme: HTTP
+  periodSeconds: 30
+  initialDelaySeconds: 60
+  successThreshold: 1
+  timeoutSeconds: 5
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 1024Mi
+  requests:
+    cpu: 50m
+    memory: 256Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+  # targetMemoryUtilizationPercentage: 80
+
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-group
+              operator: In
+              values:
+                - application
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/instance: cryptouse-erp
+          topologyKey: "kubernetes.io/hostname"
+
+topologySpreadConstraints:
+  - labelSelector:
+      matchLabels:
+        app.kubernetes.io/instance: cryptouse-erp
+    maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+
+# Alterar porta
+service:
+  type: ClusterIP
+  port: 3000
+  targetPort: 3000
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: erp.production.higher.systems
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: higher-erp-production-tls
+      hosts:
+        - erp.production.higher.systems

@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "chart.fullname" . }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "chart.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "chart.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "chart.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: ELASTIC_APM_ENABLED
+              value: {{ $.Values.elastic.enabled | quote }}
+            - name: ACCOUNTING_EMAIL
+              value: {{ joao.mendes@higherglobal.com.br }}
+            - name: GRAPH_TENANT_ID
+              value: {{ ttF8Q~BGQsBgghRYcLEyq5jMMydBL7oP2bGjXbnj }}
+            - name: GRAPH_CLIENT_ID
+              value: {{ d724b97a-be28-4faf-aebd-e4e298b6c0a3 }}
+            - name: GRAPH_CLIENT_SECRET
+              value: {{ Client Secret }}
+            - name: SENDER_EMAIL
+              value: {{ no-reply@mail.higherglobal.com.br }}
+            {{- if $.Values.elastic.enabled }}
+            - name: ELASTIC_APM_LOG_LEVEL
+              value: {{ $.Values.elastic.logLevel }} # OFF|CRITICAL|ERROR|WARNING|INFO|DEBUG|TRACE
+            - name: ELASTIC_APM_ENVIRONMENT
+              value: {{ $.Values.elastic.environment }}
+            - name: ELASTIC_APM_SERVICE_NAME
+              value: {{ $.Values.elastic.serviceName }}
+            - name: ELASTIC_APM_SERVICE_VERSION
+              value: {{ $.Values.image.version }}
+            - name: ELASTIC_APM_VERIFY_SERVER_CERT
+              value: {{ $.Values.elastic.certVerify }}
+            - name: ELASTIC_APM_SERVER_URL
+              value: {{ $.Values.elastic.apmServerUrl }}
+            {{- end }}
+      
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+          {{- if .Values.externalSecrets.enabled }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.externalSecrets.dataName }}
+          {{- end }}
+
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

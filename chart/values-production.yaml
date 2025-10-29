@@ -8,8 +8,8 @@ fullnameOverride: "cryptouse-erp"
 replicaCount: 1
 
 elastic:
-  enabled: false 
-  logLevel: "info"  # OFF|CRITICAL|ERROR|WARNING|INFO|DEBUG|TRACE
+  enabled: false
+  logLevel: "info" # OFF|CRITICAL|ERROR|WARNING|INFO|DEBUG|TRACE
   environment: "production"
   serviceName: "cryptouse-erp"
   certVerify: "false"
