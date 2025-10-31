@@ -56,9 +56,10 @@ interface PixPayment {
 interface PaymentSelectionFormProps {
   onPaymentConfirmed: (data: PaymentFormData) => void;
   onBack: () => void;
+  onSkipToForm: () => void;
 }
 
-export function PaymentSelectionForm({ onPaymentConfirmed, onBack }: PaymentSelectionFormProps) {
+export function PaymentSelectionForm({ onPaymentConfirmed, onBack, onSkipToForm }: PaymentSelectionFormProps) {
   const [totalBrlValue, setTotalBrlValue] = useState<number>(0);
   const [pixPayments, setPixPayments] = useState<PixPayment[]>([]);
   const [isGeneratingPix, setIsGeneratingPix] = useState(false);
@@ -470,7 +471,7 @@ export function PaymentSelectionForm({ onPaymentConfirmed, onBack }: PaymentSele
                       />
                     </FormControl>
                     <FormMessage />
-                    {watchTotalBrlValue && watchPixAmount && watchPixAmount > watchTotalBrlValue && (
+                    {watchTotalBrlValue > 0 && watchPixAmount && watchPixAmount > watchTotalBrlValue && (
                       <p className="text-xs text-yellow-600">
                         ⚠️ Valor será limitado ao total
                       </p>
@@ -480,7 +481,10 @@ export function PaymentSelectionForm({ onPaymentConfirmed, onBack }: PaymentSele
               />
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={onSkipToForm} className="h-10">
+                Ir para formulário
+              </Button>
               <Button type="submit" disabled={watchTotalBrlValue <= 0} className="h-10">
                 Definir Valor Total
               </Button>

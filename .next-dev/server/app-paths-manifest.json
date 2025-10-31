@@ -1,8 +1,7 @@
 {
   "/[sector]/dashboard/page": "app/[sector]/dashboard/page.js",
-  "/api/accountmanager/showstatements/route": "app/api/accountmanager/showstatements/route.js",
+  "/api/operations/[id]/route": "app/api/operations/[id]/route.js",
   "/api/operations/route": "app/api/operations/route.js",
-  "/api/pix/cashin/static/create/route": "app/api/pix/cashin/static/create/route.js",
   "/api/rates/route": "app/api/rates/route.js",
   "/favicon.ico/route": "app/favicon.ico/route.js"
 }
