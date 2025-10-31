@@ -445,9 +445,16 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       return;
     }
 
-    // Se não há pagamento confirmado, vai para tela de seleção de pagamento
+    // Se não há pagamento confirmado, salva os dados e continua para seleção de modalidade
+    // (usuário pulou a geração de PIX)
     setDetailsData(data);
-    setStep(0); // Vai para tela de seleção de pagamento
+    setStep(2); // Vai para seleção de modalidade
+  };
+
+  const proceedWithoutPix = () => {
+    setIsPaymentConfirmed(false);
+    setPaymentData(null);
+    setStep(1);
   };
 
   const selectModality = (selectedModality: 'OTC' | 'Câmbio') => {
@@ -604,6 +611,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         <PaymentSelectionForm 
           onPaymentConfirmed={handlePaymentConfirmed}
           onBack={goBack}
+          onSkipToForm={proceedWithoutPix}
         />
       )}
 
