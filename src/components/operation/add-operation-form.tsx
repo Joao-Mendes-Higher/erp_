@@ -131,7 +131,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [cambioProvider, setCambioProvider] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
   const [knownCompanies, setKnownCompanies] = useState<{ companyName: string; cnpj: string }[]>([]);
-  const [paymentData, setPaymentData] = useState<{ currency: string; currencyValue: number; brlValue: number } | null>(null);
+  const [paymentData, setPaymentData] = useState<{ brlValue: number } | null>(null);
   const [isPaymentConfirmed, setIsPaymentConfirmed] = useState(false);
 
   // Estados para cotações em tempo real
@@ -342,11 +342,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     }
   }, [operationToEdit, form]);
 
-  // Pré-preencher campos quando pagamento for confirmado
+  // Pré-preencher apenas o valor em BRL quando pagamento for confirmado (não força moeda/quantia)
   useEffect(() => {
     if (isPaymentConfirmed && paymentData) {
-      form.setValue('currency', paymentData.currency);
-      form.setValue('currencyValue', paymentData.currencyValue);
       form.setValue('brlValue', paymentData.brlValue);
     }
   }, [isPaymentConfirmed, paymentData, form]);
@@ -423,8 +421,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   const handlePaymentConfirmed = (data: { totalBrlValue: number }) => {
     setPaymentData({
-      currency: 'BRL', // PIX sempre em BRL
-      currencyValue: data.totalBrlValue,
       brlValue: data.totalBrlValue
     });
     setIsPaymentConfirmed(true);
@@ -432,12 +428,10 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   };
 
   const handleDetailsSubmit = async (data: DetailsFormData) => {
-    // Se o pagamento foi confirmado, usa os dados do pagamento
+    // Se o pagamento foi confirmado, usa apenas o total em BRL como referência
     if (isPaymentConfirmed && paymentData) {
       const finalData = { 
-        ...data, 
-        currency: paymentData.currency,
-        currencyValue: paymentData.currencyValue,
+        ...data,
         brlValue: paymentData.brlValue
       };
       setDetailsData(finalData);
