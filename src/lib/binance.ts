@@ -1,10 +1,10 @@
 import crypto from 'crypto';
 
 type BinanceWithdrawParams = {
-  coin: 'USDT' | 'BTC' | 'TRX';
+  coin: 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH';
   amount: string; // string para evitar problemas de precisão
   address: string;
-  network?: string; // Ex.: 'TRX', 'BTC', 'BSC', 'ETH'
+  network?: string; // Ex.: 'TRX', 'BTC', 'BSC', 'ETH', 'ERC20'
   addressTag?: string; // Para moedas/com redes que exigem memo/tag
   name?: string; // etiqueta opcional
   walletType?: number; // 0: Spot, 1: Funding
@@ -135,12 +135,15 @@ export async function binanceWithdraw(_params: BinanceWithdrawParams): Promise<{
   return result;
 }
 
-export function getDefaultNetworkForCoin(coin: 'USDT' | 'BTC' | 'TRX'): string | undefined {
+export function getDefaultNetworkForCoin(coin: 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH'): string | undefined {
   // Regras simples e explícitas; ajuste conforme necessidade
   // USDT: rede TRON (TRX) por padrão para taxa baixa; BTC: mainnet; TRX: TRON
+  // USDC: geralmente ERC20 ou BSC; ETH: ETH
   if (coin === 'USDT') return 'TRX';
   if (coin === 'TRX') return 'TRX';
   if (coin === 'BTC') return 'BTC';
+  if (coin === 'USDC') return 'ERC20'; // ou 'BSC' dependendo da preferência
+  if (coin === 'ETH') return 'ETH';
   return undefined;
 }
 

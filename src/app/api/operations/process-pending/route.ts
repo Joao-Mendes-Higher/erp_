@@ -19,7 +19,7 @@ export async function POST() {
     // Busca todas as operações "Concluída" com cripto que não têm binanceWithdrawalId
     const pendingOperations = await db.collection('operations').find({
       status: 'Concluída',
-      currency: { $in: ['USDT', 'BTC', 'TRX'] },
+      currency: { $in: ['USDT', 'BTC', 'TRX', 'USDC', 'ETH'] },
       customerWalletAddress: { $exists: true, $ne: '' },
       binanceWithdrawalId: { $exists: false }
     }).toArray();
@@ -42,7 +42,7 @@ export async function POST() {
           network: operation.customerWalletNetwork || 'padrão'
         });
 
-        const coin = operation.currency as 'USDT' | 'BTC' | 'TRX';
+        const coin = operation.currency as 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH';
         const network = operation.customerWalletNetwork || getDefaultNetworkForCoin(coin);
         const amountStr = String(operation.currencyValue);
 

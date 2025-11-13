@@ -1,0 +1,3 @@
+{
+  "/api/two-factor/check-session/route": "app/api/two-factor/check-session/route.js"
+}

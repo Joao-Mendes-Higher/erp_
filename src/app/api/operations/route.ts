@@ -51,9 +51,9 @@ export async function POST(request: Request) {
         operationType: body.operationType
       });
 
-      const coin: 'USDT' | 'BTC' | 'TRX' | undefined =
-        body.currency && ['USDT', 'BTC', 'TRX'].includes(body.currency)
-          ? body.currency
+      const coin: 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH' | undefined =
+        body.currency && ['USDT', 'BTC', 'TRX', 'USDC', 'ETH'].includes(body.currency)
+          ? (body.currency as 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH')
           : undefined;
 
       console.log(`🔍 DEBUG: Verificação de moeda:`, {

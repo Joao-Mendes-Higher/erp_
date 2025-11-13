@@ -71,7 +71,7 @@ __turbopack_context__.s({
 });
 var __TURBOPACK__imported__module__$5b$externals$5d2f$mongodb__$5b$external$5d$__$28$mongodb$2c$__cjs$29$__ = __turbopack_context__.i("[externals]/mongodb [external] (mongodb, cjs)");
 ;
-const uri = process.env.MONGODB_URI || "mongodb://localhost:27017";
+const uri = process.env.MONGODB_URI || "mongodb://localhost:27017/";
 const dbName = process.env.MONGODB_DB || "erp";
 console.log(uri);
 let clientPromise;
@@ -177,9 +177,12 @@ async function binanceWithdraw(_params) {
 function getDefaultNetworkForCoin(coin) {
     // Regras simples e explícitas; ajuste conforme necessidade
     // USDT: rede TRON (TRX) por padrão para taxa baixa; BTC: mainnet; TRX: TRON
+    // USDC: geralmente ERC20 ou BSC; ETH: ETH
     if (coin === 'USDT') return 'TRX';
     if (coin === 'TRX') return 'TRX';
     if (coin === 'BTC') return 'BTC';
+    if (coin === 'USDC') return 'ERC20'; // ou 'BSC' dependendo da preferência
+    if (coin === 'ETH') return 'ETH';
     return undefined;
 }
 }}),
@@ -241,7 +244,9 @@ async function PATCH(_req, { params }) {
             const coin = updated?.currency && [
                 'USDT',
                 'BTC',
-                'TRX'
+                'TRX',
+                'USDC',
+                'ETH'
             ].includes(updated.currency) ? updated.currency : undefined;
             console.log(`🔍 DEBUG: Verificação de moeda:`, {
                 currency: updated?.currency,
