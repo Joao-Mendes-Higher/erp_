@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/mongodb';
 import { generate2FACode } from '@/lib/twoFactorAuth';
 import { sendMailViaGraph } from '@/services/graphMailService';
+import { getEnv } from '@/lib/envHelper';
 import { ObjectId } from 'mongodb';
 
 export const runtime = 'nodejs';
@@ -24,10 +25,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // Busca emails de variáveis de ambiente
-    const email1 = process.env.TWO_FACTOR_EMAIL_1;
-    const email2 = process.env.TWO_FACTOR_EMAIL_2;
-    const fromEmail = process.env.SENDER_EMAIL;
+    // Busca emails de variáveis de ambiente (pode vir de process.env ou appsettings.json)
+    const email1 = getEnv('TWO_FACTOR_EMAIL_1');
+    const email2 = getEnv('TWO_FACTOR_EMAIL_2');
+    const fromEmail = getEnv('SENDER_EMAIL');
 
     if (!email1 || !email1.includes('@')) {
       return NextResponse.json(
