@@ -42,24 +42,66 @@ function loadAppSettings(): Record<string, string> {
       );
       if (debugKeys.length > 0) {
         console.log('[EnvHelper] Variáveis relacionadas encontradas:', debugKeys);
+        // Tenta pegar o valor da primeira variável encontrada para debug
+        const firstKey = debugKeys[0];
+        const firstValue = process.env[firstKey];
+        if (firstValue) {
+          console.log(`[EnvHelper] Valor de ${firstKey} (primeiros 100 chars):`, firstValue.substring(0, 100));
+        }
       } else {
         console.log('[EnvHelper] Nenhuma variável appsettings encontrada. Usando process.env diretamente.');
       }
       appSettingsCache = {};
       return appSettingsCache;
     }
+    
+    console.log('[EnvHelper] Encontrou appsettings. Tamanho:', appSettingsRaw.length, 'Primeiros 50 chars:', appSettingsRaw.substring(0, 50));
 
     // Tenta decodificar base64 primeiro
     let jsonString: string;
-    try {
-      jsonString = Buffer.from(appSettingsRaw, 'base64').toString('utf-8');
-    } catch {
-      // Se não for base64, assume que já é JSON string
+    
+    // Verifica se parece ser base64 (caracteres alfanuméricos, +, /, =)
+    const base64Pattern = /^[A-Za-z0-9+/=]+$/;
+    const looksLikeBase64 = base64Pattern.test(appSettingsRaw.trim()) && appSettingsRaw.length > 50;
+    
+    if (looksLikeBase64) {
+      try {
+        const decoded = Buffer.from(appSettingsRaw, 'base64').toString('utf-8');
+        // Verifica se o resultado decodificado parece ser JSON
+        if (decoded.trim().startsWith('{') && decoded.trim().endsWith('}')) {
+          jsonString = decoded;
+        } else {
+          // Se decodificou mas não é JSON, tenta usar o original
+          jsonString = appSettingsRaw;
+        }
+      } catch {
+        // Se falhou ao decodificar base64, usa o original
+        jsonString = appSettingsRaw;
+      }
+    } else {
+      // Não parece base64, usa direto
       jsonString = appSettingsRaw;
     }
 
-    appSettingsCache = JSON.parse(jsonString);
-    return appSettingsCache || {};
+    // Valida se realmente é JSON antes de fazer parse
+    const trimmed = jsonString.trim();
+    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
+      console.error('[EnvHelper] Valor não parece ser JSON válido. Primeiros 100 chars:', trimmed.substring(0, 100));
+      appSettingsCache = {};
+      return {};
+    }
+
+    try {
+      const parsed = JSON.parse(jsonString);
+      appSettingsCache = parsed;
+      console.log('[EnvHelper] appsettings.json carregado com sucesso. Chaves:', Object.keys(parsed));
+      return parsed;
+    } catch (parseError) {
+      console.error('[EnvHelper] Erro ao fazer parse do JSON:', parseError);
+      console.error('[EnvHelper] Primeiros 200 chars do valor:', jsonString.substring(0, 200));
+      appSettingsCache = {};
+      return {};
+    }
   } catch (error) {
     console.error('[EnvHelper] Erro ao carregar appsettings.json:', error);
     appSettingsCache = {};
