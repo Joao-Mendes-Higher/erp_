@@ -69,9 +69,6 @@ export async function binanceWithdraw(_params: BinanceWithdrawParams): Promise<{
   console.log('⛔ Saque/Envio pela Binance está desativado.');
   return {};
   
-  // Abaixo permanece o código original como referência (inativo)
-
-  // chama da api do binance
   const apiKey = getRequiredEnv('BINANCE_API_KEY');
   const apiSecret = getRequiredEnv('BINANCE_API_SECRET');
 
@@ -142,7 +139,7 @@ export function getDefaultNetworkForCoin(coin: 'USDT' | 'BTC' | 'TRX' | 'USDC' |
   if (coin === 'USDT') return 'TRX';
   if (coin === 'TRX') return 'TRX';
   if (coin === 'BTC') return 'BTC';
-  if (coin === 'USDC') return 'ERC20'; // ou 'BSC' dependendo da preferência
+  if (coin === 'USDC') return 'ERC20';
   if (coin === 'ETH') return 'ETH';
   return undefined;
 }

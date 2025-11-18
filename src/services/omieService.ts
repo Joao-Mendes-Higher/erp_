@@ -32,13 +32,26 @@ class OmieApiError extends Error {
 
 export class OmieService {
   private readonly baseUrl: string;
-  private readonly appKey: string;
-  private readonly appSecret: string;
+  private _appKey: string | null = null;
+  private _appSecret: string | null = null;
 
   constructor() {
     this.baseUrl = (getEnv('OMIE_BASE_URL') ?? 'https://app.omie.com.br/api/v1').replace(/\/$/, '');
-    this.appKey = this.getRequiredEnv('OMIE_APP_KEY');
-    this.appSecret = this.getRequiredEnv('OMIE_APP_SECRET');
+    // Lazy initialization: não valida variáveis no construtor para permitir build sem elas
+  }
+
+  private get appKey(): string {
+    if (this._appKey === null) {
+      this._appKey = this.getRequiredEnv('OMIE_APP_KEY');
+    }
+    return this._appKey;
+  }
+
+  private get appSecret(): string {
+    if (this._appSecret === null) {
+      this._appSecret = this.getRequiredEnv('OMIE_APP_SECRET');
+    }
+    return this._appSecret;
   }
 
   async syncClients(clients: ERPClientRecord[]): Promise<OmieSyncReport> {
