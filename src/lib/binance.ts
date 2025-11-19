@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { getRequiredEnv } from '@/lib/envHelper';
 
 type BinanceWithdrawParams = {
   coin: 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH';
@@ -19,14 +20,6 @@ const COIN_NETWORKS: Record<BinanceCoin, string[]> = {
   USDC: ['TRX', 'BSC', 'ETH', 'ARBITRUM'],
   ETH: ['ETH', 'ARBITRUM', 'OP'],
 };
-
-function getRequiredEnv(name: string): string {
-  const v = process.env[name];
-  if (!v) {
-    throw new Error(`Variável de ambiente ausente: ${name}`);
-  }
-  return v;
-}
 
 function signQuery(query: string, secret: string): string {
   return crypto.createHmac('sha256', secret).update(query).digest('hex');
