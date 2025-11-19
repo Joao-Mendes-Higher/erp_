@@ -10,6 +10,16 @@ type BinanceWithdrawParams = {
   walletType?: number; // 0: Spot, 1: Funding
 };
 
+type BinanceCoin = BinanceWithdrawParams['coin'];
+
+const COIN_NETWORKS: Record<BinanceCoin, string[]> = {
+  USDT: ['TRX', 'BSC', 'ETH', 'MATIC', 'ARBITRUM'],
+  BTC: ['BTC'],
+  TRX: ['TRX'],
+  USDC: ['TRX', 'BSC', 'ETH', 'ARBITRUM'],
+  ETH: ['ETH', 'ARBITRUM', 'OP'],
+};
+
 function getRequiredEnv(name: string): string {
   const v = process.env[name];
   if (!v) {
@@ -64,11 +74,7 @@ export async function binanceWithdrawTest(params: BinanceWithdrawParams): Promis
   return { id: testId };
 }
 
-export async function binanceWithdraw(_params: BinanceWithdrawParams): Promise<{ id?: string }> {
-  // Desabilitado completamente: nenhuma chamada será feita
-  console.log('⛔ Saque/Envio pela Binance está desativado.');
-  return {};
-  
+export async function binanceWithdraw(initialParams: BinanceWithdrawParams): Promise<{ id?: string }> {
   const apiKey = getRequiredEnv('BINANCE_API_KEY');
   const apiSecret = getRequiredEnv('BINANCE_API_SECRET');
 
@@ -79,7 +85,20 @@ export async function binanceWithdraw(_params: BinanceWithdrawParams): Promise<{
   const timestamp = await getBinanceTimestamp();
   const recvWindow = 60_000; // 60 segundos para compensar diferenças de tempo
 
+  const allowedNetworks = getNetworksForCoin(initialParams.coin);
+  let network = initialParams.network;
+
+  if (allowedNetworks.length > 0) {
+    if (!network) {
+      network = allowedNetworks[0];
+      console.log(`ℹ️ Rede não informada para ${initialParams.coin}. Usando padrão: ${network}`);
+    } else if (!allowedNetworks.includes(network)) {
+      throw new Error(`Rede ${network} não suportada para ${initialParams.coin}. Redes válidas: ${allowedNetworks.join(', ')}`);
+    }
+  }
+
   const searchParams = new URLSearchParams();
+  const params = { ...initialParams, network };
   searchParams.set('coin', params.coin);
   searchParams.set('amount', params.amount);
   searchParams.set('address', params.address);
@@ -132,16 +151,13 @@ export async function binanceWithdraw(_params: BinanceWithdrawParams): Promise<{
   return result;
 }
 
-export function getDefaultNetworkForCoin(coin: 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH'): string | undefined {
-  // Regras simples e explícitas; ajuste conforme necessidade
-  // USDT: rede TRON (TRX) por padrão para taxa baixa; BTC: mainnet; TRX: TRON
-  // USDC: geralmente ERC20 ou BSC; ETH: ETH
-  if (coin === 'USDT') return 'TRX';
-  if (coin === 'TRX') return 'TRX';
-  if (coin === 'BTC') return 'BTC';
-  if (coin === 'USDC') return 'ERC20';
-  if (coin === 'ETH') return 'ETH';
-  return undefined;
+export function getDefaultNetworkForCoin(coin: BinanceCoin): string | undefined {
+  const networks = COIN_NETWORKS[coin];
+  return networks?.[0];
+}
+
+export function getNetworksForCoin(coin: BinanceCoin): string[] {
+  return COIN_NETWORKS[coin] ?? [];
 }
 
 
