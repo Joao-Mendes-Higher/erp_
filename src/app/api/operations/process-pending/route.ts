@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/mongodb';
 import { binanceWithdraw, getDefaultNetworkForCoin } from '@/lib/binance';
+import { getBooleanEnv, getEnv } from '@/lib/envHelper';
 
 export const runtime = 'nodejs';
 
@@ -8,9 +9,11 @@ export const runtime = 'nodejs';
 export async function POST() {
   try {
     // Respeita flag BINANCE_WITHDRAW_ENABLED: se não for 'true', não processa nada
-    if (process.env.BINANCE_WITHDRAW_ENABLED !== 'true') {
+    const withdrawFlagRaw = getEnv('BINANCE_WITHDRAW_ENABLED');
+    if (!getBooleanEnv('BINANCE_WITHDRAW_ENABLED')) {
       return NextResponse.json({
-        message: 'Processamento de pendentes ignorado: saques desativados por configuração (BINANCE_WITHDRAW_ENABLED != "true").',
+        message: 'Processamento de pendentes ignorado: saques desativados por configuração.',
+        flagValue: withdrawFlagRaw ?? '<indefinido>'
       });
     }
 

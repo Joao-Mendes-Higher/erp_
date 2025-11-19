@@ -135,3 +135,22 @@ export function getRequiredEnv(key: string): string {
   return value;
 }
 
+/**
+ * Converte uma variável de ambiente em booleano, aceitando variações comuns.
+ * Valores aceitos como verdadeiros: 'true', '1', 'yes', 'on' (case-insensitive).
+ */
+export function getBooleanEnv(key: string, defaultValue = false): boolean {
+  const value = getEnv(key);
+  if (value === undefined) {
+    return defaultValue;
+  }
+  const normalized = value.trim().toLowerCase();
+  if (['true', '1', 'yes', 'on'].includes(normalized)) {
+    return true;
+  }
+  if (['false', '0', 'no', 'off'].includes(normalized)) {
+    return false;
+  }
+  return defaultValue;
+}
+
