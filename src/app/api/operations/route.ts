@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/mongodb';
+import { getBooleanEnv, getEnv } from '@/lib/envHelper';
 import { binanceWithdraw, getDefaultNetworkForCoin } from '@/lib/binance';
 
 export const runtime = 'nodejs';
@@ -40,7 +41,8 @@ export async function POST(request: Request) {
 
     // Lógica de disparo de saque Binance para operações criadas com status "Concluída"
     // Respeita flag BINANCE_WITHDRAW_ENABLED: se não for 'true', não dispara
-    const IS_WITHDRAW_ENABLED = process.env.BINANCE_WITHDRAW_ENABLED === 'true';
+    const withdrawFlagRaw = getEnv('BINANCE_WITHDRAW_ENABLED');
+    const IS_WITHDRAW_ENABLED = getBooleanEnv('BINANCE_WITHDRAW_ENABLED');
     if (body.status === 'Concluída' && IS_WITHDRAW_ENABLED) {
       console.log(`🔍 DEBUG: Verificando operação criada ${result.insertedId} para saque Binance:`, {
         status: body.status,
@@ -111,7 +113,9 @@ export async function POST(request: Request) {
       }
     } else {
       if (!IS_WITHDRAW_ENABLED) {
-        console.log('⛔ Saque Binance desativado por configuração. Operação criada segue sem disparar saque.');
+        console.log('⛔ Saque Binance desativado por configuração. Operação criada segue sem disparar saque.', {
+          flagValue: withdrawFlagRaw ?? '<indefinido>'
+        });
       } else {
         console.log(`ℹ️ Operação criada com status "${body.status}" - não dispara saque Binance`);
       }

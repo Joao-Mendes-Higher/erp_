@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { getRequiredEnv } from '@/lib/envHelper';
 
 type BinanceWithdrawParams = {
   coin: 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH';
@@ -10,13 +11,15 @@ type BinanceWithdrawParams = {
   walletType?: number; // 0: Spot, 1: Funding
 };
 
-function getRequiredEnv(name: string): string {
-  const v = process.env[name];
-  if (!v) {
-    throw new Error(`Variável de ambiente ausente: ${name}`);
-  }
-  return v;
-}
+type BinanceCoin = BinanceWithdrawParams['coin'];
+
+const COIN_NETWORKS: Record<BinanceCoin, string[]> = {
+  USDT: ['TRX', 'BSC', 'ETH', 'MATIC', 'ARBITRUM'],
+  BTC: ['BTC'],
+  TRX: ['TRX'],
+  USDC: ['TRX', 'BSC', 'ETH', 'ARBITRUM'],
+  ETH: ['ETH', 'ARBITRUM', 'OP'],
+};
 
 function signQuery(query: string, secret: string): string {
   return crypto.createHmac('sha256', secret).update(query).digest('hex');
@@ -64,14 +67,7 @@ export async function binanceWithdrawTest(params: BinanceWithdrawParams): Promis
   return { id: testId };
 }
 
-export async function binanceWithdraw(_params: BinanceWithdrawParams): Promise<{ id?: string }> {
-  // Desabilitado completamente: nenhuma chamada será feita
-  console.log('⛔ Saque/Envio pela Binance está desativado.');
-  return {};
-  
-  // Abaixo permanece o código original como referência (inativo)
-
-  // chama da api do binance
+export async function binanceWithdraw(initialParams: BinanceWithdrawParams): Promise<{ id?: string }> {
   const apiKey = getRequiredEnv('BINANCE_API_KEY');
   const apiSecret = getRequiredEnv('BINANCE_API_SECRET');
 
@@ -82,27 +78,53 @@ export async function binanceWithdraw(_params: BinanceWithdrawParams): Promise<{
   const timestamp = await getBinanceTimestamp();
   const recvWindow = 60_000; // 60 segundos para compensar diferenças de tempo
 
-  const searchParams = new URLSearchParams();
-  searchParams.set('coin', params.coin);
-  searchParams.set('amount', params.amount);
-  searchParams.set('address', params.address);
-  if (params.network) searchParams.set('network', params.network);
-  if (params.addressTag) searchParams.set('addressTag', params.addressTag);
-  if (params.name) searchParams.set('name', params.name);
-  if (typeof params.walletType === 'number') searchParams.set('walletType', String(params.walletType));
-  searchParams.set('timestamp', String(timestamp));
-  searchParams.set('recvWindow', String(recvWindow));
+  const allowedNetworks = getNetworksForCoin(initialParams.coin);
+  let network = initialParams.network;
 
-  const signature = signQuery(searchParams.toString(), apiSecret);
-  searchParams.set('signature', signature);
+  if (allowedNetworks.length > 0) {
+    if (!network) {
+      network = allowedNetworks[0];
+      console.log(`ℹ️ Rede não informada para ${initialParams.coin}. Usando padrão: ${network}`);
+    } else if (!allowedNetworks.includes(network)) {
+      throw new Error(`Rede ${network} não suportada para ${initialParams.coin}. Redes válidas: ${allowedNetworks.join(', ')}`);
+    }
+  }
 
-  const url = `${baseUrl}${endpoint}?${searchParams.toString()}`;
+  // Constrói os parâmetros em um objeto para garantir ordem alfabética
+  const params: Record<string, string> = {
+    coin: initialParams.coin,
+    amount: initialParams.amount,
+    address: initialParams.address,
+    timestamp: String(timestamp),
+    recvWindow: String(recvWindow),
+  };
+
+  if (network) params.network = network;
+  if (initialParams.addressTag) params.addressTag = initialParams.addressTag;
+  if (initialParams.name) params.name = initialParams.name;
+  if (typeof initialParams.walletType === 'number') params.walletType = String(initialParams.walletType);
+
+  // Ordena os parâmetros alfabeticamente (requisito da Binance)
+  const sortedKeys = Object.keys(params).sort();
+  const queryString = sortedKeys
+    .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`)
+    .join('&');
+
+  // Calcula a assinatura ANTES de adicionar o signature
+  const signature = signQuery(queryString, apiSecret);
+
+  // Adiciona a assinatura e constrói a URL final
+  const finalQueryString = `${queryString}&signature=${signature}`;
+  const url = `${baseUrl}${endpoint}?${finalQueryString}`;
+
+  console.log('🔐 Query string para assinatura:', queryString);
+  console.log('🔐 Assinatura calculada:', signature.substring(0, 10) + '...');
 
   console.log('🚀 Executando saque Binance:', {
-    coin: params.coin,
-    amount: params.amount,
-    address: params.address,
-    network: params.network,
+    coin: initialParams.coin,
+    amount: initialParams.amount,
+    address: initialParams.address,
+    network,
     timestamp,
     recvWindow,
     serverTime: new Date(timestamp).toISOString()
@@ -135,16 +157,13 @@ export async function binanceWithdraw(_params: BinanceWithdrawParams): Promise<{
   return result;
 }
 
-export function getDefaultNetworkForCoin(coin: 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH'): string | undefined {
-  // Regras simples e explícitas; ajuste conforme necessidade
-  // USDT: rede TRON (TRX) por padrão para taxa baixa; BTC: mainnet; TRX: TRON
-  // USDC: geralmente ERC20 ou BSC; ETH: ETH
-  if (coin === 'USDT') return 'TRX';
-  if (coin === 'TRX') return 'TRX';
-  if (coin === 'BTC') return 'BTC';
-  if (coin === 'USDC') return 'ERC20'; // ou 'BSC' dependendo da preferência
-  if (coin === 'ETH') return 'ETH';
-  return undefined;
+export function getDefaultNetworkForCoin(coin: BinanceCoin): string | undefined {
+  const networks = COIN_NETWORKS[coin];
+  return networks?.[0];
+}
+
+export function getNetworksForCoin(coin: BinanceCoin): string[] {
+  return COIN_NETWORKS[coin] ?? [];
 }
 
 

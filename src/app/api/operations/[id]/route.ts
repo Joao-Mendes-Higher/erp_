@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
 import { binanceWithdraw, getDefaultNetworkForCoin } from '@/lib/binance';
+import { getBooleanEnv, getEnv } from '@/lib/envHelper';
 
 export const runtime = 'nodejs';
 
@@ -38,7 +39,8 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
       operationType: updated?.operationType
     });
     
-    const IS_WITHDRAW_ENABLED = process.env.BINANCE_WITHDRAW_ENABLED === 'true';
+    const withdrawFlagRaw = getEnv('BINANCE_WITHDRAW_ENABLED');
+    const IS_WITHDRAW_ENABLED = getBooleanEnv('BINANCE_WITHDRAW_ENABLED');
     if (updated?.status === 'Concluída' && IS_WITHDRAW_ENABLED) {
       console.log(`✅ Status "Concluída" detectado para operação ${id}`);
       
@@ -100,7 +102,9 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
       }
     } else {
       if (!IS_WITHDRAW_ENABLED) {
-        console.log('⛔ Saque Binance desativado por configuração. Atualização segue sem disparar saque.');
+        console.log('⛔ Saque Binance desativado por configuração. Atualização segue sem disparar saque.', {
+          flagValue: withdrawFlagRaw ?? '<indefinido>'
+        });
       } else {
         console.log(`❌ Status NÃO é "Concluída" para operação ${id}. Status atual:`, updated?.status);
       }
