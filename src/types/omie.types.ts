@@ -60,6 +60,7 @@ export const erpOpportunitySchema = z.object({
   closedAt: dateSchema.optional(),
   notes: z.string().optional(),
   items: z.array(erpOpportunityItemSchema).optional(),
+  contactOmieId: z.number().optional(),
 });
 
 export type ERPOpportunityRecord = z.infer<typeof erpOpportunitySchema>;

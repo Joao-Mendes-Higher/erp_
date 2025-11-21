@@ -42,9 +42,11 @@ export class OmieService {
   }
 
   async syncClients(clients: ERPClientRecord[]): Promise<OmieSyncReport> {
-    // Usa IncluirCliente que cria ou atualiza baseado no codigo_cliente_integracao
-    return this.syncRecords('clients', 'IncluirCliente', clients, (client) => this.buildClientPayload(client));
-  }
+  // Usa UpsertCliente que faz upsert baseado no codigo_cliente_integracao
+  return this.syncRecords('clients', 'UpsertCliente', clients, (client) =>
+    this.buildClientPayload(client),
+  );
+}
 
   async syncOpportunities(opportunities: ERPOpportunityRecord[]): Promise<OmieSyncReport> {
     // Usa IncluirOportunidade que cria ou atualiza baseado no cCodIntOportunidade
@@ -97,7 +99,6 @@ export class OmieService {
       expandedRecords,
       (record) => ({
         codigo_cliente_integracao: record.volume.clientIntegrationId,
-        codigo_cliente: record.volume.clientOmieId,
         campo: record.campo,
         conteudo: record.conteudo,
       }),
@@ -126,6 +127,7 @@ export class OmieService {
         
         const integrationId = payloadAny.codigo_cliente_integracao || 
                              payloadAny.cabecalho?.cCodIntOportunidade ||
+                             payloadAny.identificacao?.cCodIntOp ||
                              'N/A';
         
         const omieId = responseAny?.codigo_cliente_omie || 
@@ -145,9 +147,12 @@ export class OmieService {
         
         successes.push({ payload, response });
       } catch (error) {
-        const integrationId = (payload as any).codigo_cliente_integracao || 
-                             (payload as any).cabecalho?.cCodIntOportunidade ||
-                             'N/A';
+        const payloadAny = payload as any; 
+        const integrationId =
+          payloadAny.codigo_cliente_integracao ||
+          payloadAny.cabecalho?.cCodIntOportunidade ||
+          payloadAny.identificacao?.cCodIntOp || 
+          'N/A';
         console.error(`[Omie] ❌ Falha ao processar ${call} (ID: ${integrationId}):`, error);
         errors.push({
           payload,
@@ -242,13 +247,13 @@ Primeiros 500 chars da resposta: ${raw.substring(0, 500)}`;
     const caracteristicas =
       client.characteristics &&
       Object.entries(client.characteristics).map(([key, value]) => ({
-        cCaracteristica: key,
-        cConteudo: String(value),
+        campo: key,
+        conteudo: String(value),
       }));
 
     const payload: Record<string, unknown> = {
       codigo_cliente_integracao: client.integrationId,
-      codigo_cliente: client.omieId,
+      codigo_cliente_omie: client.omieId,
       razao_social: client.legalName,
       nome_fantasia: client.tradeName ?? client.legalName,
       cnpj_cpf: this.onlyNumbers(client.taxpayerId),
@@ -258,7 +263,7 @@ Primeiros 500 chars da resposta: ${raw.substring(0, 500)}`;
       telefone2_ddd: this.extractDDD(client.mobile)?.ddd,
       telefone2_numero: this.extractDDD(client.mobile)?.number,
       endereco: address.street,
-      numero: address.number,
+      endereco_numero: address.number,
       bairro: address.district,
       cidade: address.city,
       estado: address.state,
@@ -269,39 +274,47 @@ Primeiros 500 chars da resposta: ${raw.substring(0, 500)}`;
       cInscricaoMunicipal: undefined,
       cInscricaoEstadual: undefined,
       inativo: client.isLead ? 'S' : 'N',
-      codigo_vendedor: client.salespersonCode,
+      // codigo_vendedor: client.salespersonCode,
     };
 
     return this.cleanPayload(payload);
   }
 
   private buildOpportunityPayload(opportunity: ERPOpportunityRecord): Record<string, unknown> {
-    // Formato esperado pela API Omie para IncluirOportunidade
-    // cCodIntConta não faz parte de identificacao, deve ser nCodConta ou usar outro campo
-    const identificacao: Record<string, unknown> = {
-      cCodIntOp: opportunity.integrationId,
-      nCodOp: opportunity.omieId,
-      // Removido cCodIntConta - não faz parte da estrutura identificacao
-      nCodConta: opportunity.clientOmieId, // Usa o código Omie do cliente se disponível
-      cDesOp: opportunity.name,
-      nCodEtapa: opportunity.stageCode,
-      nCodStatus: opportunity.statusCode,
-      nCodTipo: opportunity.typeCode,
-      nCodOrigem: opportunity.originCode,
-      nCodVendedor: opportunity.sellerCode,
-      nValorTotal: opportunity.value,
-      nProbabilidade: opportunity.probability,
-      dDataInicio: this.formatDate(opportunity.openedAt),
-      dDataPrevisao: this.formatDate(opportunity.forecastCloseAt),
-      dDataFechamento: this.formatDate(opportunity.closedAt),
-      cObservacao: opportunity.notes,
-    };
+    // Estrutura ajustada para o método IncluirOportunidade da API Omie
+    const identificacao: Record<string, unknown> = {             
+      cCodIntOp: opportunity.integrationId,                      
+      nCodOp: opportunity.omieId,                                
+      cDesOp: opportunity.name,                                  
+      nCodConta: opportunity.clientOmieId, 
+      nCodContato: opportunity.contactOmieId,                      
+      // nCodEtapa: opportunity.stageCode,                          
+      // nCodStatus: opportunity.statusCode,                        
+      // nCodTipo: opportunity.typeCode,                            
+      nCodOrigem: opportunity.originCode,                        
+      nCodVendedor: opportunity.sellerCode,                      
+      // Removidos campos não suportados em identificacao:
+      // dDataInicio, dDataPrevisao, dDataFechamento, nValorTotal, nProbabilidade, cObservacao
+    };                                                          
 
-    const items = opportunity.items?.map((item) => this.buildOpportunityItem(item));
+    // Previsão de fechamento (substitui dDataFechamento / dDataPrevisao)
+    let previsaoTemp: Record<string, unknown> | undefined = undefined; 
+    if (opportunity.forecastCloseAt) {                                
+      const d = new Date(opportunity.forecastCloseAt);                
+      const prob = opportunity.probability ?? 100;                    
+      previsaoTemp = {                                               
+        nTemperatura: prob,                                          
+        nMesPrev: d.getMonth() + 1,                                  
+        nAnoPrev: d.getFullYear(),                                   
+      };                                                              
+    }                                                                 
 
-    return this.cleanPayload({
-      identificacao: this.cleanPayload(identificacao),
-      produto_servico: items && items.length > 0 ? items : undefined,
+    const items = opportunity.items?.map((item) => this.buildOpportunityItem(item)); 
+
+    return this.cleanPayload({                                        
+      identificacao: this.cleanPayload(identificacao),                
+      previsaoTemp,                                                   
+      produto_servico: items && items.length > 0 ? items : undefined, 
     });
   }
 
