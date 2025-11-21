@@ -90,28 +90,41 @@ export async function binanceWithdraw(initialParams: BinanceWithdrawParams): Pro
     }
   }
 
-  const searchParams = new URLSearchParams();
-  const params = { ...initialParams, network };
-  searchParams.set('coin', params.coin);
-  searchParams.set('amount', params.amount);
-  searchParams.set('address', params.address);
-  if (params.network) searchParams.set('network', params.network);
-  if (params.addressTag) searchParams.set('addressTag', params.addressTag);
-  if (params.name) searchParams.set('name', params.name);
-  if (typeof params.walletType === 'number') searchParams.set('walletType', String(params.walletType));
-  searchParams.set('timestamp', String(timestamp));
-  searchParams.set('recvWindow', String(recvWindow));
+  // Constrói os parâmetros em um objeto para garantir ordem alfabética
+  const params: Record<string, string> = {
+    coin: initialParams.coin,
+    amount: initialParams.amount,
+    address: initialParams.address,
+    timestamp: String(timestamp),
+    recvWindow: String(recvWindow),
+  };
 
-  const signature = signQuery(searchParams.toString(), apiSecret);
-  searchParams.set('signature', signature);
+  if (network) params.network = network;
+  if (initialParams.addressTag) params.addressTag = initialParams.addressTag;
+  if (initialParams.name) params.name = initialParams.name;
+  if (typeof initialParams.walletType === 'number') params.walletType = String(initialParams.walletType);
 
-  const url = `${baseUrl}${endpoint}?${searchParams.toString()}`;
+  // Ordena os parâmetros alfabeticamente (requisito da Binance)
+  const sortedKeys = Object.keys(params).sort();
+  const queryString = sortedKeys
+    .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`)
+    .join('&');
+
+  // Calcula a assinatura ANTES de adicionar o signature
+  const signature = signQuery(queryString, apiSecret);
+
+  // Adiciona a assinatura e constrói a URL final
+  const finalQueryString = `${queryString}&signature=${signature}`;
+  const url = `${baseUrl}${endpoint}?${finalQueryString}`;
+
+  console.log('🔐 Query string para assinatura:', queryString);
+  console.log('🔐 Assinatura calculada:', signature.substring(0, 10) + '...');
 
   console.log('🚀 Executando saque Binance:', {
-    coin: params.coin,
-    amount: params.amount,
-    address: params.address,
-    network: params.network,
+    coin: initialParams.coin,
+    amount: initialParams.amount,
+    address: initialParams.address,
+    network,
     timestamp,
     recvWindow,
     serverTime: new Date(timestamp).toISOString()
