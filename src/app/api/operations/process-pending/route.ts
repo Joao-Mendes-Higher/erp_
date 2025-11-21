@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/mongodb';
 import { binanceWithdraw, getDefaultNetworkForCoin } from '@/lib/binance';
+import { getBooleanEnv, getEnv } from '@/lib/envHelper';
 
 export const runtime = 'nodejs';
 
@@ -8,9 +9,11 @@ export const runtime = 'nodejs';
 export async function POST() {
   try {
     // Respeita flag BINANCE_WITHDRAW_ENABLED: se não for 'true', não processa nada
-    if (process.env.BINANCE_WITHDRAW_ENABLED !== 'true') {
+    const withdrawFlagRaw = getEnv('BINANCE_WITHDRAW_ENABLED');
+    if (!getBooleanEnv('BINANCE_WITHDRAW_ENABLED')) {
       return NextResponse.json({
-        message: 'Processamento de pendentes ignorado: saques desativados por configuração (BINANCE_WITHDRAW_ENABLED != "true").',
+        message: 'Processamento de pendentes ignorado: saques desativados por configuração.',
+        flagValue: withdrawFlagRaw ?? '<indefinido>'
       });
     }
 
@@ -19,7 +22,7 @@ export async function POST() {
     // Busca todas as operações "Concluída" com cripto que não têm binanceWithdrawalId
     const pendingOperations = await db.collection('operations').find({
       status: 'Concluída',
-      currency: { $in: ['USDT', 'BTC', 'TRX'] },
+      currency: { $in: ['USDT', 'BTC', 'TRX', 'USDC', 'ETH'] },
       customerWalletAddress: { $exists: true, $ne: '' },
       binanceWithdrawalId: { $exists: false }
     }).toArray();
@@ -42,7 +45,7 @@ export async function POST() {
           network: operation.customerWalletNetwork || 'padrão'
         });
 
-        const coin = operation.currency as 'USDT' | 'BTC' | 'TRX';
+        const coin = operation.currency as 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH';
         const network = operation.customerWalletNetwork || getDefaultNetworkForCoin(coin);
         const amountStr = String(operation.currencyValue);
 

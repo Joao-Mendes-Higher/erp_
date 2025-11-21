@@ -71,7 +71,7 @@ __turbopack_context__.s({
 });
 var __TURBOPACK__imported__module__$5b$externals$5d2f$mongodb__$5b$external$5d$__$28$mongodb$2c$__cjs$29$__ = __turbopack_context__.i("[externals]/mongodb [external] (mongodb, cjs)");
 ;
-const uri = process.env.MONGODB_URI || "mongodb://localhost:27017";
+const uri = process.env.MONGODB_URI || "mongodb://localhost:27017/";
 const dbName = process.env.MONGODB_DB || "erp";
 console.log(uri);
 let clientPromise;
@@ -104,10 +104,37 @@ var { g: global, __dirname } = __turbopack_context__;
 __turbopack_context__.s({
     "binanceWithdraw": (()=>binanceWithdraw),
     "binanceWithdrawTest": (()=>binanceWithdrawTest),
-    "getDefaultNetworkForCoin": (()=>getDefaultNetworkForCoin)
+    "getDefaultNetworkForCoin": (()=>getDefaultNetworkForCoin),
+    "getNetworksForCoin": (()=>getNetworksForCoin)
 });
 var __TURBOPACK__imported__module__$5b$externals$5d2f$crypto__$5b$external$5d$__$28$crypto$2c$__cjs$29$__ = __turbopack_context__.i("[externals]/crypto [external] (crypto, cjs)");
 ;
+const COIN_NETWORKS = {
+    USDT: [
+        'TRX',
+        'BSC',
+        'ETH',
+        'MATIC',
+        'ARBITRUM'
+    ],
+    BTC: [
+        'BTC'
+    ],
+    TRX: [
+        'TRX'
+    ],
+    USDC: [
+        'TRX',
+        'BSC',
+        'ETH',
+        'ARBITRUM'
+    ],
+    ETH: [
+        'ETH',
+        'ARBITRUM',
+        'OP'
+    ]
+};
 function getRequiredEnv(name) {
     const v = process.env[name];
     if (!v) {
@@ -153,34 +180,78 @@ async function binanceWithdrawTest(params) {
         id: testId
     };
 }
-async function binanceWithdraw(_params) {
-    // Desabilitado completamente: nenhuma chamada será feita
-    console.log('⛔ Saque/Envio pela Binance está desativado.');
-    return {};
-    "TURBOPACK unreachable";
-    // Abaixo permanece o código original como referência (inativo)
-    // chama da api do binance
-    const apiKey = undefined;
-    const apiSecret = undefined;
-    const baseUrl = undefined;
-    const endpoint = undefined;
+async function binanceWithdraw(initialParams) {
+    const apiKey = getRequiredEnv('BINANCE_API_KEY');
+    const apiSecret = getRequiredEnv('BINANCE_API_SECRET');
+    const baseUrl = process.env.BINANCE_API_BASE_URL || 'https://api.binance.com';
+    const endpoint = '/sapi/v1/capital/withdraw/apply';
     // Obtém timestamp sincronizado com servidor Binance
-    const timestamp = undefined;
-    const recvWindow = undefined; // 60 segundos para compensar diferenças de tempo
-    const searchParams = undefined;
-    const signature = undefined;
-    const url = undefined;
-    const res = undefined;
+    const timestamp = await getBinanceTimestamp();
+    const recvWindow = 60_000; // 60 segundos para compensar diferenças de tempo
+    const allowedNetworks = getNetworksForCoin(initialParams.coin);
+    let network = initialParams.network;
+    if (allowedNetworks.length > 0) {
+        if (!network) {
+            network = allowedNetworks[0];
+            console.log(`ℹ️ Rede não informada para ${initialParams.coin}. Usando padrão: ${network}`);
+        } else if (!allowedNetworks.includes(network)) {
+            throw new Error(`Rede ${network} não suportada para ${initialParams.coin}. Redes válidas: ${allowedNetworks.join(', ')}`);
+        }
+    }
+    const searchParams = new URLSearchParams();
+    const params = {
+        ...initialParams,
+        network
+    };
+    searchParams.set('coin', params.coin);
+    searchParams.set('amount', params.amount);
+    searchParams.set('address', params.address);
+    if (params.network) searchParams.set('network', params.network);
+    if (params.addressTag) searchParams.set('addressTag', params.addressTag);
+    if (params.name) searchParams.set('name', params.name);
+    if (typeof params.walletType === 'number') searchParams.set('walletType', String(params.walletType));
+    searchParams.set('timestamp', String(timestamp));
+    searchParams.set('recvWindow', String(recvWindow));
+    const signature = signQuery(searchParams.toString(), apiSecret);
+    searchParams.set('signature', signature);
+    const url = `${baseUrl}${endpoint}?${searchParams.toString()}`;
+    console.log('🚀 Executando saque Binance:', {
+        coin: params.coin,
+        amount: params.amount,
+        address: params.address,
+        network: params.network,
+        timestamp,
+        recvWindow,
+        serverTime: new Date(timestamp).toISOString()
+    });
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'X-MBX-APIKEY': apiKey,
+            'Content-Type': 'application/json'
+        }
+    });
+    if (!res.ok) {
+        const text = await res.text().catch(()=>'');
+        console.error('❌ Erro Binance:', res.status, text);
+        throw new Error(`Binance withdraw falhou: ${res.status} ${text}`);
+    }
     // Resposta típica: { id: "7213fea8e94b4a5593d507237e5a555b" }
-    const result = undefined;
+    const result = await res.json();
+    // VALIDAÇÃO CRÍTICA: Verifica se realmente temos um ID de saque
+    if (!result || !result.id) {
+        console.error('❌ Resposta inválida da Binance:', result);
+        throw new Error('Resposta inválida da Binance: ID de saque não encontrado');
+    }
+    console.log('✅ Saque Binance executado com sucesso:', result);
+    return result;
 }
 function getDefaultNetworkForCoin(coin) {
-    // Regras simples e explícitas; ajuste conforme necessidade
-    // USDT: rede TRON (TRX) por padrão para taxa baixa; BTC: mainnet; TRX: TRON
-    if (coin === 'USDT') return 'TRX';
-    if (coin === 'TRX') return 'TRX';
-    if (coin === 'BTC') return 'BTC';
-    return undefined;
+    const networks = COIN_NETWORKS[coin];
+    return networks?.[0];
+}
+function getNetworksForCoin(coin) {
+    return COIN_NETWORKS[coin] ?? [];
 }
 }}),
 "[project]/src/app/api/operations/route.ts [app-route] (ecmascript)": ((__turbopack_context__) => {
@@ -245,7 +316,9 @@ async function POST(request) {
             const coin = body.currency && [
                 'USDT',
                 'BTC',
-                'TRX'
+                'TRX',
+                'USDC',
+                'ETH'
             ].includes(body.currency) ? body.currency : undefined;
             console.log(`🔍 DEBUG: Verificação de moeda:`, {
                 currency: body.currency,

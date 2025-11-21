@@ -1,4 +1,5 @@
 import assert from 'node:assert';
+import { getEnv } from '@/lib/envHelper';
 
 type SendMailParams = {
   fromEmail: string;
@@ -11,9 +12,19 @@ type SendMailParams = {
 
 async function getGraphAccessToken(): Promise<string> {
   // Saneamento básico: remover espaços e aspas acidentais
-  const tenantIdRaw = process.env.GRAPH_TENANT_ID;
-  const clientIdRaw = process.env.GRAPH_CLIENT_ID;
-  const clientSecretRaw = process.env.GRAPH_CLIENT_SECRET;
+  // Usa getEnv para ler de process.env ou appsettings.json
+  const tenantIdRaw = getEnv('GRAPH_TENANT_ID');
+  const clientIdRaw = getEnv('GRAPH_CLIENT_ID');
+  const clientSecretRaw = getEnv('GRAPH_CLIENT_SECRET');
+
+  // Debug: verificar se as variáveis estão sendo lidas corretamente
+  if (!tenantIdRaw || tenantIdRaw.includes('~') || tenantIdRaw.length > 50) {
+    console.error('[GraphMail] GRAPH_TENANT_ID inválido ou ausente:', {
+      hasValue: !!tenantIdRaw,
+      length: tenantIdRaw?.length,
+      firstChars: tenantIdRaw?.substring(0, 20),
+    });
+  }
 
   assert(tenantIdRaw, 'GRAPH_TENANT_ID ausente');
   assert(clientIdRaw, 'GRAPH_CLIENT_ID ausente');

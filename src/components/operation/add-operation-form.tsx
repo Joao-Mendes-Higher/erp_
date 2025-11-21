@@ -22,10 +22,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import type { Operation } from '@/lib/types';
-import { getOperations } from '@/services/operationService';
+import { getOperations, updateOperation } from '@/services/operationService';
 import type { ExchangeRate } from '@/types/common.types';
 import { exchangeRateService } from '@/services/exchangeRateService';
 import { PaymentSelectionForm } from './payment-selection-form';
+import { TwoFactorAuthForm } from '@/components/two-factor-auth-form';
+import { requires2FA } from '@/lib/twoFactorAuth';
 
 function formatCPF(rawValue: string): string {
   const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 11);
@@ -133,6 +135,10 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [knownCompanies, setKnownCompanies] = useState<{ companyName: string; cnpj: string }[]>([]);
   const [paymentData, setPaymentData] = useState<{ brlValue: number } | null>(null);
   const [isPaymentConfirmed, setIsPaymentConfirmed] = useState(false);
+  
+  // Estados para 2FA
+  const [twoFactorSessionId, setTwoFactorSessionId] = useState<string | null>(null);
+  const [pendingOperation, setPendingOperation] = useState<Omit<Operation, 'id'> | null>(null);
 
   // Estados para cotações em tempo real
   const [exchangeRates, setExchangeRates] = useState<Map<string, ExchangeRate>>(new Map());
@@ -483,7 +489,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     handleSubmitOperation(provider);
   }
 
-  const handleSubmitOperation = (provider?: string) => {
+  const handleSubmitOperation = async (provider?: string) => {
     if (!detailsData || !modality) return;
     setIsLoading(true);
 
@@ -542,40 +548,102 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       operationValue: operationStatus === 'Concluída' ? Math.round((detailsData.currencyValue * detailsData.clientRate) * 100) / 100 : undefined,
       receitaBruta: lucroBruto,
       receitaLiquida: receitaLiquida,
-      // Campos de carteira removidos temporariamente
-      customerWalletAddress: undefined,
-      customerWalletNetwork: undefined,
+      customerWalletAddress: detailsData.customerWalletAddress,
+      customerWalletNetwork: detailsData.customerWalletNetwork,
     };
 
-    // Validar spread mínimo do admin antes de salvar - TEMPORARIAMENTE DESABILITADA PARA TESTES
-    // fetch('/api/admin/spreads', { cache: 'no-store' })
-    //   .then(r => r.json())
-    //   .then((cfg) => {
-    //     const spreads = (cfg?.spreads || []) as Array<{ currency: string; minSpread: number }>;
-    //     const min = spreads.find(s => s.currency === detailsData.currency)?.minSpread ?? 0;
-    //     if (spreadAbsolute < min) {
-    //       setIsLoading(false);
-    //       return toast({ variant: 'destructive', title: 'Spread abaixo do mínimo', description: `Para ${detailsData.currency}, o mínimo é ${min.toFixed(4)}.` });
-    //     }
-    //     setTimeout(() => {
-    //       onSaveOperation(finalOperation, operationToEdit?.id);
-    //       setIsLoading(false);
-    //     }, 300);
-    //   })
-    //   .catch(() => {
-    //     // Se não conseguir carregar configuração, prossegue mas alerta
-    //     toast({ title: 'Aviso', description: 'Não foi possível validar o spread mínimo (config admin indisponível).' });
-    //     setTimeout(() => {
-    //       onSaveOperation(finalOperation, operationToEdit?.id);
-    //       setIsLoading(false);
-    //     }, 300);
-    //   });
+    // Verifica se requer 2FA (operação cripto com endereço de carteira)
+    const needs2FA = requires2FA(detailsData.currency) && 
+                     detailsData.customerWalletAddress && 
+                     detailsData.customerWalletAddress.trim() !== '';
 
-    // TEMPORARIAMENTE: Salva operação sem validação de spread mínimo
+    if (needs2FA) {
+      try {
+        // Cria sessão 2FA ANTES de salvar a operação (telefones vêm de env vars)
+        // Usa um ID temporário que será atualizado após salvar
+        const tempOperationId = `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        
+        const sessionResponse = await fetch('/api/two-factor/create-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            operationId: tempOperationId,
+          }),
+        });
+
+        if (!sessionResponse.ok) {
+          const error = await sessionResponse.json();
+          throw new Error(error.message || 'Erro ao criar sessão 2FA');
+        }
+
+        const sessionData = await sessionResponse.json();
+
+        // Armazena dados para 2FA (sem salvar operação ainda)
+        // Códigos já foram enviados automaticamente aos dois emails
+        setPendingOperation(finalOperation);
+        setTwoFactorSessionId(sessionData.sessionId);
+        
+        toast({
+          title: 'Códigos enviados',
+          description: 'Códigos foram enviados por email para os endereços cadastrados.',
+        });
+        
+        setStep(4); // Vai para step de 2FA
+        setIsLoading(false);
+      } catch (error) {
+        console.error('Erro ao criar sessão 2FA:', error);
+        setIsLoading(false);
+        toast({
+          variant: 'destructive',
+          title: 'Erro ao iniciar 2FA',
+          description: error instanceof Error ? error.message : 'Não foi possível iniciar a verificação 2FA',
+        });
+      }
+    } else {
+      // Não requer 2FA - salva diretamente
     setTimeout(() => {
       onSaveOperation(finalOperation, operationToEdit?.id);
       setIsLoading(false);
     }, 300);
+    }
+  };
+
+  const handle2FAVerified = async () => {
+    if (!pendingOperation || !twoFactorSessionId) return;
+    
+    setIsLoading(true);
+    try {
+      // Salva operação APENAS após 2FA confirmado, já como "Concluída"
+      // Isso vai disparar o saque automaticamente na API
+      await onSaveOperation(pendingOperation, operationToEdit?.id);
+      
+      // Atualiza sessão 2FA com ID real da operação (se necessário para histórico)
+      // Por enquanto, a sessão já foi verificada, então não precisa atualizar
+      
+      toast({
+        title: 'Operação concluída',
+        description: '2FA verificado e operação salva com sucesso. Saque será executado automaticamente.',
+      });
+      
+      // Limpa estados
+      setPendingOperation(null);
+      setTwoFactorSessionId(null);
+      setIsLoading(false);
+    } catch (error) {
+      console.error('Erro ao salvar operação após 2FA:', error);
+      setIsLoading(false);
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao salvar operação',
+        description: 'Não foi possível salvar a operação após verificação 2FA',
+      });
+    }
+  };
+
+  const handle2FACancel = () => {
+    setPendingOperation(null);
+    setTwoFactorSessionId(null);
+    setStep(3); // Volta para step anterior
   };
 
   const goBack = () => {
@@ -730,7 +798,40 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               )} />
             </div>
 
-            {/* Campos de carteira removidos temporariamente */}
+            {/* Campos de carteira para operações cripto */}
+            {(watchCurrency && ['USDC', 'USDT', 'TRX', 'BTC', 'ETH'].includes(watchCurrency.toUpperCase())) && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 p-4 border rounded-lg bg-muted/30">
+                <FormField control={form.control} name="customerWalletAddress" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Endereço da Carteira do Cliente</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Ex: Txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="customerWalletNetwork" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Rede da Carteira</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Selecione a rede" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="TRX">TRX (TRON)</SelectItem>
+                        <SelectItem value="BSC">BSC (Binance Smart Chain)</SelectItem>
+                        <SelectItem value="ETH">ETH (Ethereum)</SelectItem>
+                        <SelectItem value="BTC">BTC (Bitcoin)</SelectItem>
+                        <SelectItem value="ERC20">ERC20</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              </div>
+            )}
 
             {isPaymentConfirmed && (
               <Alert className="my-4 border-green-200 bg-green-50">
@@ -947,6 +1048,14 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               ))}
             </RadioGroup>
           </CardContent></Card>
+      )}
+
+      {step === 4 && twoFactorSessionId && (
+        <TwoFactorAuthForm
+          sessionId={twoFactorSessionId}
+          onVerified={handle2FAVerified}
+          onCancel={handle2FACancel}
+        />
       )}
 
     </div>
