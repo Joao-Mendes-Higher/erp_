@@ -18,10 +18,13 @@ function decodeToken(token: string): { email: string; roles: string[] } | null {
   }
 }
 
-function canAccess(roles: string[], sector: 'financeiro' | 'operacional'): boolean {
+type Sector = 'financeiro' | 'operacional' | 'comercial';
+
+function canAccess(roles: string[], sector: Sector): boolean {
   if (roles.includes('admin')) return true;
   if (sector === 'financeiro') return roles.includes('financeiro');
-  return roles.includes('operacional');
+  if (sector === 'operacional') return roles.includes('operacional');
+  return roles.includes('comercial');
 }
 
 export async function middleware(req: NextRequest) {
@@ -60,11 +63,11 @@ export async function middleware(req: NextRequest) {
   }
 
   // Protege dashboards por setor
-  const sectorMatch = pathname.match(/^\/(financeiro|operacional)\//);
+  const sectorMatch = pathname.match(/^\/(financeiro|operacional|comercial)\//);
   if (!sectorMatch) {
     return NextResponse.next();
   }
-  const sector = sectorMatch[1] as 'financeiro' | 'operacional';
+  const sector = sectorMatch[1] as Sector;
   // Permitir acesso à página de login sem autenticação
   if (pathname === `/${sector}/login` || pathname.startsWith(`/${sector}/login`)) {
     // Se já estiver autenticado e tentar acessar o login, manda para o dashboard
@@ -96,6 +99,7 @@ export const config = {
   matcher: [
     '/financeiro/:path*',
     '/operacional/:path*',
+    '/comercial/:path*',
     '/admin/:path*',
   ],
 };

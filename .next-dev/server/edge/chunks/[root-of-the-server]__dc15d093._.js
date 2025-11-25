@@ -52,7 +52,8 @@ function decodeToken(token) {
 function canAccess(roles, sector) {
     if (roles.includes('admin')) return true;
     if (sector === 'financeiro') return roles.includes('financeiro');
-    return roles.includes('operacional');
+    if (sector === 'operacional') return roles.includes('operacional');
+    return roles.includes('comercial');
 }
 async function middleware(req) {
     const { pathname } = req.nextUrl;
@@ -83,7 +84,7 @@ async function middleware(req) {
         return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$esm$2f$server$2f$web$2f$spec$2d$extension$2f$response$2e$js__$5b$middleware$2d$edge$5d$__$28$ecmascript$29$__["NextResponse"].next();
     }
     // Protege dashboards por setor
-    const sectorMatch = pathname.match(/^\/(financeiro|operacional)\//);
+    const sectorMatch = pathname.match(/^\/(financeiro|operacional|comercial)\//);
     if (!sectorMatch) {
         return __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$esm$2f$server$2f$web$2f$spec$2d$extension$2f$response$2e$js__$5b$middleware$2d$edge$5d$__$28$ecmascript$29$__["NextResponse"].next();
     }
@@ -118,6 +119,7 @@ const config = {
     matcher: [
         '/financeiro/:path*',
         '/operacional/:path*',
+        '/comercial/:path*',
         '/admin/:path*'
     ]
 };

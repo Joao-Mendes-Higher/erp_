@@ -21,8 +21,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const sectorName = sector === 'financeiro' ? 'Financeiro' : 'Operacional';
-
+  const sectorName = {
+    financeiro: 'Financeiro',
+    comercial: 'Comercial',
+    operacional: 'Operacional',
+  };
+  
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -50,7 +54,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md shadow-2xl animate-fade-in-scale">
         <CardHeader className="text-center">
           <Logo className="justify-center mb-4" />
-          <CardTitle className="text-2xl font-bold text-muted-foreground -mt-4">Setor {sectorName}</CardTitle>
+          <CardTitle className="text-2xl font-bold text-muted-foreground -mt-4">Setor {sectorName[sector as keyof typeof sectorName]}</CardTitle>
           <CardDescription className="pt-2">Acesse com seu email e senha.</CardDescription>
         </CardHeader>
         <CardContent>

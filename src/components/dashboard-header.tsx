@@ -13,7 +13,11 @@ interface DashboardHeaderProps {
 export default function DashboardHeader({ sectorName }: DashboardHeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const sector = pathname?.startsWith('/financeiro') ? 'financeiro' : 'operacional';
+  const sector = pathname?.startsWith('/financeiro') 
+  ? 'financeiro' 
+  : pathname?.startsWith('/comercial')
+    ? 'comercial' 
+    : 'operacional';
 
   const handleLogout = useCallback(async () => {
     try {
