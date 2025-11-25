@@ -761,6 +761,18 @@ body {
   height: 100svh;
 }
 
+.h-32 {
+  height: 8rem;
+}
+
+.h-72 {
+  height: 18rem;
+}
+
+.h-80 {
+  height: 20rem;
+}
+
 .max-h-32 {
   max-height: 8rem;
 }
@@ -921,8 +933,8 @@ body {
   max-width: 12rem;
 }
 
-.max-w-4xl {
-  max-width: 56rem;
+.max-w-6xl {
+  max-width: 72rem;
 }
 
 .max-w-\[--skeleton-width\] {
@@ -939,10 +951,6 @@ body {
 
 .max-w-sm {
   max-width: 24rem;
-}
-
-.max-w-6xl {
-  max-width: 72rem;
 }
 
 .flex-1 {
@@ -1262,6 +1270,10 @@ body {
   overflow: hidden;
 }
 
+.overflow-x-auto {
+  overflow-x: auto;
+}
+
 .overflow-y-auto {
   overflow-y: auto;
 }
@@ -1398,6 +1410,10 @@ body {
 .border-yellow-200 {
   --tw-border-opacity: 1;
   border-color: rgb(254 240 138 / var(--tw-border-opacity, 1));
+}
+
+.border-border\/70 {
+  border-color: hsl(var(--border) / .7);
 }
 
 .border-l-transparent {

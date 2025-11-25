@@ -73,7 +73,7 @@ export async function middleware(req: NextRequest) {
     // Se já estiver autenticado e tentar acessar o login, manda para o dashboard
     const token = req.cookies.get('auth_token')?.value;
     const user = token ? decodeToken(token) : null;
-    if (user) {
+    if (user && canAccess(user.roles ?? [], sector)) {
       const url = req.nextUrl.clone();
       url.pathname = `/${sector}/dashboard`;
       return NextResponse.redirect(url);

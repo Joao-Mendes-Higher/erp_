@@ -1,10 +1,9 @@
 {
   "/[sector]/dashboard/page": "app/[sector]/dashboard/page.js",
   "/[sector]/login/page": "app/[sector]/login/page.js",
-  "/_not-found/page": "app/_not-found/page.js",
   "/api/auth/route": "app/api/auth/route.js",
-  "/api/auth/seed/route": "app/api/auth/seed/route.js",
   "/api/operations/route": "app/api/operations/route.js",
+  "/api/rates/route": "app/api/rates/route.js",
   "/favicon.ico/route": "app/favicon.ico/route.js",
   "/page": "app/page.js"
 }
