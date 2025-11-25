@@ -9,7 +9,7 @@
   "static/chunks/node_modules_recharts_es6_fc676896._.js",
   "static/chunks/node_modules_@radix-ui_08da2fde._.js",
   "static/chunks/node_modules_@floating-ui_9ec1fa39._.js",
-  "static/chunks/node_modules_be821e28._.js"
+  "static/chunks/node_modules_498a3805._.js"
 ],
     source: "dynamic"
 });

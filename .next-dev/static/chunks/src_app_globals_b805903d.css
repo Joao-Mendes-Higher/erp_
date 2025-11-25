@@ -517,6 +517,10 @@ body {
   top: 50%;
 }
 
+.left-3 {
+  left: .75rem;
+}
+
 .z-10 {
   z-index: 10;
 }
@@ -634,6 +638,18 @@ body {
 
 .mt-6 {
   margin-top: 1.5rem;
+}
+
+.ml-2 {
+  margin-left: .5rem;
+}
+
+.-ml-3 {
+  margin-left: -.75rem;
+}
+
+.-mr-3 {
+  margin-right: -.75rem;
 }
 
 .block {
@@ -951,6 +967,10 @@ body {
 
 .max-w-sm {
   max-width: 24rem;
+}
+
+.max-w-4xl {
+  max-width: 56rem;
 }
 
 .flex-1 {
@@ -1719,6 +1739,14 @@ body {
   padding-top: 1rem;
 }
 
+.pb-2 {
+  padding-bottom: .5rem;
+}
+
+.pl-9 {
+  padding-left: 2.25rem;
+}
+
 .text-left {
   text-align: left;
 }
@@ -2281,6 +2309,10 @@ body {
 
 .hover\:bg-sidebar-accent:hover {
   background-color: hsl(var(--sidebar-accent));
+}
+
+.hover\:bg-transparent:hover {
+  background-color: #0000;
 }
 
 .hover\:text-accent-foreground:hover {
