@@ -14,7 +14,7 @@ import { AddOperationForm } from './add-operation-form';
 import MetricCard from '@/components/metric-card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Line, LineChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { subDays, format as formatDate, startOfDay, addDays, isAfter, isBefore } from 'date-fns';
+import { subDays, format as formatDate, startOfDay, addDays, isAfter, isBefore, startOfMonth, endOfMonth } from 'date-fns';
 import type { Operation } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -208,17 +208,78 @@ export default function OperationsDashboard() {
                       {rangeLabel}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="end">
-                    <Calendar
-                      mode="range"
-                      numberOfMonths={2}
-                      selected={{ from: dateRange.from, to: dateRange.to }}
-                      onSelect={(range: any) => {
-                        if (!range?.from || !range?.to) return;
-                        setDateRange({ from: startOfDay(range.from), to: startOfDay(range.to) });
-                      }}
-                      initialFocus
-                    />
+                  <PopoverContent className="w-auto p-4" align="end">
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const today = startOfDay(new Date());
+                            setDateRange({ from: today, to: today });
+                          }}
+                          className="h-8 text-xs"
+                        >
+                          Hoje
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const today = startOfDay(new Date());
+                            setDateRange({ from: startOfDay(subDays(today, 6)), to: today });
+                          }}
+                          className="h-8 text-xs"
+                        >
+                          Última semana
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const today = startOfDay(new Date());
+                            setDateRange({ from: startOfDay(subDays(today, 29)), to: today });
+                          }}
+                          className="h-8 text-xs"
+                        >
+                          30 dias
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const today = startOfDay(new Date());
+                            setDateRange({ from: startOfDay(subDays(today, 59)), to: today });
+                          }}
+                          className="h-8 text-xs"
+                        >
+                          60 dias
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const now = new Date();
+                            setDateRange({ from: startOfMonth(now), to: endOfMonth(now) });
+                          }}
+                          className="h-8 text-xs"
+                        >
+                          Mês atual
+                        </Button>
+                      </div>
+                      <div className="border-t pt-3">
+                        <Calendar
+                          mode="range"
+                          numberOfMonths={2}
+                          selected={{ from: dateRange.from, to: dateRange.to }}
+                          onSelect={(range: any) => {
+                            if (!range?.from || !range?.to) return;
+                            setDateRange({ from: startOfDay(range.from), to: startOfDay(range.to) });
+                          }}
+                          initialFocus
+                        />
+                      </div>
+                    </div>
                   </PopoverContent>
                 </Popover>
               </div>

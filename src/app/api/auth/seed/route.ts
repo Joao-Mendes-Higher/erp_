@@ -19,6 +19,7 @@ export async function POST() {
       { email: 'admin@higher.com.br', password: 'admin@global', roles: ['admin'] },
       { email: 'financeiro@higherglobal.com.br', password: 'higher@financeiro', roles: ['financeiro'] },
       { email: 'operacao@higherglobal.com.br', password: 'higher@operacao', roles: ['operacional'] },
+      { email: 'comercial@higherglobal.com.br', password: 'higher@comercial', roles: ['comercial'] },
     ];
     for (const u of users) {
       const doc = { email: u.email.toLowerCase(), passwordHash: hashPassword(u.password), roles: u.roles, createdAt: new Date() };
