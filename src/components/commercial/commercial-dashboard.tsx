@@ -99,26 +99,42 @@ export default function CommercialDashboard() {
     return 0;
   };
 
-  const [monthFilter, setMonthFilter] = useState(() => {
+  const [periodFilter, setPeriodFilter] = useState<"today" | "last7" | "last30" | "last60" | "currentMonth" | "custom">("currentMonth");
+  const [customMonthFilter, setCustomMonthFilter] = useState(() => {
     const now = new Date();
-    const ym = formatDate(now, "yyyy-MM");
-    return ym;
+    return formatDate(now, "yyyy-MM");
   });
 
   const [savingEstimate, setSavingEstimate] = useState(false);
   const [estimateMode, setEstimateMode] = useState<"view" | "edit">("edit");
 
-  const monthStart = useMemo(() => {
-    const [year, month] = monthFilter.split("-").map(Number);
-    if (!year || !month) return startOfMonth(new Date());
-    return startOfMonth(new Date(year, month - 1, 1));
-  }, [monthFilter]);
+  const periodRange = useMemo(() => {
+    const now = new Date();
+    const today = startOfDay(now);
+    
+    switch (periodFilter) {
+      case "today":
+        return { from: today, to: today };
+      case "last7":
+        return { from: startOfDay(subDays(today, 6)), to: today };
+      case "last30":
+        return { from: startOfDay(subDays(today, 29)), to: today };
+      case "last60":
+        return { from: startOfDay(subDays(today, 59)), to: today };
+      case "currentMonth":
+        return { from: startOfMonth(now), to: endOfMonth(now) };
+      case "custom": {
+        const [year, month] = customMonthFilter.split("-").map(Number);
+        if (!year || !month) return { from: startOfMonth(now), to: endOfMonth(now) };
+        return { from: startOfMonth(new Date(year, month - 1, 1)), to: endOfMonth(new Date(year, month - 1, 1)) };
+      }
+      default:
+        return { from: startOfMonth(now), to: endOfMonth(now) };
+    }
+  }, [periodFilter, customMonthFilter]);
 
-  const monthEnd = useMemo(() => {
-    const [year, month] = monthFilter.split("-").map(Number);
-    if (!year || !month) return endOfMonth(new Date());
-    return endOfMonth(new Date(year, month - 1, 1));
-  }, [monthFilter]);
+  const monthStart = periodRange.from;
+  const monthEnd = periodRange.to;
 
   const clientAggregations = useMemo(() => {
     const map = new Map<
@@ -262,7 +278,38 @@ export default function CommercialDashboard() {
   const openDetail = (clientName: string) => {
     setSelectedClient(clientName);
     setIsDetailDialogOpen(true);
+    setEstimateMode("edit");
   };
+
+  // Carregar estimativa salva quando o modal abre ou quando cliente/mês muda
+  useEffect(() => {
+    if (!selectedClient || !isDetailDialogOpen) return;
+
+    const loadEstimate = async () => {
+      try {
+        const monthKey = periodFilter === "custom" ? customMonthFilter : formatDate(new Date(), "yyyy-MM");
+        const res = await fetch(`/api/commercial-estimates?clientName=${encodeURIComponent(selectedClient)}&month=${monthKey}`);
+        const data = await res.json();
+        
+        if (data.ok && data.estimate && typeof data.estimate.volumeEstimate === "number") {
+          const estimateValue = data.estimate.volumeEstimate.toFixed(2).replace(".", ",");
+          const monthKeyForState = `${selectedClient}-${monthKey}`;
+          setClientEstimates((prev) => ({
+            ...prev,
+            [monthKeyForState]: estimateValue,
+          }));
+          setEstimateMode("view");
+        } else {
+          setEstimateMode("edit");
+        }
+      } catch (error) {
+        console.error("Erro ao carregar estimativa:", error);
+        setEstimateMode("edit");
+      }
+    };
+
+    loadEstimate();
+  }, [selectedClient, isDetailDialogOpen, periodFilter, customMonthFilter]);
 
   const totalVolume = useMemo(() => {
     return filteredOperations.reduce((acc, op) => acc + computeVolume(op), 0);
@@ -530,22 +577,76 @@ export default function CommercialDashboard() {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>Detalhado - {selectedClient}</DialogTitle>
-            <DialogDescription className="flex items-center justify-between gap-4 flex-wrap">
-              <span>Estimativa e realizado para o mês selecionado.</span>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-muted-foreground">Mês:</span>
-                <Select value={monthFilter} onValueChange={setMonthFilter}>
-                  <SelectTrigger className="h-8 w-40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {getLast12Months().map((month) => (
-                      <SelectItem key={month.value} value={month.value}>
-                        {month.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            <DialogDescription className="space-y-3">
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <span>Estimativa e realizado para o período selecionado.</span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs text-muted-foreground">Período:</span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    variant={periodFilter === "today" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setPeriodFilter("today")}
+                    className="h-7 text-xs"
+                  >
+                    Hoje
+                  </Button>
+                  <Button
+                    variant={periodFilter === "last7" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setPeriodFilter("last7")}
+                    className="h-7 text-xs"
+                  >
+                    Última semana
+                  </Button>
+                  <Button
+                    variant={periodFilter === "last30" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setPeriodFilter("last30")}
+                    className="h-7 text-xs"
+                  >
+                    30 dias
+                  </Button>
+                  <Button
+                    variant={periodFilter === "last60" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setPeriodFilter("last60")}
+                    className="h-7 text-xs"
+                  >
+                    60 dias
+                  </Button>
+                  <Button
+                    variant={periodFilter === "currentMonth" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setPeriodFilter("currentMonth")}
+                    className="h-7 text-xs"
+                  >
+                    Mês atual
+                  </Button>
+                  <Button
+                    variant={periodFilter === "custom" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setPeriodFilter("custom")}
+                    className="h-7 text-xs"
+                  >
+                    Mês específico
+                  </Button>
+                </div>
+                {periodFilter === "custom" && (
+                  <Select value={customMonthFilter} onValueChange={setCustomMonthFilter}>
+                    <SelectTrigger className="h-7 w-36 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getLast12Months().map((month) => (
+                        <SelectItem key={month.value} value={month.value}>
+                          {month.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
             </DialogDescription>
           </DialogHeader>
@@ -557,11 +658,9 @@ export default function CommercialDashboard() {
                   monthRevenue: 0,
                   monthCount: 0,
                 };
-                const storedEstimateString = clientEstimates[selectedClient] ?? "";
-                const [year, month] = monthFilter.split("-");
-                const monthKey = `${selectedClient}-${monthFilter}`;
-                const [drafts, setDrafts] = [clientEstimates, setClientEstimates];
-                const estimateString = drafts[monthKey] ?? storedEstimateString;
+                const monthKeyForApi = periodFilter === "custom" ? customMonthFilter : formatDate(new Date(), "yyyy-MM");
+                const monthKey = `${selectedClient}-${monthKeyForApi}`;
+                const estimateString = clientEstimates[monthKey] ?? "";
                 const estimateValue =
                   estimateString.trim() === "" ? 0 : parseFloat(estimateString.replace(",", ".")) || 0;
                 const agg = clientAggregations.find((c) => c.client === selectedClient);
@@ -594,19 +693,20 @@ export default function CommercialDashboard() {
                                     setSavingEstimate(true);
                                     const volumeEstimate = estimateValue;
                                     const revenueEstimate = estimatedRevenue;
+                                    const monthKeyForApi = periodFilter === "custom" ? customMonthFilter : formatDate(new Date(), "yyyy-MM");
                                     await fetch("/api/commercial-estimates", {
                                       method: "POST",
                                       headers: { "Content-Type": "application/json" },
                                       body: JSON.stringify({
                                         clientName: selectedClient,
-                                        month: monthFilter,
+                                        month: monthKeyForApi,
                                         volumeEstimate,
                                         revenueEstimate,
                                       }),
                                     });
                                     setClientEstimates((prev) => ({
                                       ...prev,
-                                      [selectedClient]: estimateString,
+                                      [monthKey]: estimateString,
                                     }));
                                     setEstimateMode("view");
                                     toast({
