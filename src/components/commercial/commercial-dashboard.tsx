@@ -264,21 +264,21 @@ export default function CommercialDashboard() {
     setEstimateMode("edit");
   };
 
-  // Carregar estimativa salva quando o modal abre ou quando cliente/mês muda
+  // Carregar estimativa salva quando o modal abre ou quando cliente muda
   useEffect(() => {
     if (!selectedClient || !isDetailDialogOpen) return;
 
     const loadEstimate = async () => {
       try {
-        const res = await fetch(`/api/commercial-estimates?clientName=${encodeURIComponent(selectedClient)}&month=${monthFilter}`);
+        const res = await fetch(`/api/commercial-estimates?clientName=${encodeURIComponent(selectedClient)}`);
         const data = await res.json();
         
         if (data.ok && data.estimate && typeof data.estimate.volumeEstimate === "number") {
           const estimateValue = data.estimate.volumeEstimate.toFixed(2).replace(".", ",");
-          const monthKeyForState = `${selectedClient}-${monthFilter}`;
+          // Usar apenas o nome do cliente como chave, sem mês
           setClientEstimates((prev) => ({
             ...prev,
-            [monthKeyForState]: estimateValue,
+            [selectedClient]: estimateValue,
           }));
           setEstimateMode("view");
         } else {
@@ -291,7 +291,7 @@ export default function CommercialDashboard() {
     };
 
     loadEstimate();
-  }, [selectedClient, isDetailDialogOpen, monthFilter]);
+  }, [selectedClient, isDetailDialogOpen]);
 
   const totalVolume = useMemo(() => {
     return filteredOperations.reduce((acc, op) => acc + computeVolume(op), 0);
@@ -647,8 +647,8 @@ export default function CommercialDashboard() {
                   monthRevenue: 0,
                   monthCount: 0,
                 };
-                const monthKey = `${selectedClient}-${monthFilter}`;
-                const estimateString = clientEstimates[monthKey] ?? "";
+                // Usar apenas o nome do cliente como chave, sem mês
+                const estimateString = clientEstimates[selectedClient] ?? "";
                 const estimateValue =
                   estimateString.trim() === "" ? 0 : parseFloat(estimateString.replace(",", ".")) || 0;
                 const agg = clientAggregations.find((c) => c.client === selectedClient);
@@ -686,19 +686,18 @@ export default function CommercialDashboard() {
                                       headers: { "Content-Type": "application/json" },
                                       body: JSON.stringify({
                                         clientName: selectedClient,
-                                        month: monthFilter,
                                         volumeEstimate,
                                         revenueEstimate,
                                       }),
                                     });
                                     setClientEstimates((prev) => ({
                                       ...prev,
-                                      [monthKey]: estimateString,
+                                      [selectedClient]: estimateString,
                                     }));
                                     setEstimateMode("view");
                                     toast({
                                       title: "Estimativa salva",
-                                      description: "A estimativa de volumetria e receita foi registrada para este mês.",
+                                      description: "A estimativa de volumetria e receita foi registrada para este cliente e será aplicada a todos os meses.",
                                     });
                                   } catch {
                                     toast({
@@ -731,12 +730,12 @@ export default function CommercialDashboard() {
                               inputMode="decimal"
                               step="0.01"
                               value={estimateString}
-                              onChange={(e) =>
-                                setClientEstimates((prev) => ({
-                                  ...prev,
-                                  [monthKey]: e.target.value,
-                                }))
-                              }
+                            onChange={(e) =>
+                              setClientEstimates((prev) => ({
+                                ...prev,
+                                [selectedClient]: e.target.value,
+                              }))
+                            }
                               className="h-9 max-w-xs text-right"
                               placeholder="0,00"
                             />

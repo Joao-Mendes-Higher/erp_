@@ -5,7 +5,6 @@ export const runtime = "nodejs";
 
 interface UpsertBody {
   clientName: string;
-  month: string; // YYYY-MM
   volumeEstimate?: number;
   revenueEstimate?: number;
 }
@@ -14,11 +13,10 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const clientName = searchParams.get("clientName");
-    const month = searchParams.get("month");
 
-    if (!clientName || !month) {
+    if (!clientName) {
       return NextResponse.json(
-        { message: "clientName e month são obrigatórios" },
+        { message: "clientName é obrigatório" },
         { status: 400 }
       );
     }
@@ -26,7 +24,6 @@ export async function GET(req: NextRequest) {
     const db = await getDb();
     const doc = await db.collection("commercial_estimates").findOne({
       clientName,
-      month,
     });
 
     if (!doc) {
@@ -47,11 +44,11 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as UpsertBody;
-    const { clientName, month, volumeEstimate, revenueEstimate } = body;
+    const { clientName, volumeEstimate, revenueEstimate } = body;
 
-    if (!clientName || !month) {
+    if (!clientName) {
       return NextResponse.json(
-        { message: "clientName e month são obrigatórios" },
+        { message: "clientName é obrigatório" },
         { status: 400 }
       );
     }
@@ -61,7 +58,6 @@ export async function POST(req: NextRequest) {
 
     const update: any = {
       clientName,
-      month,
       updatedAt: now,
     };
 
@@ -73,7 +69,7 @@ export async function POST(req: NextRequest) {
     }
 
     await db.collection("commercial_estimates").updateOne(
-      { clientName, month },
+      { clientName },
       {
         $set: update,
         $setOnInsert: { createdAt: now },
