@@ -870,125 +870,6 @@ function FinanceDashboard() {
         const bytes = stringToLatin1Bytes(csv);
         downloadBinary(`modais-calculo-${ts}.csv`, bytes, 'text/csv;charset=ISO-8859-1');
     };
-    const handleSendCsvToAccounting = async ()=>{
-        const rows = buildAllModalData();
-        if (rows.length === 0) {
-            toast({
-                title: 'Sem dados',
-                description: 'Não há operações concluídas para enviar.'
-            });
-            return;
-        }
-        const headerMap = {
-            date: 'Data',
-            companyName: 'Empresa',
-            modality: 'Modalidade',
-            operationType: 'Tipo de Operação',
-            currency: 'Moeda',
-            currencyValue: 'Valor (Moeda)',
-            brlValue: 'Valor (BRL)',
-            clientRate: 'Taxa Cliente',
-            levelingRate: 'Taxa Nivela',
-            spreadAbsolute: 'Spread Absoluto',
-            spreadBRL: 'Spread (BRL)',
-            provider: 'Provedor',
-            repasseHigherPercent: '% Repasse Higher',
-            repasseHigherValor: 'Repasse Higher (R$)',
-            corretoraPercent: '% Taxa Corretora',
-            corretoraValor: 'Taxa Corretora (R$)',
-            operationValue: 'Valor da Operação',
-            lucroBruto: 'Receita Bruta',
-            impostosIOF: 'IOF',
-            pisCofins: 'PIS/COFINS',
-            repasseValor: 'Repasse (R$)',
-            reportBc: 'Report BC',
-            receitaLiquida: 'Receita Líquida'
-        };
-        const allKeys = Object.keys(rows[0]);
-        const keys = allKeys.filter((k)=>![
-                'id',
-                'cambioProvider',
-                'repassePercent'
-            ].includes(k));
-        const order = (ks)=>{
-            const kSet = new Set(ks);
-            const desired = [
-                'date',
-                'companyName',
-                'modality',
-                'operationType',
-                'currency',
-                'currencyValue',
-                'brlValue',
-                'clientRate',
-                'levelingRate',
-                'spreadAbsolute',
-                'spreadBRL',
-                'provider',
-                'operationValue',
-                'lucroBruto',
-                'corretoraPercent',
-                'corretoraValor',
-                'repasseHigherPercent',
-                'repasseHigherValor',
-                'impostosIOF',
-                'pisCofins',
-                'reportBc',
-                'receitaLiquida'
-            ];
-            return desired.filter((k)=>kSet.has(k));
-        };
-        const orderedKeys = order(keys);
-        const sep = ';';
-        const formatValue = (v)=>{
-            if (v === null || v === undefined) return '';
-            if (typeof v === 'number') {
-                return v.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 6
-                });
-            }
-            return String(v).replace(/\"/g, '""');
-        };
-        const esc = (v)=>`"${formatValue(v)}"`;
-        const header = orderedKeys.map((k)=>headerMap[k] ?? k).join(sep);
-        const lines = rows.map((r)=>orderedKeys.map((k)=>esc(r[k])).join(sep));
-        const csv = [
-            header,
-            ...lines
-        ].join('\n');
-        try {
-            const res = await fetch('/api/reports/send-csv', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    csv,
-                    subject: 'Relatório CSV - Financeiro'
-                })
-            });
-            if (!res.ok) {
-                const detail = await res.json().catch(()=>({}));
-                toast({
-                    variant: 'destructive',
-                    title: 'Falha ao enviar',
-                    description: detail?.message || 'Erro ao enviar e-mail.'
-                });
-                return;
-            }
-            toast({
-                title: 'Enviado!',
-                description: 'CSV enviado à contabilidade com sucesso.'
-            });
-        } catch (e) {
-            toast({
-                variant: 'destructive',
-                title: 'Erro ao enviar',
-                description: 'Verifique sua conexão e tente novamente.'
-            });
-        }
-    };
     const handleExportAllPdf = ()=>{
         const rows = buildAllModalData();
         const w = window.open('', '_blank');
@@ -1076,20 +957,20 @@ function FinanceDashboard() {
                                         children: "Operações Pendentes"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                        lineNumber: 392,
+                                        lineNumber: 315,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardDescription"], {
                                         children: "Operações recebidas do setor Operacional aguardando processamento."
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                        lineNumber: 393,
+                                        lineNumber: 316,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                lineNumber: 391,
+                                lineNumber: 314,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1102,7 +983,7 @@ function FinanceDashboard() {
                                         children: "Exportar JSON"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                        lineNumber: 396,
+                                        lineNumber: 319,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -1112,7 +993,7 @@ function FinanceDashboard() {
                                         children: "Exportar CSV"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                        lineNumber: 397,
+                                        lineNumber: 320,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -1122,34 +1003,24 @@ function FinanceDashboard() {
                                         children: "Exportar PDF"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                        lineNumber: 398,
-                                        columnNumber: 15
-                                    }, this),
-                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
-                                        variant: "default",
-                                        size: "sm",
-                                        onClick: handleSendCsvToAccounting,
-                                        children: "Enviar à Contabilidade"
-                                    }, void 0, false, {
-                                        fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                        lineNumber: 399,
+                                        lineNumber: 321,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                lineNumber: 395,
+                                lineNumber: 318,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                        lineNumber: 390,
+                        lineNumber: 313,
                         columnNumber: 11
                     }, this)
                 }, void 0, false, {
                     fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                    lineNumber: 389,
+                    lineNumber: 312,
                     columnNumber: 9
                 }, this),
                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardContent"], {
@@ -1159,12 +1030,12 @@ function FinanceDashboard() {
                             className: "h-8 w-8 animate-spin text-primary"
                         }, void 0, false, {
                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                            lineNumber: 406,
+                            lineNumber: 328,
                             columnNumber: 15
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                        lineNumber: 405,
+                        lineNumber: 327,
                         columnNumber: 13
                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$accordion$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Accordion"], {
                         type: "single",
@@ -1184,7 +1055,7 @@ function FinanceDashboard() {
                                                         children: op.companyName
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 415,
+                                                        lineNumber: 337,
                                                         columnNumber: 29
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$badge$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Badge"], {
@@ -1192,7 +1063,7 @@ function FinanceDashboard() {
                                                         children: op.modality
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 416,
+                                                        lineNumber: 338,
                                                         columnNumber: 29
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$badge$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Badge"], {
@@ -1201,23 +1072,23 @@ function FinanceDashboard() {
                                                         children: op.status
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 417,
+                                                        lineNumber: 339,
                                                         columnNumber: 29
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                lineNumber: 414,
+                                                lineNumber: 336,
                                                 columnNumber: 25
                                             }, this)
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                            lineNumber: 413,
+                                            lineNumber: 335,
                                             columnNumber: 23
                                         }, this)
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                        lineNumber: 412,
+                                        lineNumber: 334,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$accordion$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["AccordionContent"], {
@@ -1232,20 +1103,20 @@ function FinanceDashboard() {
                                                                 children: "Data"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 423,
+                                                                lineNumber: 345,
                                                                 columnNumber: 32
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                                                 children: new Date(op.date).toLocaleDateString('pt-BR')
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 423,
+                                                                lineNumber: 345,
                                                                 columnNumber: 85
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 423,
+                                                        lineNumber: 345,
                                                         columnNumber: 27
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1255,7 +1126,7 @@ function FinanceDashboard() {
                                                                 children: "Tipo"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 424,
+                                                                lineNumber: 346,
                                                                 columnNumber: 32
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1263,13 +1134,13 @@ function FinanceDashboard() {
                                                                 children: op.operationType
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 424,
+                                                                lineNumber: 346,
                                                                 columnNumber: 85
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 424,
+                                                        lineNumber: 346,
                                                         columnNumber: 27
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1283,20 +1154,20 @@ function FinanceDashboard() {
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 425,
+                                                                lineNumber: 347,
                                                                 columnNumber: 32
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                                                 children: op.currencyValue != null ? op.currencyValue.toLocaleString('pt-BR') : '-'
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 425,
+                                                                lineNumber: 347,
                                                                 columnNumber: 102
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 425,
+                                                        lineNumber: 347,
                                                         columnNumber: 27
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1306,7 +1177,7 @@ function FinanceDashboard() {
                                                                 children: "Valor (BRL)"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 427,
+                                                                lineNumber: 349,
                                                                 columnNumber: 30
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1319,13 +1190,13 @@ function FinanceDashboard() {
                                                                 })()
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 428,
+                                                                lineNumber: 350,
                                                                 columnNumber: 30
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 426,
+                                                        lineNumber: 348,
                                                         columnNumber: 28
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1335,20 +1206,20 @@ function FinanceDashboard() {
                                                                 children: "Taxa Cliente"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 433,
+                                                                lineNumber: 355,
                                                                 columnNumber: 32
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                                                 children: op.clientRate ?? '-'
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 433,
+                                                                lineNumber: 355,
                                                                 columnNumber: 93
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 433,
+                                                        lineNumber: 355,
                                                         columnNumber: 27
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1358,20 +1229,20 @@ function FinanceDashboard() {
                                                                 children: "Taxa Nivela"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 434,
+                                                                lineNumber: 356,
                                                                 columnNumber: 32
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                                                 children: op.levelingRate ?? '-'
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 434,
+                                                                lineNumber: 356,
                                                                 columnNumber: 92
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 434,
+                                                        lineNumber: 356,
                                                         columnNumber: 27
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1381,20 +1252,20 @@ function FinanceDashboard() {
                                                                 children: "Spread Absoluto"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 435,
+                                                                lineNumber: 357,
                                                                 columnNumber: 32
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                                                 children: op.spreadPercent != null ? op.spreadPercent.toFixed(4) : '-'
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 435,
+                                                                lineNumber: 357,
                                                                 columnNumber: 96
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 435,
+                                                        lineNumber: 357,
                                                         columnNumber: 27
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1404,7 +1275,7 @@ function FinanceDashboard() {
                                                                 children: "Spread BRL"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 436,
+                                                                lineNumber: 358,
                                                                 columnNumber: 32
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1414,13 +1285,13 @@ function FinanceDashboard() {
                                                                 }) : '-'
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 436,
+                                                                lineNumber: 358,
                                                                 columnNumber: 91
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 436,
+                                                        lineNumber: 358,
                                                         columnNumber: 27
                                                     }, this),
                                                     op.modality === 'Câmbio' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1430,20 +1301,20 @@ function FinanceDashboard() {
                                                                 children: "Provedor Câmbio"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 437,
+                                                                lineNumber: 359,
                                                                 columnNumber: 61
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                                                 children: op.cambioProvider
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 437,
+                                                                lineNumber: 359,
                                                                 columnNumber: 125
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 437,
+                                                        lineNumber: 359,
                                                         columnNumber: 56
                                                     }, this),
                                                     op.modality === 'OTC' && op.otcType === 'Indicador' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1453,20 +1324,20 @@ function FinanceDashboard() {
                                                                 children: "Indicador OTC"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 438,
+                                                                lineNumber: 360,
                                                                 columnNumber: 88
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                                                 children: op.otcIndicator
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 438,
+                                                                lineNumber: 360,
                                                                 columnNumber: 150
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 438,
+                                                        lineNumber: 360,
                                                         columnNumber: 83
                                                     }, this),
                                                     op.modality === 'OTC' && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1476,26 +1347,26 @@ function FinanceDashboard() {
                                                                 children: "Tipo OTC"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 439,
+                                                                lineNumber: 361,
                                                                 columnNumber: 58
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                                                 children: op.otcType
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 439,
+                                                                lineNumber: 361,
                                                                 columnNumber: 115
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                        lineNumber: 439,
+                                                        lineNumber: 361,
                                                         columnNumber: 53
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                lineNumber: 422,
+                                                lineNumber: 344,
                                                 columnNumber: 23
                                             }, this),
                                             (()=>{
@@ -1525,12 +1396,12 @@ function FinanceDashboard() {
                                                                 children: "Detalhes do Modal"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                lineNumber: 469,
+                                                                lineNumber: 391,
                                                                 columnNumber: 31
                                                             }, this)
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                            lineNumber: 468,
+                                                            lineNumber: 390,
                                                             columnNumber: 29
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1543,7 +1414,7 @@ function FinanceDashboard() {
                                                                             children: "Valor da Operação (BRL)"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 473,
+                                                                            lineNumber: 395,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1553,7 +1424,7 @@ function FinanceDashboard() {
                                                                             })
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 474,
+                                                                            lineNumber: 396,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1561,7 +1432,7 @@ function FinanceDashboard() {
                                                                             children: "Receita Bruta"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 475,
+                                                                            lineNumber: 397,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1571,13 +1442,13 @@ function FinanceDashboard() {
                                                                             })
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 476,
+                                                                            lineNumber: 398,
                                                                             columnNumber: 31
                                                                         }, this)
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                    lineNumber: 472,
+                                                                    lineNumber: 394,
                                                                     columnNumber: 29
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1587,7 +1458,7 @@ function FinanceDashboard() {
                                                                             children: "Taxa Corretora"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 479,
+                                                                            lineNumber: 401,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1597,7 +1468,7 @@ function FinanceDashboard() {
                                                                             ]
                                                                         }, void 0, true, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 480,
+                                                                            lineNumber: 402,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1605,7 +1476,7 @@ function FinanceDashboard() {
                                                                             children: "Taxa Corretora (R$)"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 481,
+                                                                            lineNumber: 403,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1615,13 +1486,13 @@ function FinanceDashboard() {
                                                                             })
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 482,
+                                                                            lineNumber: 404,
                                                                             columnNumber: 31
                                                                         }, this)
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                    lineNumber: 478,
+                                                                    lineNumber: 400,
                                                                     columnNumber: 29
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1631,7 +1502,7 @@ function FinanceDashboard() {
                                                                             children: "Repasse Higher %"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 485,
+                                                                            lineNumber: 407,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1641,7 +1512,7 @@ function FinanceDashboard() {
                                                                             ]
                                                                         }, void 0, true, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 486,
+                                                                            lineNumber: 408,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1649,7 +1520,7 @@ function FinanceDashboard() {
                                                                             children: "Repasse Higher (R$)"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 487,
+                                                                            lineNumber: 409,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1659,13 +1530,13 @@ function FinanceDashboard() {
                                                                             })
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 488,
+                                                                            lineNumber: 410,
                                                                             columnNumber: 31
                                                                         }, this)
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                    lineNumber: 484,
+                                                                    lineNumber: 406,
                                                                     columnNumber: 29
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1675,7 +1546,7 @@ function FinanceDashboard() {
                                                                             children: "Receita Líquida"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 491,
+                                                                            lineNumber: 413,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1685,38 +1556,38 @@ function FinanceDashboard() {
                                                                             })
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                            lineNumber: 492,
+                                                                            lineNumber: 414,
                                                                             columnNumber: 31
                                                                         }, this)
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                                    lineNumber: 490,
+                                                                    lineNumber: 412,
                                                                     columnNumber: 29
                                                                 }, this)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                            lineNumber: 471,
+                                                            lineNumber: 393,
                                                             columnNumber: 27
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                                    lineNumber: 467,
+                                                    lineNumber: 389,
                                                     columnNumber: 27
                                                 }, this);
                                             })()
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                        lineNumber: 421,
+                                        lineNumber: 343,
                                         columnNumber: 19
                                     }, this)
                                 ]
                             }, op.id, true, {
                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                lineNumber: 411,
+                                lineNumber: 333,
                                 columnNumber: 17
                             }, this)) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                             className: "text-center py-12 text-muted-foreground",
@@ -1724,33 +1595,33 @@ function FinanceDashboard() {
                                 children: "Nenhuma operação pendente no momento."
                             }, void 0, false, {
                                 fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                                lineNumber: 502,
+                                lineNumber: 424,
                                 columnNumber: 21
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                            lineNumber: 501,
+                            lineNumber: 423,
                             columnNumber: 18
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                        lineNumber: 409,
+                        lineNumber: 331,
                         columnNumber: 13
                     }, this)
                 }, void 0, false, {
                     fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-                    lineNumber: 403,
+                    lineNumber: 325,
                     columnNumber: 9
                 }, this)
             ]
         }, void 0, true, {
             fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-            lineNumber: 388,
+            lineNumber: 311,
             columnNumber: 7
         }, this)
     }, void 0, false, {
         fileName: "[project]/src/components/finance/finance-dashboard.tsx",
-        lineNumber: 387,
+        lineNumber: 310,
         columnNumber: 5
     }, this);
 }
@@ -9857,10 +9728,13 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/next/dist/compiled/react/index.js [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$subDays$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/date-fns/subDays.mjs [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$startOfDay$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/date-fns/startOfDay.mjs [app-client] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$startOfMonth$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/date-fns/startOfMonth.mjs [app-client] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$endOfMonth$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/date-fns/endOfMonth.mjs [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$format$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$locals$3e$__ = __turbopack_context__.i("[project]/node_modules/date-fns/format.mjs [app-client] (ecmascript) <locals>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$isBefore$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/date-fns/isBefore.mjs [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$isAfter$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/date-fns/isAfter.mjs [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$addDays$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/date-fns/addDays.mjs [app-client] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$locale$2f$pt$2d$BR$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/date-fns/locale/pt-BR.mjs [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$loader$2d$circle$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Loader2$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/loader-circle.js [app-client] (ecmascript) <export default as Loader2>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$trending$2d$up$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__TrendingUp$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/trending-up.js [app-client] (ecmascript) <export default as TrendingUp>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chart$2d$no$2d$axes$2d$column$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__BarChart2$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/chart-no-axes-column.js [app-client] (ecmascript) <export default as BarChart2>");
@@ -9874,6 +9748,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$b
 var __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$popover$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/src/components/ui/popover.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$calendar$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/src/components/ui/calendar.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/src/components/ui/input.tsx [app-client] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/src/components/ui/select.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/src/components/ui/dialog.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$metric$2d$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/src/components/metric-card.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/src/components/ui/table.tsx [app-client] (ecmascript)");
@@ -9903,7 +9778,27 @@ var _s = __turbopack_context__.k.signature();
 ;
 ;
 ;
+;
+;
 const DEFAULT_RANGE_DAYS = 29;
+function getLast12Months() {
+    const months = [];
+    const now = new Date();
+    for(let i = 0; i < 12; i++){
+        const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const value = `${year}-${month}`;
+        const label = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$format$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$locals$3e$__["format"])(date, "MMMM/yyyy", {
+            locale: __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$locale$2f$pt$2d$BR$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ptBR"]
+        });
+        months.push({
+            value,
+            label: label.charAt(0).toUpperCase() + label.slice(1)
+        });
+    }
+    return months;
+}
 function CommercialDashboard() {
     _s();
     const { toast } = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$hooks$2f$use$2d$toast$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useToast"])();
@@ -9912,6 +9807,7 @@ function CommercialDashboard() {
     const [searchQuery, setSearchQuery] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])("");
     const [sortField, setSortField] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(null);
     const [sortDirection, setSortDirection] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(null);
+    const [clientEstimates, setClientEstimates] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])({});
     const [selectedClient, setSelectedClient] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(null);
     const [isDetailDialogOpen, setIsDetailDialogOpen] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(false);
     const [dateRange, setDateRange] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])({
@@ -9969,26 +9865,107 @@ function CommercialDashboard() {
         const value = operationValue ?? brlValue ?? fallback;
         return Number.isFinite(value) ? value : 0;
     };
+    const computeRevenue = (operation)=>{
+        if (typeof operation.receitaBruta === "number") return operation.receitaBruta;
+        if (typeof operation.spreadBRL === "number") return operation.spreadBRL;
+        const volume = computeVolume(operation);
+        if (typeof operation.spreadPercent === "number") {
+            return volume * operation.spreadPercent;
+        }
+        return 0;
+    };
+    const [monthFilter, setMonthFilter] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])({
+        "CommercialDashboard.useState": ()=>{
+            const now = new Date();
+            const ym = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$format$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$locals$3e$__["format"])(now, "yyyy-MM");
+            return ym;
+        }
+    }["CommercialDashboard.useState"]);
+    const [savingEstimate, setSavingEstimate] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(false);
+    const [estimateMode, setEstimateMode] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])("edit");
+    const monthStart = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useMemo"])({
+        "CommercialDashboard.useMemo[monthStart]": ()=>{
+            const [year, month] = monthFilter.split("-").map(Number);
+            if (!year || !month) return (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$startOfMonth$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["startOfMonth"])(new Date());
+            return (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$startOfMonth$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["startOfMonth"])(new Date(year, month - 1, 1));
+        }
+    }["CommercialDashboard.useMemo[monthStart]"], [
+        monthFilter
+    ]);
+    const monthEnd = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useMemo"])({
+        "CommercialDashboard.useMemo[monthEnd]": ()=>{
+            const [year, month] = monthFilter.split("-").map(Number);
+            if (!year || !month) return (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$endOfMonth$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["endOfMonth"])(new Date());
+            return (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$endOfMonth$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["endOfMonth"])(new Date(year, month - 1, 1));
+        }
+    }["CommercialDashboard.useMemo[monthEnd]"], [
+        monthFilter
+    ]);
     const clientAggregations = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useMemo"])({
         "CommercialDashboard.useMemo[clientAggregations]": ()=>{
             const map = new Map();
             filteredOperations.forEach({
                 "CommercialDashboard.useMemo[clientAggregations]": (op)=>{
                     const client = op.companyName || op.customer || "Cliente não informado";
+                    const volume = computeVolume(op);
+                    const revenue = computeRevenue(op);
                     const current = map.get(client) ?? {
                         client,
                         volume: 0,
-                        count: 0
+                        count: 0,
+                        revenue: 0,
+                        avgMargin: 0
                     };
-                    current.volume += computeVolume(op);
+                    current.volume += volume;
                     current.count += 1;
+                    current.revenue += revenue;
                     map.set(client, current);
                 }
             }["CommercialDashboard.useMemo[clientAggregations]"]);
-            return Array.from(map.values());
+            return Array.from(map.values()).map({
+                "CommercialDashboard.useMemo[clientAggregations]": (item)=>({
+                        ...item,
+                        avgMargin: item.volume > 0 ? item.revenue / item.volume : 0
+                    })
+            }["CommercialDashboard.useMemo[clientAggregations]"]);
         }
     }["CommercialDashboard.useMemo[clientAggregations]"], [
         filteredOperations
+    ]);
+    const currentMonthStats = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useMemo"])({
+        "CommercialDashboard.useMemo[currentMonthStats]": ()=>{
+            const map = new Map();
+            operations.forEach({
+                "CommercialDashboard.useMemo[currentMonthStats]": (op)=>{
+                    if (!op.date) return;
+                    const d = op.date instanceof Date ? op.date : new Date(op.date);
+                    if (d < monthStart || d > monthEnd) return;
+                    const client = op.companyName || op.customer || "Cliente não informado";
+                    const volume = computeVolume(op);
+                    const revenue = computeRevenue(op);
+                    const current = map.get(client) ?? {
+                        monthVolume: 0,
+                        monthRevenue: 0,
+                        monthCount: 0
+                    };
+                    current.monthVolume += volume;
+                    current.monthRevenue += revenue;
+                    current.monthCount += 1;
+                    map.set(client, current);
+                }
+            }["CommercialDashboard.useMemo[currentMonthStats]"]);
+            const obj = {};
+            map.forEach({
+                "CommercialDashboard.useMemo[currentMonthStats]": (value, key)=>{
+                    obj[key] = value;
+                }
+            }["CommercialDashboard.useMemo[currentMonthStats]"]);
+            return obj;
+        }
+    }["CommercialDashboard.useMemo[currentMonthStats]"], [
+        operations,
+        monthStart,
+        monthEnd
     ]);
     const handleSort = (field)=>{
         if (sortField === field) {
@@ -10022,20 +9999,34 @@ function CommercialDashboard() {
                 result.sort({
                     "CommercialDashboard.useMemo[sortedAndFilteredClients]": (a, b)=>{
                         let comparison = 0;
+                        const aMonth = currentMonthStats[a.client] ?? {
+                            monthVolume: 0,
+                            monthRevenue: 0,
+                            monthCount: 0
+                        };
+                        const bMonth = currentMonthStats[b.client] ?? {
+                            monthVolume: 0,
+                            monthRevenue: 0,
+                            monthCount: 0
+                        };
                         if (sortField === "client") {
                             comparison = a.client.localeCompare(b.client, "pt-BR");
                         } else if (sortField === "volume") {
-                            comparison = a.volume - b.volume;
+                            comparison = aMonth.monthVolume - bMonth.monthVolume;
                         } else if (sortField === "count") {
-                            comparison = a.count - b.count;
+                            comparison = aMonth.monthCount - bMonth.monthCount;
                         }
                         return sortDirection === "asc" ? comparison : -comparison;
                     }
                 }["CommercialDashboard.useMemo[sortedAndFilteredClients]"]);
             } else {
-                // Ordenação padrão por volume (maior para menor)
+                // Ordenação padrão por volume (maior para menor) usando mês atual
                 result.sort({
-                    "CommercialDashboard.useMemo[sortedAndFilteredClients]": (a, b)=>b.volume - a.volume
+                    "CommercialDashboard.useMemo[sortedAndFilteredClients]": (a, b)=>{
+                        const aMonth = currentMonthStats[a.client]?.monthVolume ?? 0;
+                        const bMonth = currentMonthStats[b.client]?.monthVolume ?? 0;
+                        return bMonth - aMonth;
+                    }
                 }["CommercialDashboard.useMemo[sortedAndFilteredClients]"]);
             }
             return result;
@@ -10044,7 +10035,8 @@ function CommercialDashboard() {
         clientAggregations,
         searchQuery,
         sortField,
-        sortDirection
+        sortDirection,
+        currentMonthStats
     ]);
     const getSortIcon = (field)=>{
         if (sortField !== field) {
@@ -10052,7 +10044,7 @@ function CommercialDashboard() {
                 className: "ml-2 h-4 w-4 opacity-50"
             }, void 0, false, {
                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                lineNumber: 144,
+                lineNumber: 251,
                 columnNumber: 14
             }, this);
         }
@@ -10061,7 +10053,7 @@ function CommercialDashboard() {
                 className: "ml-2 h-4 w-4"
             }, void 0, false, {
                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                lineNumber: 147,
+                lineNumber: 254,
                 columnNumber: 14
             }, this);
         }
@@ -10070,7 +10062,7 @@ function CommercialDashboard() {
                 className: "ml-2 h-4 w-4"
             }, void 0, false, {
                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                lineNumber: 150,
+                lineNumber: 257,
                 columnNumber: 14
             }, this);
         }
@@ -10078,25 +10070,14 @@ function CommercialDashboard() {
             className: "ml-2 h-4 w-4 opacity-50"
         }, void 0, false, {
             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-            lineNumber: 152,
+            lineNumber: 259,
             columnNumber: 12
         }, this);
     };
-    const handleViewDetails = (clientName)=>{
+    const openDetail = (clientName)=>{
         setSelectedClient(clientName);
         setIsDetailDialogOpen(true);
     };
-    const clientDetailOperations = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useMemo"])({
-        "CommercialDashboard.useMemo[clientDetailOperations]": ()=>{
-            if (!selectedClient) return [];
-            return filteredOperations.filter({
-                "CommercialDashboard.useMemo[clientDetailOperations]": (op)=>(op.companyName || op.customer || "Cliente não informado") === selectedClient
-            }["CommercialDashboard.useMemo[clientDetailOperations]"]);
-        }
-    }["CommercialDashboard.useMemo[clientDetailOperations]"], [
-        filteredOperations,
-        selectedClient
-    ]);
     const totalVolume = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useMemo"])({
         "CommercialDashboard.useMemo[totalVolume]": ()=>{
             return filteredOperations.reduce({
@@ -10205,7 +10186,7 @@ function CommercialDashboard() {
                                 children: "Visão Comercial"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 229,
+                                lineNumber: 329,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -10213,13 +10194,13 @@ function CommercialDashboard() {
                                 children: "Acompanhamento por cliente dentro do período selecionado."
                             }, void 0, false, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 230,
+                                lineNumber: 330,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                        lineNumber: 228,
+                        lineNumber: 328,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -10230,7 +10211,7 @@ function CommercialDashboard() {
                                 children: "Período:"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 233,
+                                lineNumber: 333,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$popover$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Popover"], {
@@ -10244,12 +10225,12 @@ function CommercialDashboard() {
                                             children: rangeLabel
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 236,
+                                            lineNumber: 336,
                                             columnNumber: 15
                                         }, this)
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                        lineNumber: 235,
+                                        lineNumber: 335,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$popover$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["PopoverContent"], {
@@ -10272,30 +10253,30 @@ function CommercialDashboard() {
                                             initialFocus: true
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 241,
+                                            lineNumber: 341,
                                             columnNumber: 15
                                         }, this)
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                        lineNumber: 240,
+                                        lineNumber: 340,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 234,
+                                lineNumber: 334,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                        lineNumber: 232,
+                        lineNumber: 332,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                lineNumber: 227,
+                lineNumber: 327,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -10310,7 +10291,7 @@ function CommercialDashboard() {
                         icon: __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$trending$2d$up$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__TrendingUp$3e$__["TrendingUp"]
                     }, void 0, false, {
                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                        lineNumber: 257,
+                        lineNumber: 357,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$metric$2d$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["default"], {
@@ -10319,13 +10300,13 @@ function CommercialDashboard() {
                         icon: __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chart$2d$no$2d$axes$2d$column$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__BarChart2$3e$__["BarChart2"]
                     }, void 0, false, {
                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                        lineNumber: 262,
+                        lineNumber: 362,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                lineNumber: 256,
+                lineNumber: 356,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Card"], {
@@ -10339,25 +10320,25 @@ function CommercialDashboard() {
                                     children: "Série temporal por cliente"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                    lineNumber: 272,
+                                    lineNumber: 372,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardDescription"], {
                                     children: "Curvas de volumetria dos principais clientes no período"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                    lineNumber: 273,
+                                    lineNumber: 373,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                            lineNumber: 271,
-                            columnNumber: 11
+                            lineNumber: 371,
+                            columnNumber: 5
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                        lineNumber: 270,
+                        lineNumber: 370,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardContent"], {
@@ -10369,21 +10350,21 @@ function CommercialDashboard() {
                                     className: "mr-2 h-5 w-5 animate-spin"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                    lineNumber: 279,
+                                    lineNumber: 379,
                                     columnNumber: 15
                                 }, this),
                                 "Carregando dados comerciais..."
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                            lineNumber: 278,
+                            lineNumber: 378,
                             columnNumber: 13
                         }, this) : chartData.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                             className: "text-sm text-muted-foreground",
                             children: "Nenhuma operação encontrada no período."
                         }, void 0, false, {
                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                            lineNumber: 283,
+                            lineNumber: 383,
                             columnNumber: 13
                         }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                             className: "h-80",
@@ -10404,7 +10385,7 @@ function CommercialDashboard() {
                                             strokeDasharray: "3 3"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 288,
+                                            lineNumber: 388,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$recharts$2f$es6$2f$cartesian$2f$XAxis$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["XAxis"], {
@@ -10413,7 +10394,7 @@ function CommercialDashboard() {
                                             axisLine: false
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 289,
+                                            lineNumber: 389,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$recharts$2f$es6$2f$cartesian$2f$YAxis$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["YAxis"], {
@@ -10425,7 +10406,7 @@ function CommercialDashboard() {
                                                 })
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 290,
+                                            lineNumber: 390,
                                             columnNumber: 19
                                         }, this),
                                         topClients.map((client)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$recharts$2f$es6$2f$cartesian$2f$Line$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Line"], {
@@ -10437,7 +10418,7 @@ function CommercialDashboard() {
                                                 name: client.label
                                             }, client.key, false, {
                                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                lineNumber: 296,
+                                                lineNumber: 396,
                                                 columnNumber: 21
                                             }, this)),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$chart$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ChartTooltip"], {
@@ -10452,50 +10433,50 @@ function CommercialDashboard() {
                                                 }
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                lineNumber: 308,
+                                                lineNumber: 408,
                                                 columnNumber: 23
                                             }, void 0)
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 306,
+                                            lineNumber: 406,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$chart$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ChartLegend"], {
                                             content: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$chart$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ChartLegendContent"], {}, void 0, false, {
                                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                lineNumber: 317,
+                                                lineNumber: 417,
                                                 columnNumber: 41
                                             }, void 0)
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 317,
+                                            lineNumber: 417,
                                             columnNumber: 19
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                    lineNumber: 287,
+                                    lineNumber: 387,
                                     columnNumber: 17
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 286,
+                                lineNumber: 386,
                                 columnNumber: 15
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                            lineNumber: 285,
+                            lineNumber: 385,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                        lineNumber: 276,
+                        lineNumber: 376,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                lineNumber: 269,
+                lineNumber: 369,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Card"], {
@@ -10506,20 +10487,20 @@ function CommercialDashboard() {
                                 children: "Clientes no período"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 327,
+                                lineNumber: 427,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardDescription"], {
-                                children: "Detalhamento de volumetria e quantidade de operações por cliente"
+                                children: "Volumetria e quantidade de operações por cliente, com acesso ao detalhado."
                             }, void 0, false, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 328,
+                                lineNumber: 428,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                        lineNumber: 326,
+                        lineNumber: 426,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardContent"], {
@@ -10534,7 +10515,7 @@ function CommercialDashboard() {
                                             className: "absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 333,
+                                            lineNumber: 433,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -10544,18 +10525,18 @@ function CommercialDashboard() {
                                             className: "pl-9"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 334,
+                                            lineNumber: 434,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                    lineNumber: 332,
+                                    lineNumber: 432,
                                     columnNumber: 13
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 331,
+                                lineNumber: 431,
                                 columnNumber: 11
                             }, this),
                             isLoading ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -10565,21 +10546,21 @@ function CommercialDashboard() {
                                         className: "mr-2 h-5 w-5 animate-spin"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                        lineNumber: 344,
+                                        lineNumber: 444,
                                         columnNumber: 15
                                     }, this),
                                     "Carregando clientes..."
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 343,
+                                lineNumber: 443,
                                 columnNumber: 13
                             }, this) : sortedAndFilteredClients.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                 className: "text-sm text-muted-foreground",
-                                children: searchQuery ? "Nenhum cliente encontrado com o termo pesquisado." : "Nenhum cliente com operações no período selecionado."
+                                children: searchQuery ? "Nenhum cliente encontrado com o termo pesquisado." : "Nenhum cliente com operações no mês atual."
                             }, void 0, false, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 348,
+                                lineNumber: 448,
                                 columnNumber: 13
                             }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "overflow-x-auto",
@@ -10600,12 +10581,12 @@ function CommercialDashboard() {
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 357,
+                                                            lineNumber: 457,
                                                             columnNumber: 23
                                                         }, this)
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                        lineNumber: 356,
+                                                        lineNumber: 456,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableHead"], {
@@ -10616,17 +10597,17 @@ function CommercialDashboard() {
                                                             className: "h-8 -mr-3 hover:bg-transparent",
                                                             onClick: ()=>handleSort("volume"),
                                                             children: [
-                                                                "Volumetria (R$)",
+                                                                "Volumetria mês (R$)",
                                                                 getSortIcon("volume")
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 368,
+                                                            lineNumber: 468,
                                                             columnNumber: 23
                                                         }, this)
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                        lineNumber: 367,
+                                                        lineNumber: 467,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableHead"], {
@@ -10637,17 +10618,17 @@ function CommercialDashboard() {
                                                             className: "h-8 -mr-3 hover:bg-transparent",
                                                             onClick: ()=>handleSort("count"),
                                                             children: [
-                                                                "Qtd. Operações",
+                                                                "Qtd. operações (mês)",
                                                                 getSortIcon("count")
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 379,
+                                                            lineNumber: 479,
                                                             columnNumber: 23
                                                         }, this)
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                        lineNumber: 378,
+                                                        lineNumber: 478,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableHead"], {
@@ -10655,413 +10636,555 @@ function CommercialDashboard() {
                                                         children: "Detalhado"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                        lineNumber: 389,
+                                                        lineNumber: 489,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                lineNumber: 355,
+                                                lineNumber: 455,
                                                 columnNumber: 19
                                             }, this)
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 354,
+                                            lineNumber: 454,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableBody"], {
-                                            children: sortedAndFilteredClients.map((client)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableRow"], {
+                                            children: sortedAndFilteredClients.map((client)=>{
+                                                const monthStats = currentMonthStats[client.client] ?? {
+                                                    monthVolume: 0,
+                                                    monthRevenue: 0,
+                                                    monthCount: 0
+                                                };
+                                                return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableRow"], {
                                                     children: [
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableCell"], {
                                                             className: "font-medium",
                                                             children: client.client
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 395,
-                                                            columnNumber: 23
+                                                            lineNumber: 502,
+                                                            columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableCell"], {
                                                             className: "text-right",
-                                                            children: client.volume.toLocaleString("pt-BR", {
+                                                            children: monthStats.monthVolume.toLocaleString("pt-BR", {
                                                                 style: "currency",
                                                                 currency: "BRL"
                                                             })
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 396,
-                                                            columnNumber: 23
+                                                            lineNumber: 503,
+                                                            columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableCell"], {
                                                             className: "text-right",
-                                                            children: client.count
+                                                            children: monthStats.monthCount
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 397,
-                                                            columnNumber: 23
+                                                            lineNumber: 509,
+                                                            columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableCell"], {
                                                             className: "text-right",
                                                             children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
                                                                 variant: "outline",
                                                                 size: "sm",
-                                                                onClick: ()=>handleViewDetails(client.client),
+                                                                onClick: ()=>openDetail(client.client),
                                                                 children: [
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$eye$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Eye$3e$__["Eye"], {
                                                                         className: "mr-2 h-4 w-4"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                        lineNumber: 404,
-                                                                        columnNumber: 27
+                                                                        lineNumber: 516,
+                                                                        columnNumber: 29
                                                                     }, this),
-                                                                    "Ver detalhes"
+                                                                    "Ver detalhado"
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                lineNumber: 399,
-                                                                columnNumber: 25
+                                                                lineNumber: 511,
+                                                                columnNumber: 27
                                                             }, this)
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 398,
-                                                            columnNumber: 23
+                                                            lineNumber: 510,
+                                                            columnNumber: 25
                                                         }, this)
                                                     ]
                                                 }, client.client, true, {
                                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                    lineNumber: 394,
-                                                    columnNumber: 21
-                                                }, this))
+                                                    lineNumber: 501,
+                                                    columnNumber: 23
+                                                }, this);
+                                            })
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 392,
+                                            lineNumber: 492,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                    lineNumber: 353,
+                                    lineNumber: 453,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 352,
+                                lineNumber: 452,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                        lineNumber: 330,
+                        lineNumber: 430,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                lineNumber: 325,
+                lineNumber: 425,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Dialog"], {
                 open: isDetailDialogOpen,
                 onOpenChange: setIsDetailDialogOpen,
                 children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["DialogContent"], {
-                    className: "max-w-4xl max-h-[90vh] overflow-y-auto",
+                    className: "max-w-3xl",
                     children: [
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["DialogHeader"], {
                             children: [
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["DialogTitle"], {
                                     children: [
-                                        "Detalhamento - ",
+                                        "Detalhado - ",
                                         selectedClient
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                    lineNumber: 420,
+                                    lineNumber: 532,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["DialogDescription"], {
+                                    className: "flex items-center justify-between gap-4 flex-wrap",
                                     children: [
-                                        "Operações do cliente no período de ",
-                                        rangeLabel
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                            children: "Estimativa e realizado para o mês selecionado."
+                                        }, void 0, false, {
+                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                            lineNumber: 534,
+                                            columnNumber: 15
+                                        }, this),
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                            className: "flex items-center gap-2 text-xs",
+                                            children: [
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                    className: "text-muted-foreground",
+                                                    children: "Mês:"
+                                                }, void 0, false, {
+                                                    fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                    lineNumber: 536,
+                                                    columnNumber: 17
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Select"], {
+                                                    value: monthFilter,
+                                                    onValueChange: setMonthFilter,
+                                                    children: [
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["SelectTrigger"], {
+                                                            className: "h-8 w-40",
+                                                            children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["SelectValue"], {}, void 0, false, {
+                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                lineNumber: 539,
+                                                                columnNumber: 21
+                                                            }, this)
+                                                        }, void 0, false, {
+                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                            lineNumber: 538,
+                                                            columnNumber: 19
+                                                        }, this),
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["SelectContent"], {
+                                                            children: getLast12Months().map((month)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["SelectItem"], {
+                                                                    value: month.value,
+                                                                    children: month.label
+                                                                }, month.value, false, {
+                                                                    fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                    lineNumber: 543,
+                                                                    columnNumber: 23
+                                                                }, this))
+                                                        }, void 0, false, {
+                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                            lineNumber: 541,
+                                                            columnNumber: 19
+                                                        }, this)
+                                                    ]
+                                                }, void 0, true, {
+                                                    fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                    lineNumber: 537,
+                                                    columnNumber: 17
+                                                }, this)
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                            lineNumber: 535,
+                                            columnNumber: 15
+                                        }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                    lineNumber: 421,
+                                    lineNumber: 533,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                            lineNumber: 419,
+                            lineNumber: 531,
                             columnNumber: 11
                         }, this),
-                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                            className: "mt-4",
-                            children: clientDetailOperations.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
-                                className: "text-sm text-muted-foreground",
-                                children: "Nenhuma operação encontrada para este cliente no período selecionado."
-                            }, void 0, false, {
-                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 427,
-                                columnNumber: 15
-                            }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                className: "space-y-4",
-                                children: [
-                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                        className: "grid grid-cols-2 gap-4",
-                                        children: [
-                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Card"], {
-                                                children: [
-                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardHeader"], {
-                                                        className: "pb-2",
-                                                        children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardTitle"], {
-                                                            className: "text-sm font-medium",
-                                                            children: "Total de Operações"
-                                                        }, void 0, false, {
-                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 433,
-                                                            columnNumber: 23
-                                                        }, this)
-                                                    }, void 0, false, {
-                                                        fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                        lineNumber: 432,
-                                                        columnNumber: 21
-                                                    }, this),
-                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardContent"], {
-                                                        children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                                            className: "text-2xl font-bold",
-                                                            children: clientDetailOperations.length
-                                                        }, void 0, false, {
-                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 436,
-                                                            columnNumber: 23
-                                                        }, this)
-                                                    }, void 0, false, {
-                                                        fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                        lineNumber: 435,
-                                                        columnNumber: 21
-                                                    }, this)
-                                                ]
-                                            }, void 0, true, {
-                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                lineNumber: 431,
-                                                columnNumber: 19
-                                            }, this),
-                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Card"], {
-                                                children: [
-                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardHeader"], {
-                                                        className: "pb-2",
-                                                        children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardTitle"], {
-                                                            className: "text-sm font-medium",
-                                                            children: "Volumetria Total"
-                                                        }, void 0, false, {
-                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 441,
-                                                            columnNumber: 23
-                                                        }, this)
-                                                    }, void 0, false, {
-                                                        fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                        lineNumber: 440,
-                                                        columnNumber: 21
-                                                    }, this),
-                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardContent"], {
-                                                        children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                                            className: "text-2xl font-bold",
-                                                            children: clientDetailOperations.reduce((sum, op)=>sum + computeVolume(op), 0).toLocaleString("pt-BR", {
-                                                                style: "currency",
-                                                                currency: "BRL"
-                                                            })
-                                                        }, void 0, false, {
-                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 444,
-                                                            columnNumber: 23
-                                                        }, this)
-                                                    }, void 0, false, {
-                                                        fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                        lineNumber: 443,
-                                                        columnNumber: 21
-                                                    }, this)
-                                                ]
-                                            }, void 0, true, {
-                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                lineNumber: 439,
-                                                columnNumber: 19
-                                            }, this)
-                                        ]
-                                    }, void 0, true, {
-                                        fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                        lineNumber: 430,
-                                        columnNumber: 17
-                                    }, this),
-                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                        className: "border rounded-lg",
-                                        children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Table"], {
+                        selectedClient && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                            className: "mt-4 space-y-6",
+                            children: (()=>{
+                                const monthStats = currentMonthStats[selectedClient] ?? {
+                                    monthVolume: 0,
+                                    monthRevenue: 0,
+                                    monthCount: 0
+                                };
+                                const storedEstimateString = clientEstimates[selectedClient] ?? "";
+                                const [year, month] = monthFilter.split("-");
+                                const monthKey = `${selectedClient}-${monthFilter}`;
+                                const [drafts, setDrafts] = [
+                                    clientEstimates,
+                                    setClientEstimates
+                                ];
+                                const estimateString = drafts[monthKey] ?? storedEstimateString;
+                                const estimateValue = estimateString.trim() === "" ? 0 : parseFloat(estimateString.replace(",", ".")) || 0;
+                                const agg = clientAggregations.find((c)=>c.client === selectedClient);
+                                const avgMargin = agg?.avgMargin ?? 0;
+                                const estimatedRevenue = estimateValue * avgMargin;
+                                return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Fragment"], {
+                                    children: [
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                            className: "grid grid-cols-1 md:grid-cols-2 gap-4",
                                             children: [
-                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableHeader"], {
-                                                    children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableRow"], {
-                                                        children: [
-                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableHead"], {
-                                                                children: "Data"
-                                                            }, void 0, false, {
-                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                lineNumber: 456,
-                                                                columnNumber: 25
-                                                            }, this),
-                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableHead"], {
-                                                                children: "Tipo"
-                                                            }, void 0, false, {
-                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                lineNumber: 457,
-                                                                columnNumber: 25
-                                                            }, this),
-                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableHead"], {
-                                                                children: "Moeda"
-                                                            }, void 0, false, {
-                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                lineNumber: 458,
-                                                                columnNumber: 25
-                                                            }, this),
-                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableHead"], {
-                                                                className: "text-right",
-                                                                children: "Valor Moeda"
-                                                            }, void 0, false, {
-                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                lineNumber: 459,
-                                                                columnNumber: 25
-                                                            }, this),
-                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableHead"], {
-                                                                className: "text-right",
-                                                                children: "Valor BRL"
-                                                            }, void 0, false, {
-                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                lineNumber: 460,
-                                                                columnNumber: 25
-                                                            }, this),
-                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableHead"], {
-                                                                children: "Status"
-                                                            }, void 0, false, {
-                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                lineNumber: 461,
-                                                                columnNumber: 25
-                                                            }, this)
-                                                        ]
-                                                    }, void 0, true, {
-                                                        fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                        lineNumber: 455,
-                                                        columnNumber: 23
-                                                    }, this)
-                                                }, void 0, false, {
-                                                    fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                    lineNumber: 454,
-                                                    columnNumber: 21
-                                                }, this),
-                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableBody"], {
-                                                    children: clientDetailOperations.sort((a, b)=>{
-                                                        const dateA = a.date instanceof Date ? a.date : new Date(a.date);
-                                                        const dateB = b.date instanceof Date ? b.date : new Date(b.date);
-                                                        return dateB.getTime() - dateA.getTime();
-                                                    }).map((op, idx)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableRow"], {
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Card"], {
+                                                    children: [
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardHeader"], {
+                                                            className: "pb-2 flex items-center justify-between gap-2",
                                                             children: [
-                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableCell"], {
-                                                                    children: op.date ? (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$date$2d$fns$2f$format$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$locals$3e$__["format"])(op.date instanceof Date ? op.date : new Date(op.date), "dd/MM/yyyy") : "-"
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardTitle"], {
+                                                                    className: "text-sm font-medium",
+                                                                    children: "Estimativa de volumetria mensal (R$)"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                    lineNumber: 473,
-                                                                    columnNumber: 29
+                                                                    lineNumber: 576,
+                                                                    columnNumber: 27
                                                                 }, this),
-                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableCell"], {
-                                                                    children: op.operationType || "-"
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                                    className: "flex items-center gap-2",
+                                                                    children: estimateMode === "view" ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
+                                                                        size: "sm",
+                                                                        variant: "outline",
+                                                                        onClick: ()=>setEstimateMode("edit"),
+                                                                        className: "h-7 px-2 text-xs",
+                                                                        children: "Editar"
+                                                                    }, void 0, false, {
+                                                                        fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                        lineNumber: 579,
+                                                                        columnNumber: 31
+                                                                    }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
+                                                                        size: "sm",
+                                                                        variant: "default",
+                                                                        disabled: savingEstimate,
+                                                                        onClick: async ()=>{
+                                                                            try {
+                                                                                setSavingEstimate(true);
+                                                                                const volumeEstimate = estimateValue;
+                                                                                const revenueEstimate = estimatedRevenue;
+                                                                                await fetch("/api/commercial-estimates", {
+                                                                                    method: "POST",
+                                                                                    headers: {
+                                                                                        "Content-Type": "application/json"
+                                                                                    },
+                                                                                    body: JSON.stringify({
+                                                                                        clientName: selectedClient,
+                                                                                        month: monthFilter,
+                                                                                        volumeEstimate,
+                                                                                        revenueEstimate
+                                                                                    })
+                                                                                });
+                                                                                setClientEstimates((prev)=>({
+                                                                                        ...prev,
+                                                                                        [selectedClient]: estimateString
+                                                                                    }));
+                                                                                setEstimateMode("view");
+                                                                                toast({
+                                                                                    title: "Estimativa salva",
+                                                                                    description: "A estimativa de volumetria e receita foi registrada para este mês."
+                                                                                });
+                                                                            } catch  {
+                                                                                toast({
+                                                                                    variant: "destructive",
+                                                                                    title: "Erro ao salvar estimativa",
+                                                                                    description: "Tente novamente em alguns instantes."
+                                                                                });
+                                                                            } finally{
+                                                                                setSavingEstimate(false);
+                                                                            }
+                                                                        },
+                                                                        className: "h-7 px-2 text-xs",
+                                                                        children: savingEstimate ? "Salvando..." : "Confirmar"
+                                                                    }, void 0, false, {
+                                                                        fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                        lineNumber: 588,
+                                                                        columnNumber: 31
+                                                                    }, this)
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                    lineNumber: 478,
-                                                                    columnNumber: 29
-                                                                }, this),
-                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableCell"], {
-                                                                    children: op.currency || "-"
+                                                                    lineNumber: 577,
+                                                                    columnNumber: 27
+                                                                }, this)
+                                                            ]
+                                                        }, void 0, true, {
+                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                            lineNumber: 575,
+                                                            columnNumber: 25
+                                                        }, this),
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardContent"], {
+                                                            children: estimateMode === "view" ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                                className: "text-2xl font-bold",
+                                                                children: estimateValue.toLocaleString("pt-BR", {
+                                                                    style: "currency",
+                                                                    currency: "BRL"
+                                                                })
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                lineNumber: 635,
+                                                                columnNumber: 29
+                                                            }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
+                                                                type: "number",
+                                                                inputMode: "decimal",
+                                                                step: "0.01",
+                                                                value: estimateString,
+                                                                onChange: (e)=>setClientEstimates((prev)=>({
+                                                                            ...prev,
+                                                                            [monthKey]: e.target.value
+                                                                        })),
+                                                                className: "h-9 max-w-xs text-right",
+                                                                placeholder: "0,00"
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                lineNumber: 642,
+                                                                columnNumber: 29
+                                                            }, this)
+                                                        }, void 0, false, {
+                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                            lineNumber: 633,
+                                                            columnNumber: 25
+                                                        }, this)
+                                                    ]
+                                                }, void 0, true, {
+                                                    fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                    lineNumber: 574,
+                                                    columnNumber: 23
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Card"], {
+                                                    children: [
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardHeader"], {
+                                                            className: "pb-2 flex items-center justify-between gap-2",
+                                                            children: [
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardTitle"], {
+                                                                    className: "text-sm font-medium",
+                                                                    children: "Volumetria feita no mês (R$)"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                    lineNumber: 479,
-                                                                    columnNumber: 29
+                                                                    lineNumber: 661,
+                                                                    columnNumber: 27
                                                                 }, this),
-                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableCell"], {
-                                                                    className: "text-right",
-                                                                    children: op.currencyValue ? op.currencyValue.toLocaleString("pt-BR", {
-                                                                        minimumFractionDigits: 2,
-                                                                        maximumFractionDigits: 2
-                                                                    }) : "-"
+                                                                estimateValue > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                                    className: monthStats.monthVolume >= estimateValue ? "text-xs font-semibold text-emerald-600" : "text-xs font-semibold text-red-600",
+                                                                    children: (()=>{
+                                                                        const percent = monthStats.monthVolume / estimateValue * 100;
+                                                                        const remaining = Math.max(0, 100 - percent);
+                                                                        return `${remaining.toFixed(0)}% para bater a meta`;
+                                                                    })()
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                    lineNumber: 480,
+                                                                    lineNumber: 663,
                                                                     columnNumber: 29
-                                                                }, this),
-                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableCell"], {
-                                                                    className: "text-right",
-                                                                    children: computeVolume(op).toLocaleString("pt-BR", {
+                                                                }, this)
+                                                            ]
+                                                        }, void 0, true, {
+                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                            lineNumber: 660,
+                                                            columnNumber: 25
+                                                        }, this),
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardContent"], {
+                                                            children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                                className: "text-2xl font-bold " + (estimateValue > 0 && monthStats.monthVolume < estimateValue ? "text-red-600" : estimateValue > 0 ? "text-emerald-600" : ""),
+                                                                children: monthStats.monthVolume.toLocaleString("pt-BR", {
+                                                                    style: "currency",
+                                                                    currency: "BRL"
+                                                                })
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                lineNumber: 679,
+                                                                columnNumber: 27
+                                                            }, this)
+                                                        }, void 0, false, {
+                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                            lineNumber: 678,
+                                                            columnNumber: 25
+                                                        }, this)
+                                                    ]
+                                                }, void 0, true, {
+                                                    fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                    lineNumber: 659,
+                                                    columnNumber: 23
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Card"], {
+                                                    children: [
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardHeader"], {
+                                                            className: "pb-2 flex items-center justify-between gap-2",
+                                                            children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardTitle"], {
+                                                                className: "text-sm font-medium",
+                                                                children: "Estimativa de receita mensal (R$)"
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                lineNumber: 698,
+                                                                columnNumber: 27
+                                                            }, this)
+                                                        }, void 0, false, {
+                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                            lineNumber: 697,
+                                                            columnNumber: 25
+                                                        }, this),
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardContent"], {
+                                                            children: [
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                                    className: "text-2xl font-bold",
+                                                                    children: estimatedRevenue.toLocaleString("pt-BR", {
                                                                         style: "currency",
                                                                         currency: "BRL"
                                                                     })
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                    lineNumber: 485,
-                                                                    columnNumber: 29
+                                                                    lineNumber: 701,
+                                                                    columnNumber: 27
                                                                 }, this),
-                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$table$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TableCell"], {
-                                                                    children: op.status || "-"
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                                    className: "mt-1 text-xs text-muted-foreground",
+                                                                    children: "Baseado na margem média histórica do cliente."
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                                    lineNumber: 488,
+                                                                    lineNumber: 707,
+                                                                    columnNumber: 27
+                                                                }, this)
+                                                            ]
+                                                        }, void 0, true, {
+                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                            lineNumber: 700,
+                                                            columnNumber: 25
+                                                        }, this)
+                                                    ]
+                                                }, void 0, true, {
+                                                    fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                    lineNumber: 696,
+                                                    columnNumber: 23
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Card"], {
+                                                    children: [
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardHeader"], {
+                                                            className: "pb-2 flex items-center justify-between gap-2",
+                                                            children: [
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardTitle"], {
+                                                                    className: "text-sm font-medium",
+                                                                    children: "Receita feita no mês (R$)"
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                    lineNumber: 714,
+                                                                    columnNumber: 27
+                                                                }, this),
+                                                                estimatedRevenue > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                                    className: monthStats.monthRevenue >= estimatedRevenue ? "text-xs font-semibold text-emerald-600" : "text-xs font-semibold text-red-600",
+                                                                    children: (()=>{
+                                                                        const percent = monthStats.monthRevenue / estimatedRevenue * 100;
+                                                                        const remaining = Math.max(0, 100 - percent);
+                                                                        return `${remaining.toFixed(0)}% para bater a meta`;
+                                                                    })()
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                    lineNumber: 716,
                                                                     columnNumber: 29
                                                                 }, this)
                                                             ]
-                                                        }, op.id || idx, true, {
+                                                        }, void 0, true, {
                                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                            lineNumber: 472,
-                                                            columnNumber: 27
-                                                        }, this))
-                                                }, void 0, false, {
+                                                            lineNumber: 713,
+                                                            columnNumber: 25
+                                                        }, this),
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$card$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["CardContent"], {
+                                                            children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                                className: "text-2xl font-bold " + (estimatedRevenue > 0 && monthStats.monthRevenue < estimatedRevenue ? "text-red-600" : estimatedRevenue > 0 ? "text-emerald-600" : ""),
+                                                                children: monthStats.monthRevenue.toLocaleString("pt-BR", {
+                                                                    style: "currency",
+                                                                    currency: "BRL"
+                                                                })
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                                lineNumber: 732,
+                                                                columnNumber: 27
+                                                            }, this)
+                                                        }, void 0, false, {
+                                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                                            lineNumber: 731,
+                                                            columnNumber: 25
+                                                        }, this)
+                                                    ]
+                                                }, void 0, true, {
                                                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                                    lineNumber: 464,
-                                                    columnNumber: 21
+                                                    lineNumber: 712,
+                                                    columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                            lineNumber: 453,
-                                            columnNumber: 19
+                                            lineNumber: 573,
+                                            columnNumber: 21
+                                        }, this),
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                            className: "text-xs text-muted-foreground",
+                                            children: "Os valores consideram todas as operações do mês corrente para este cliente."
+                                        }, void 0, false, {
+                                            fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
+                                            lineNumber: 750,
+                                            columnNumber: 21
                                         }, this)
-                                    }, void 0, false, {
-                                        fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                        lineNumber: 452,
-                                        columnNumber: 17
-                                    }, this)
-                                ]
-                            }, void 0, true, {
-                                fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                                lineNumber: 429,
-                                columnNumber: 15
-                            }, this)
+                                    ]
+                                }, void 0, true);
+                            })()
                         }, void 0, false, {
                             fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                            lineNumber: 425,
-                            columnNumber: 11
+                            lineNumber: 553,
+                            columnNumber: 13
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                    lineNumber: 418,
+                    lineNumber: 530,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-                lineNumber: 417,
+                lineNumber: 529,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/src/components/commercial/commercial-dashboard.tsx",
-        lineNumber: 226,
+        lineNumber: 326,
         columnNumber: 5
     }, this);
 }
-_s(CommercialDashboard, "4yxVDGiMxo66Xc5WqgEXtA5jd+A=", false, function() {
+_s(CommercialDashboard, "GYbWIuVIlRwJeBIUjp1Yq9MsJSY=", false, function() {
     return [
         __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$hooks$2f$use$2d$toast$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useToast"]
     ];

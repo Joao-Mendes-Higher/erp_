@@ -461,6 +461,10 @@ body {
   left: .625rem;
 }
 
+.left-3 {
+  left: .75rem;
+}
+
 .left-\[50\%\] {
   left: 50%;
 }
@@ -515,10 +519,6 @@ body {
 
 .top-\[50\%\] {
   top: 50%;
-}
-
-.left-3 {
-  left: .75rem;
 }
 
 .z-10 {
@@ -584,8 +584,16 @@ body {
   margin-bottom: 1rem;
 }
 
+.-ml-3 {
+  margin-left: -.75rem;
+}
+
 .-ml-4 {
   margin-left: -1rem;
+}
+
+.-mr-3 {
+  margin-right: -.75rem;
 }
 
 .-mt-4 {
@@ -610,6 +618,10 @@ body {
 
 .mb-4 {
   margin-bottom: 1rem;
+}
+
+.ml-2 {
+  margin-left: .5rem;
 }
 
 .ml-auto {
@@ -638,18 +650,6 @@ body {
 
 .mt-6 {
   margin-top: 1.5rem;
-}
-
-.ml-2 {
-  margin-left: .5rem;
-}
-
-.-ml-3 {
-  margin-left: -.75rem;
-}
-
-.-mr-3 {
-  margin-right: -.75rem;
 }
 
 .block {
@@ -725,6 +725,10 @@ body {
   height: .875rem;
 }
 
+.h-32 {
+  height: 8rem;
+}
+
 .h-4 {
   height: 1rem;
 }
@@ -747,6 +751,10 @@ body {
 
 .h-8 {
   height: 2rem;
+}
+
+.h-80 {
+  height: 20rem;
 }
 
 .h-9 {
@@ -775,18 +783,6 @@ body {
 
 .h-svh {
   height: 100svh;
-}
-
-.h-32 {
-  height: 8rem;
-}
-
-.h-72 {
-  height: 18rem;
-}
-
-.h-80 {
-  height: 20rem;
 }
 
 .max-h-32 {
@@ -871,6 +867,10 @@ body {
 
 .w-4 {
   width: 1rem;
+}
+
+.w-40 {
+  width: 10rem;
 }
 
 .w-5 {
@@ -969,8 +969,8 @@ body {
   max-width: 24rem;
 }
 
-.max-w-4xl {
-  max-width: 56rem;
+.max-w-xs {
+  max-width: 20rem;
 }
 
 .flex-1 {
@@ -1380,6 +1380,10 @@ body {
   border-color: hsl(var(--border) / .6);
 }
 
+.border-border\/70 {
+  border-color: hsl(var(--border) / .7);
+}
+
 .border-destructive {
   border-color: hsl(var(--destructive));
 }
@@ -1430,10 +1434,6 @@ body {
 .border-yellow-200 {
   --tw-border-opacity: 1;
   border-color: rgb(254 240 138 / var(--tw-border-opacity, 1));
-}
-
-.border-border\/70 {
-  border-color: hsl(var(--border) / .7);
 }
 
 .border-l-transparent {
@@ -1687,6 +1687,10 @@ body {
   padding-bottom: .25rem;
 }
 
+.pb-2 {
+  padding-bottom: .5rem;
+}
+
 .pb-3 {
   padding-bottom: .75rem;
 }
@@ -1705,6 +1709,10 @@ body {
 
 .pl-8 {
   padding-left: 2rem;
+}
+
+.pl-9 {
+  padding-left: 2.25rem;
 }
 
 .pr-2 {
@@ -1737,14 +1745,6 @@ body {
 
 .pt-4 {
   padding-top: 1rem;
-}
-
-.pb-2 {
-  padding-bottom: .5rem;
-}
-
-.pl-9 {
-  padding-left: 2.25rem;
 }
 
 .text-left {
