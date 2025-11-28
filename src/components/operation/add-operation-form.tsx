@@ -357,6 +357,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   const [spreadAbsolute, setSpreadAbsolute] = useState(0);
   const [spreadBRL, setSpreadBRL] = useState(0);
+  const [feesList, setFeesList] = useState<Array<{ name: string; feePercent: number }>>([]);
+  const [feesMap, setFeesMap] = useState<Map<string, number>>(new Map());
+  const [useCustomBank, setUseCustomBank] = useState(false);
 
   // Atualizar cotações quando a moeda mudar (com debounce e só USD/EUR)
   useEffect(() => {
@@ -373,28 +376,51 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [isCurrencyValueFocused, setIsCurrencyValueFocused] = useState<boolean>(false);
 
   useEffect(() => {
+    const loadFees = async () => {
+      try {
+        const res = await fetch('/api/admin/spreads', { cache: 'no-store' });
+        const data = await res.json();
+        const list = (data.fees || []) as Array<{ name: string; feePercent: number }>;
+        setFeesList(list);
+        const map = new Map<string, number>();
+        list.forEach(f => { if (f?.name) map.set(f.name.toLowerCase(), Number(f.feePercent) || 0); });
+        setFeesMap(map);
+      } catch (e) {
+        console.error('Erro ao carregar taxas de bancos/corretoras', e);
+      }
+    };
+    loadFees();
+  }, []);
+
+  const watchBank = form.watch('bank');
+  useEffect(() => {
     if (watchClientRate > 0 && watchLevelingRate > 0 && watchCurrencyValue > 0) {
       const isEntrada = watchOperationType === 'entrada';
-  
-      const diferencaTaxas = isEntrada
+
+      const baseDiff = isEntrada
         ? (watchLevelingRate - watchClientRate)
         : (watchClientRate - watchLevelingRate);
-  
 
-      const newSpreadAbsolute = diferencaTaxas;
+      const bankFeePercent = feesMap.get((watchBank || '').toLowerCase()) || 0;
+      const feePerUnit = Math.max(0, baseDiff) * (bankFeePercent / 100);
+      const effectiveLevelingRate = watchLevelingRate + feePerUnit;
+
+      const newSpreadAbsolute = isEntrada
+        ? (effectiveLevelingRate - watchClientRate)
+        : (watchClientRate - effectiveLevelingRate);
       setSpreadAbsolute(newSpreadAbsolute);
 
       const newSpreadBRL = watchCurrencyValue * newSpreadAbsolute;
       setSpreadBRL(newSpreadBRL);
-  
-      const spreadPct = watchLevelingRate > 0 ? (newSpreadAbsolute / watchLevelingRate) * 100 : 0;
+
+      const spreadPct = effectiveLevelingRate > 0 ? (newSpreadAbsolute / effectiveLevelingRate) * 100 : 0;
       setSpreadPercentage(spreadPct);
     } else {
       setSpreadAbsolute(0);
       setSpreadBRL(0);
       setSpreadPercentage(0);
     }
-  }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchOperationType]);
+  }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchOperationType, watchBank, feesMap]);
 
   // Sincroniza exibição quando valor muda externamente (mas NÃO durante digitação)
   useEffect(() => {
@@ -941,7 +967,45 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
               <FormField control={form.control} name="bank" render={({ field }) => (
-                <FormItem><FormLabel>Banco/Corretora</FormLabel><FormControl><Input placeholder="Ex: Banco Top" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem>
+                  <FormLabel>Banco/Corretora</FormLabel>
+                  <FormControl>
+                    {useCustomBank ? (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          placeholder="Digite o nome"
+                          value={field.value || ''}
+                          onChange={(e) => field.onChange(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                        />
+                        <Button variant="outline" type="button" onClick={() => setUseCustomBank(false)}>Lista</Button>
+                      </div>
+                    ) : (
+                      <Select
+                        value={field.value || ''}
+                        onValueChange={(val) => {
+                          if (val === '__custom__') {
+                            setUseCustomBank(true);
+                            field.onChange('');
+                          } else {
+                            field.onChange(val);
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Selecione o banco/corretora" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {feesList.map((f) => (
+                            <SelectItem key={f.name} value={f.name}>{f.name}</SelectItem>
+                          ))}
+                          <SelectItem value="__custom__">Outro (digitar)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
               )} />
               <FormField control={form.control} name="levelingRate" render={({ field }) => (
                 <FormItem><FormLabel>Taxa Nivela (BRL)</FormLabel><FormControl><Input type="number" step="0.0001" placeholder="5.6000" {...field} /></FormControl><FormMessage /></FormItem>
