@@ -1,6 +1,0 @@
-{
-  "/[sector]/dashboard/page": "app/[sector]/dashboard/page.js",
-  "/api/commercial-estimates/route": "app/api/commercial-estimates/route.js",
-  "/api/operations/route": "app/api/operations/route.js",
-  "/favicon.ico/route": "app/favicon.ico/route.js"
-}
