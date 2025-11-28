@@ -18,6 +18,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid } from "recharts";
 import { getOperations } from "@/services/operationService";
 import type { Operation } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
+import { CommercialNav } from "./commercial-nav";
 
 const DEFAULT_RANGE_DAYS = 29;
 
@@ -443,6 +444,8 @@ export default function CommercialDashboard() {
           </Popover>
         </div>
       </div>
+
+      <CommercialNav />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <MetricCard
