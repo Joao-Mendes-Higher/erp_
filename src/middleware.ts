@@ -54,7 +54,7 @@ export async function middleware(req: NextRequest) {
 
     const token = req.cookies.get('auth_token')?.value;
     const user = token ? decodeToken(token) : null;
-    if (!user || !(user.roles || []).includes('admin')) {
+    if (!user || !((user.roles || []).includes('admin') || (pathname === '/admin/spreads' && (user.roles || []).includes('operacional')))) {
       const url = req.nextUrl.clone();
       url.pathname = `/admin/login`;
       return NextResponse.redirect(url);

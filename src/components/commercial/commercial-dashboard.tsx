@@ -90,6 +90,7 @@ export default function CommercialDashboard() {
   };
 
   const computeRevenue = (operation: Operation) => {
+    if (typeof operation.receitaLiquida === "number") return operation.receitaLiquida;
     if (typeof operation.receitaBruta === "number") return operation.receitaBruta;
     if (typeof operation.spreadBRL === "number") return operation.spreadBRL;
     const volume = computeVolume(operation);

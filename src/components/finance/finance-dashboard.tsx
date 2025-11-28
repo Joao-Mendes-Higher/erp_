@@ -26,6 +26,7 @@ const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "
 export default function FinanceDashboard() {
   const [operations, setOperations] = useState<Operation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [feesMap, setFeesMap] = useState<Map<string, number>>(new Map());
   const { toast } = useToast();
   
   const fetchOperations = async () => {
@@ -43,6 +44,25 @@ export default function FinanceDashboard() {
 
   useEffect(() => {
     fetchOperations();
+  }, []);
+
+  useEffect(() => {
+    const loadFees = async () => {
+      try {
+        const res = await fetch('/api/admin/spreads', { cache: 'no-store' });
+        const data = await res.json();
+        const map = new Map<string, number>();
+        (data.fees || []).forEach((f: { name: string; feePercent: number }) => {
+          if (f && typeof f.name === 'string') {
+            map.set(f.name.toLowerCase(), Number(f.feePercent) || 0);
+          }
+        });
+        setFeesMap(map);
+      } catch (e) {
+        console.error('Erro ao carregar taxas de bancos/corretoras', e);
+      }
+    };
+    loadFees();
   }, []);
 
   // Cálculo de modal agora é automático no registro da operação
@@ -75,7 +95,8 @@ export default function FinanceDashboard() {
     const repassePercent = inferRepasseHigherPercent(op);
     const repasseValor = lucroBruto * (repassePercent / 100); // Repasse Higher (R$)
     const impostosIOF = repasseValor * 0.0038;
-    const corretoraPercent = Math.max(0, 100 - repassePercent);
+    const configuredFeePercent = feesMap.get((op.bank || '').toLowerCase());
+    const corretoraPercent = configuredFeePercent !== undefined ? configuredFeePercent : Math.max(0, 100 - repassePercent);
     const corretoraValor = lucroBruto * (corretoraPercent / 100);
     const pisCofins = repasseValor * 0.0465;
     const reportBc = repasseValor * 0.18;
@@ -372,7 +393,8 @@ export default function FinanceDashboard() {
                           const repassePercent = inferRepasseHigherPercent(op); // Repasse Higher (%)
                           const repasseValor = lucroBruto !== undefined ? lucroBruto * (repassePercent / 100) : undefined; // Repasse Higher (R$)
                           const impostosIOF = repasseValor !== undefined ? repasseValor * 0.0038 : undefined;
-                          const corretoraPercent = repassePercent !== undefined ? Math.max(0, 100 - repassePercent) : undefined;
+                          const configuredFeePercent = feesMap.get((op.bank || '').toLowerCase());
+                          const corretoraPercent = configuredFeePercent !== undefined ? configuredFeePercent : (repassePercent !== undefined ? Math.max(0, 100 - repassePercent) : undefined);
                           const corretoraValor = lucroBruto !== undefined && corretoraPercent !== undefined ? lucroBruto * (corretoraPercent / 100) : undefined;
                           const pisCofins = repasseValor !== undefined ? repasseValor * 0.0465 : undefined;
                           const reportBc = repasseValor !== undefined ? repasseValor * 0.18 : undefined;
