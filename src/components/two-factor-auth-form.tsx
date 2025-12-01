@@ -126,7 +126,8 @@ export function TwoFactorAuthForm({
       </CardHeader>
       <CardContent className="space-y-6">
 
-        <div className="p-4 border rounded-lg bg-muted/30">
+        <div className="p-4 border-2 border-primary/30 rounded-lg bg-muted/30">
+          <div className="text-sm font-semibold mb-3">Confirme destino e valor</div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
             <div>
               <div className="text-muted-foreground">Carteira</div>
@@ -134,7 +135,9 @@ export function TwoFactorAuthForm({
             </div>
             <div>
               <div className="text-muted-foreground">Rede</div>
-              <div className="font-semibold">{walletNetwork || '-'}</div>
+              <div className="inline-flex items-center gap-2">
+                <span className="px-2 py-1 rounded bg-accent text-accent-foreground text-xs">{walletNetwork || '-'}</span>
+              </div>
             </div>
             <div>
               <div className="text-muted-foreground">Valor</div>
