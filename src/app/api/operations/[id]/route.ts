@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
-import { binanceWithdraw, getDefaultNetworkForCoin } from '@/lib/binance';
+import { binanceWithdraw, getDefaultNetworkForCoin, getWithdrawTxIdById } from '@/lib/binance';
 import { getBooleanEnv, getEnv } from '@/lib/envHelper';
 
 export const runtime = 'nodejs';
@@ -130,4 +130,29 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   }
 }
 
+export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const body = await _req.json().catch(() => ({}));
+    const { id } = await params;
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const op = await db.collection('operations').findOne({ _id });
+    if (!op) return NextResponse.json({ message: 'Operação não encontrada' }, { status: 404 });
+    if (body?.action !== 'refreshTxId') return NextResponse.json({ message: 'Ação inválida' }, { status: 400 });
+
+    const withdrawId: string | undefined = op.binanceWithdrawalId;
+    if (!withdrawId || withdrawId === '') {
+      return NextResponse.json({ message: 'Sem binanceWithdrawalId' }, { status: 400 });
+    }
+    const txId = await getWithdrawTxIdById(withdrawId);
+    if (txId) {
+      await db.collection('operations').updateOne({ _id }, { $set: { binanceTxId: txId } });
+      return NextResponse.json({ txId });
+    }
+    return NextResponse.json({ txId: null });
+  } catch (error) {
+    console.error('POST /api/operations/[id] refreshTxId error', error);
+    return NextResponse.json({ message: 'Erro ao atualizar txId' }, { status: 500 });
+  }
+}
 

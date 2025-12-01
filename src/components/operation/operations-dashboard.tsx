@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
-import { PlusCircle, Pencil, Trash2, Search, Loader2, TrendingUp } from 'lucide-react';
+import { PlusCircle, Pencil, Trash2, Search, Loader2, TrendingUp, RefreshCcw } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getOperations, addOperation, updateOperation, deleteOperation } from '@/services/operationService';
+import { getOperations, addOperation, updateOperation, deleteOperation, refreshOperationTxId } from '@/services/operationService';
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
   'Concluída': 'default',
@@ -138,6 +138,20 @@ export default function OperationsDashboard() {
       toast({ variant: 'destructive', title: 'Erro ao confirmar operação' });
     } finally {
       setOperationToConfirm(null);
+    }
+  };
+
+  const handleRefreshTxId = async (op: Operation) => {
+    try {
+      const txId = await refreshOperationTxId(op.id);
+      if (txId) {
+        toast({ title: 'txId atualizado', description: txId });
+        fetchOperations();
+      } else {
+        toast({ title: 'txId ainda não disponível', description: 'Tente novamente em alguns minutos.' });
+      }
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao atualizar txId' });
     }
   };
 
@@ -450,6 +464,12 @@ export default function OperationsDashboard() {
                               </TableCell>
                               <TableCell className="text-right">
                                   <div className="flex items-center justify-end gap-2">
+                                      {(op.binanceWithdrawalId && !op.binanceTxId) && (
+                                        <Button variant="ghost" size="icon" title="Atualizar txId" onClick={() => handleRefreshTxId(op)}>
+                                          <RefreshCcw className="h-4 w-4" />
+                                          <span className="sr-only">Atualizar txId</span>
+                                        </Button>
+                                      )}
                                       <Button variant="ghost" size="icon" onClick={() => handleEdit(op)}>
                                           <Pencil className="h-4 w-4" />
                                           <span className="sr-only">Editar</span>

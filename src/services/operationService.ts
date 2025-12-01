@@ -33,3 +33,14 @@ export const deleteOperation = async (id: string): Promise<void> => {
   const res = await fetch(`${BASE_URL}/${id}`, { method: 'DELETE' });
   if (!res.ok) throw new Error('Falha ao excluir operação');
 };
+
+export const refreshOperationTxId = async (id: string): Promise<string | null> => {
+  const res = await fetch(`${BASE_URL}/${id}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'refreshTxId' }),
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return (typeof data?.txId === 'string' && data.txId) ? data.txId : null;
+};
