@@ -123,6 +123,8 @@ export default function FinanceDashboard() {
       spreadBRL: round(op.spreadBRL, 2),
       cambioProvider: op.cambioProvider,
       provider,
+      bank: op.bank,
+      corretoraPercentSource: configuredFeePercent !== undefined ? 'config' : 'fallback',
       repasseHigherPercent: round(repassePercent, 2),
       repasseHigherValor: round(repasseValor, 2),
       corretoraPercent: round(corretoraPercent, 2),
@@ -206,6 +208,7 @@ export default function FinanceDashboard() {
       spreadAbsolute: 'Spread Absoluto',
       spreadBRL: 'Spread (BRL)',
       provider: 'Provedor',
+      bank: 'Banco/Corretora',
       repasseHigherPercent: '% Repasse Higher',
       repasseHigherValor: 'Repasse Higher (R$)',
       corretoraPercent: '% Taxa Corretora',
@@ -220,7 +223,7 @@ export default function FinanceDashboard() {
     };
     const allKeys = Object.keys(rows[0] as Record<string, any>);
     // Remove campos indesejados e coluna duplicada repassePercent
-    const keys = allKeys.filter(k => !['id', 'cambioProvider', 'repassePercent'].includes(k));
+    const keys = allKeys.filter(k => !['id', 'cambioProvider', 'repassePercent', 'corretoraPercentSource'].includes(k));
     const sep = ';';
     const formatValue = (v: any) => {
       if (v === null || v === undefined) return '';
@@ -238,7 +241,7 @@ export default function FinanceDashboard() {
       const desired = [
         'date','companyName','modality','operationType','currency','currencyValue','brlValue',
         'clientRate','levelingRate','spreadAbsolute','spreadBRL',
-        'provider','operationValue','lucroBruto',
+        'provider','bank','operationValue','lucroBruto',
         'corretoraPercent','corretoraValor',
         'repasseHigherPercent','repasseHigherValor',
         'impostosIOF','pisCofins','reportBc','receitaLiquida'
@@ -285,6 +288,7 @@ export default function FinanceDashboard() {
         <th>Spread Absoluto</th>
         <th>Spread (BRL)</th>
         <th>Provedor</th>
+        <th>Banco/Corretora</th>
         <th>Valor da Operação</th>
         <th>Receita Bruta</th>
         <th>% Taxa Corretora</th>
@@ -307,6 +311,7 @@ export default function FinanceDashboard() {
         <td>${toStr(r.spreadAbsolute)}</td>
         <td>${toBRL(r.spreadBRL)}</td>
         <td>${toStr(r.provider)}</td>
+        <td>${toStr(r.bank)}</td>
         <td>${toBRL(r.operationValue)}</td>
         <td>${toBRL(r.lucroBruto)}</td>
         <td>${toStr(r.corretoraPercent ?? (r.repasseHigherPercent != null ? (100 - r.repasseHigherPercent) : ''))}%</td>
@@ -420,10 +425,13 @@ export default function FinanceDashboard() {
                               <p>{(receitaBrutaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                             </div>
                             <div>
-                              <p className="text-sm text-muted-foreground">Taxa Corretora</p>
+                              <p className="text-sm text-muted-foreground">Banco/Corretora</p>
+                              <p>{op.bank || '-'}</p>
+                              <p className="text-sm text-muted-foreground mt-3">Taxa Corretora</p>
                               <p>{(corretoraPercent ?? 0)}%</p>
                               <p className="text-sm text-muted-foreground mt-3">Taxa Corretora (R$)</p>
                               <p>{(corretoraValor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              <p className="text-xs text-muted-foreground mt-1">Fonte: {configuredFeePercent !== undefined ? 'Configuração (Admin > Taxas)' : 'Fallback (100% - Repasse Higher)'}</p>
                             </div>
                             <div>
                               <p className="text-sm text-muted-foreground">Repasse Higher %</p>
