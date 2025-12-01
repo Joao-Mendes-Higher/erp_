@@ -358,7 +358,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [spreadAbsolute, setSpreadAbsolute] = useState(0);
   const [spreadBRL, setSpreadBRL] = useState(0);
   const [feesList, setFeesList] = useState<Array<{ name: string; feePercent: number }>>([]);
-  const [feesMap, setFeesMap] = useState<Map<string, number>>(new Map());
   const [useCustomBank, setUseCustomBank] = useState(false);
 
   // Atualizar cotações quando a moeda mudar (com debounce e só USD/EUR)
@@ -382,9 +381,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         const data = await res.json();
         const list = (data.fees || []) as Array<{ name: string; feePercent: number }>;
         setFeesList(list);
-        const map = new Map<string, number>();
-        list.forEach(f => { if (f?.name) map.set(f.name.toLowerCase(), Number(f.feePercent) || 0); });
-        setFeesMap(map);
       } catch (e) {
         console.error('Erro ao carregar taxas de bancos/corretoras', e);
       }
@@ -392,35 +388,28 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     loadFees();
   }, []);
 
-  const watchBank = form.watch('bank');
   useEffect(() => {
     if (watchClientRate > 0 && watchLevelingRate > 0 && watchCurrencyValue > 0) {
       const isEntrada = watchOperationType === 'entrada';
 
-      const baseDiff = isEntrada
+      const diferencaTaxas = isEntrada
         ? (watchLevelingRate - watchClientRate)
         : (watchClientRate - watchLevelingRate);
 
-      const bankFeePercent = feesMap.get((watchBank || '').toLowerCase()) || 0;
-      const feePerUnit = Math.max(0, baseDiff) * (bankFeePercent / 100);
-      const effectiveLevelingRate = watchLevelingRate + feePerUnit;
-
-      const newSpreadAbsolute = isEntrada
-        ? (effectiveLevelingRate - watchClientRate)
-        : (watchClientRate - effectiveLevelingRate);
+      const newSpreadAbsolute = diferencaTaxas;
       setSpreadAbsolute(newSpreadAbsolute);
 
       const newSpreadBRL = watchCurrencyValue * newSpreadAbsolute;
       setSpreadBRL(newSpreadBRL);
 
-      const spreadPct = effectiveLevelingRate > 0 ? (newSpreadAbsolute / effectiveLevelingRate) * 100 : 0;
+      const spreadPct = watchLevelingRate > 0 ? (newSpreadAbsolute / watchLevelingRate) * 100 : 0;
       setSpreadPercentage(spreadPct);
     } else {
       setSpreadAbsolute(0);
       setSpreadBRL(0);
       setSpreadPercentage(0);
     }
-  }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchOperationType, watchBank, feesMap]);
+  }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchOperationType]);
 
   // Sincroniza exibição quando valor muda externamente (mas NÃO durante digitação)
   useEffect(() => {
