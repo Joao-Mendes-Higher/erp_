@@ -11,14 +11,24 @@ import { useToast } from '@/hooks/use-toast';
 
 interface TwoFactorAuthFormProps {
   sessionId: string;
-  email1?: string; // Opcional - não exibimos mais
-  email2?: string; // Opcional - não exibimos mais
+  email1?: string;
+  email2?: string;
+  walletAddress?: string;
+  walletNetwork?: string;
+  currency?: string;
+  currencyValue?: number;
+  brlValue?: number;
   onVerified: () => void;
   onCancel: () => void;
 }
 
 export function TwoFactorAuthForm({
   sessionId,
+  walletAddress,
+  walletNetwork,
+  currency,
+  currencyValue,
+  brlValue,
   onVerified,
   onCancel,
 }: TwoFactorAuthFormProps) {
@@ -115,6 +125,30 @@ export function TwoFactorAuthForm({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
+
+        <div className="p-4 border rounded-lg bg-muted/30">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+            <div>
+              <div className="text-muted-foreground">Carteira</div>
+              <div className="font-mono break-all">{walletAddress || '-'}</div>
+            </div>
+            <div>
+              <div className="text-muted-foreground">Rede</div>
+              <div className="font-semibold">{walletNetwork || '-'}</div>
+            </div>
+            <div>
+              <div className="text-muted-foreground">Valor</div>
+              <div className="font-semibold">
+                {currency && typeof currencyValue === 'number' && currencyValue > 0
+                  ? `${currencyValue.toLocaleString('pt-BR')} ${currency}`
+                  : '-'}
+                {typeof brlValue === 'number' && brlValue > 0 && (
+                  <span className="text-muted-foreground ml-2">(R$ {brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
 
         {/* Campo de código */}
         {!isVerified ? (

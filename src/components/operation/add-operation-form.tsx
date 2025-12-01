@@ -1106,6 +1106,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       {step === 4 && twoFactorSessionId && (
         <TwoFactorAuthForm
           sessionId={twoFactorSessionId}
+          walletAddress={pendingOperation?.customerWalletAddress}
+          walletNetwork={pendingOperation?.customerWalletNetwork}
+          currency={pendingOperation?.currency}
+          currencyValue={pendingOperation?.currencyValue}
+          brlValue={pendingOperation?.brlValue}
           onVerified={handle2FAVerified}
           onCancel={handle2FACancel}
         />
