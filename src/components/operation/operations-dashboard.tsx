@@ -406,6 +406,21 @@ export default function OperationsDashboard() {
                       {filteredOperations.length > 0 ? filteredOperations.map(op => (
                           <TableRow key={op.id} className={op.status === 'Stand by' ? 'bg-yellow-50/40' : ''}>
                               <TableCell className="font-mono text-xs text-muted-foreground">{op.id}</TableCell>
+                              <TableCell>
+                                {(() => {
+                                  const txId = op.binanceTxId;
+                                  if (!txId) return '-';
+                                  const network = (op.customerWalletNetwork || '').toUpperCase();
+                                  const url = (() => {
+                                    if (network === 'TRX') return `https://tronscan.org/#/transaction/${txId}`;
+                                    if (network === 'BTC') return `https://mempool.space/tx/${txId}`;
+                                    if (network === 'ETH') return `https://etherscan.io/tx/${txId}`;
+                                    if (network === 'BSC') return `https://bscscan.com/tx/${txId}`;
+                                    return '';
+                                  })();
+                                  return url ? (<a className="text-primary underline" href={url} target="_blank" rel="noreferrer">{txId.slice(0, 10)}...</a>) : txId;
+                                })()}
+                              </TableCell>
                               <TableCell>{op.date ? new Date(op.date).toLocaleDateString('pt-BR') : ''}</TableCell>
                               <TableCell className="font-medium">{op.cnpj}</TableCell>
                               <TableCell>{op.customer}</TableCell>
@@ -432,21 +447,6 @@ export default function OperationsDashboard() {
                                       <Badge variant={statusVariantMap[op.status] || 'default'} className="capitalize">{op.status}</Badge>
                                     )}
                                   </div>
-                              </TableCell>
-                              <TableCell>
-                                {(() => {
-                                  const txId = op.binanceTxId;
-                                  if (!txId) return '-';
-                                  const network = (op.customerWalletNetwork || '').toUpperCase();
-                                  const url = (() => {
-                                    if (network === 'TRX') return `https://tronscan.org/#/transaction/${txId}`;
-                                    if (network === 'BTC') return `https://mempool.space/tx/${txId}`;
-                                    if (network === 'ETH') return `https://etherscan.io/tx/${txId}`;
-                                    if (network === 'BSC') return `https://bscscan.com/tx/${txId}`;
-                                    return '';
-                                  })();
-                                  return url ? (<a className="text-primary underline" href={url} target="_blank" rel="noreferrer">{txId.slice(0, 10)}...</a>) : txId;
-                                })()}
                               </TableCell>
                               <TableCell className="text-right">
                                   <div className="flex items-center justify-end gap-2">
