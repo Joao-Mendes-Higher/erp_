@@ -26,6 +26,7 @@ const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "
 export default function FinanceDashboard() {
   const [operations, setOperations] = useState<Operation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [feesMap, setFeesMap] = useState<Map<string, number>>(new Map());
   const { toast } = useToast();
   
   const fetchOperations = async () => {
@@ -43,6 +44,25 @@ export default function FinanceDashboard() {
 
   useEffect(() => {
     fetchOperations();
+  }, []);
+
+  useEffect(() => {
+    const loadFees = async () => {
+      try {
+        const res = await fetch('/api/admin/spreads', { cache: 'no-store' });
+        const data = await res.json();
+        const map = new Map<string, number>();
+        (data.fees || []).forEach((f: { name: string; feePercent: number }) => {
+          if (f && typeof f.name === 'string') {
+            map.set(f.name.toLowerCase(), Number(f.feePercent) || 0);
+          }
+        });
+        setFeesMap(map);
+      } catch (e) {
+        console.error('Erro ao carregar taxas de bancos/corretoras', e);
+      }
+    };
+    loadFees();
   }, []);
 
   // Cálculo de modal agora é automático no registro da operação
@@ -75,7 +95,8 @@ export default function FinanceDashboard() {
     const repassePercent = inferRepasseHigherPercent(op);
     const repasseValor = lucroBruto * (repassePercent / 100); // Repasse Higher (R$)
     const impostosIOF = repasseValor * 0.0038;
-    const corretoraPercent = Math.max(0, 100 - repassePercent);
+    const configuredFeePercent = feesMap.get((op.bank || '').toLowerCase());
+    const corretoraPercent = configuredFeePercent !== undefined ? configuredFeePercent : Math.max(0, 100 - repassePercent);
     const corretoraValor = lucroBruto * (corretoraPercent / 100);
     const pisCofins = repasseValor * 0.0465;
     const reportBc = repasseValor * 0.18;
@@ -102,6 +123,8 @@ export default function FinanceDashboard() {
       spreadBRL: round(op.spreadBRL, 2),
       cambioProvider: op.cambioProvider,
       provider,
+      bank: op.bank,
+      corretoraPercentSource: configuredFeePercent !== undefined ? 'config' : 'fallback',
       repasseHigherPercent: round(repassePercent, 2),
       repasseHigherValor: round(repasseValor, 2),
       corretoraPercent: round(corretoraPercent, 2),
@@ -185,6 +208,7 @@ export default function FinanceDashboard() {
       spreadAbsolute: 'Spread Absoluto',
       spreadBRL: 'Spread (BRL)',
       provider: 'Provedor',
+      bank: 'Banco/Corretora',
       repasseHigherPercent: '% Repasse Higher',
       repasseHigherValor: 'Repasse Higher (R$)',
       corretoraPercent: '% Taxa Corretora',
@@ -199,7 +223,7 @@ export default function FinanceDashboard() {
     };
     const allKeys = Object.keys(rows[0] as Record<string, any>);
     // Remove campos indesejados e coluna duplicada repassePercent
-    const keys = allKeys.filter(k => !['id', 'cambioProvider', 'repassePercent'].includes(k));
+    const keys = allKeys.filter(k => !['id', 'cambioProvider', 'repassePercent', 'corretoraPercentSource'].includes(k));
     const sep = ';';
     const formatValue = (v: any) => {
       if (v === null || v === undefined) return '';
@@ -217,7 +241,7 @@ export default function FinanceDashboard() {
       const desired = [
         'date','companyName','modality','operationType','currency','currencyValue','brlValue',
         'clientRate','levelingRate','spreadAbsolute','spreadBRL',
-        'provider','operationValue','lucroBruto',
+        'provider','bank','operationValue','lucroBruto',
         'corretoraPercent','corretoraValor',
         'repasseHigherPercent','repasseHigherValor',
         'impostosIOF','pisCofins','reportBc','receitaLiquida'
@@ -264,6 +288,7 @@ export default function FinanceDashboard() {
         <th>Spread Absoluto</th>
         <th>Spread (BRL)</th>
         <th>Provedor</th>
+        <th>Banco/Corretora</th>
         <th>Valor da Operação</th>
         <th>Receita Bruta</th>
         <th>% Taxa Corretora</th>
@@ -286,6 +311,7 @@ export default function FinanceDashboard() {
         <td>${toStr(r.spreadAbsolute)}</td>
         <td>${toBRL(r.spreadBRL)}</td>
         <td>${toStr(r.provider)}</td>
+        <td>${toStr(r.bank)}</td>
         <td>${toBRL(r.operationValue)}</td>
         <td>${toBRL(r.lucroBruto)}</td>
         <td>${toStr(r.corretoraPercent ?? (r.repasseHigherPercent != null ? (100 - r.repasseHigherPercent) : ''))}%</td>
@@ -372,7 +398,8 @@ export default function FinanceDashboard() {
                           const repassePercent = inferRepasseHigherPercent(op); // Repasse Higher (%)
                           const repasseValor = lucroBruto !== undefined ? lucroBruto * (repassePercent / 100) : undefined; // Repasse Higher (R$)
                           const impostosIOF = repasseValor !== undefined ? repasseValor * 0.0038 : undefined;
-                          const corretoraPercent = repassePercent !== undefined ? Math.max(0, 100 - repassePercent) : undefined;
+                          const configuredFeePercent = feesMap.get((op.bank || '').toLowerCase());
+                          const corretoraPercent = configuredFeePercent !== undefined ? configuredFeePercent : (repassePercent !== undefined ? Math.max(0, 100 - repassePercent) : undefined);
                           const corretoraValor = lucroBruto !== undefined && corretoraPercent !== undefined ? lucroBruto * (corretoraPercent / 100) : undefined;
                           const pisCofins = repasseValor !== undefined ? repasseValor * 0.0465 : undefined;
                           const reportBc = repasseValor !== undefined ? repasseValor * 0.18 : undefined;
@@ -398,10 +425,13 @@ export default function FinanceDashboard() {
                               <p>{(receitaBrutaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                             </div>
                             <div>
-                              <p className="text-sm text-muted-foreground">Taxa Corretora</p>
+                              <p className="text-sm text-muted-foreground">Banco/Corretora</p>
+                              <p>{op.bank || '-'}</p>
+                              <p className="text-sm text-muted-foreground mt-3">Taxa Corretora</p>
                               <p>{(corretoraPercent ?? 0)}%</p>
                               <p className="text-sm text-muted-foreground mt-3">Taxa Corretora (R$)</p>
                               <p>{(corretoraValor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              <p className="text-xs text-muted-foreground mt-1">Fonte: {configuredFeePercent !== undefined ? 'Configuração (Admin > Taxas)' : 'Fallback (100% - Repasse Higher)'}</p>
                             </div>
                             <div>
                               <p className="text-sm text-muted-foreground">Repasse Higher %</p>

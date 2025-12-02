@@ -5,28 +5,40 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-type MinSpread = { currency: string; minSpread: number };
+type FeeItem = { name: string; feePercent: number };
 
 export default function AdminSpreadsPage() {
-  const [items, setItems] = useState<MinSpread[]>([]);
+  const [items, setItems] = useState<FeeItem[]>([]);
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
     const res = await fetch('/api/admin/spreads', { cache: 'no-store' });
     const data = await res.json();
-    setItems(data.spreads || []);
+    setItems(data.fees || []);
   };
 
   useEffect(() => { load(); }, []);
 
-  const setValue = (idx: number, value: number) => {
-    setItems(prev => prev.map((it, i) => i === idx ? { ...it, minSpread: value } : it));
+  const setName = (idx: number, value: string) => {
+    setItems(prev => prev.map((it, i) => i === idx ? { ...it, name: value } : it));
+  };
+
+  const setPercent = (idx: number, value: number) => {
+    setItems(prev => prev.map((it, i) => i === idx ? { ...it, feePercent: value } : it));
+  };
+
+  const addItem = () => {
+    setItems(prev => [...prev, { name: '', feePercent: 0 }]);
+  };
+
+  const removeItem = (idx: number) => {
+    setItems(prev => prev.filter((_, i) => i !== idx));
   };
 
   const save = async () => {
     setSaving(true);
     try {
-      await fetch('/api/admin/spreads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spreads: items }) });
+      await fetch('/api/admin/spreads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fees: items }) });
       alert('Salvo com sucesso');
     } finally {
       setSaving(false);
@@ -37,20 +49,28 @@ export default function AdminSpreadsPage() {
     <div className="p-6 max-w-3xl mx-auto">
       <Card>
         <CardHeader>
-          <CardTitle>Spreads mínimos por moeda</CardTitle>
+          <CardTitle>Taxas por Banco/Corretora</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="space-y-3">
             {items.map((it, idx) => (
-              <div key={it.currency} className="flex items-center gap-2">
-                <div className="w-16 font-medium">{it.currency}</div>
-                <Input type="number" step="0.0001" value={isNaN(it.minSpread) ? '' : it.minSpread}
-                  onChange={e => setValue(idx, parseFloat(e.target.value))} />
+              <div key={`${it.name}-${idx}`} className="grid grid-cols-12 gap-3 items-center">
+                <div className="col-span-7">
+                  <Input placeholder="Nome do Banco/Corretora" value={it.name} onChange={e => setName(idx, e.target.value)} />
+                </div>
+                <div className="col-span-3">
+                  <Input type="number" step="0.01" placeholder="%" value={isNaN(it.feePercent) ? '' as any : it.feePercent}
+                    onChange={e => setPercent(idx, parseFloat(e.target.value))} />
+                </div>
+                <div className="col-span-2 flex justify-end">
+                  <Button variant="destructive" onClick={() => removeItem(idx)}>Remover</Button>
+                </div>
               </div>
             ))}
-          </div>
-          <div className="mt-4 flex justify-end">
-            <Button onClick={save} disabled={saving}>{saving ? 'Salvando...' : 'Salvar'}</Button>
+            <div className="flex justify-between mt-2">
+              <Button variant="outline" onClick={addItem}>Adicionar Banco/Corretora</Button>
+              <Button onClick={save} disabled={saving}>{saving ? 'Salvando...' : 'Salvar'}</Button>
+            </div>
           </div>
         </CardContent>
       </Card>

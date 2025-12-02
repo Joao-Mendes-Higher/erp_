@@ -1,1 +1,0 @@
-"use strict";exports.id=605,exports.ids=[605],exports.modules={78605:(e,n,o)=>{o.d(n,{O:()=>s,binanceWithdraw:()=>i});var t=o(55511);async function i(e){return console.log("⛔ Saque/Envio pela Binance est\xe1 desativado."),{}}function s(e){return"USDT"===e||"TRX"===e?"TRX":"BTC"===e?"BTC":"USDC"===e?"ERC20":"ETH"===e?"ETH":void 0}}};

@@ -166,4 +166,44 @@ export function getNetworksForCoin(coin: BinanceCoin): string[] {
   return COIN_NETWORKS[coin] ?? [];
 }
 
+// Consulta histórico de saques e tenta obter o txId on-chain para um id de saque específico
+export async function getWithdrawTxIdById(withdrawId: string): Promise<string | null> {
+  try {
+    const apiKey = getRequiredEnv('BINANCE_API_KEY');
+    const apiSecret = getRequiredEnv('BINANCE_API_SECRET');
+    const baseUrl = process.env.BINANCE_API_BASE_URL || 'https://api.binance.com';
+    const endpoint = '/sapi/v1/capital/withdraw/history';
+
+    const timestamp = await getBinanceTimestamp();
+    const recvWindow = 60_000;
+    const params: Record<string, string> = {
+      timestamp: String(timestamp),
+      recvWindow: String(recvWindow),
+      // Usa janela curta para reduzir resultados; Binance não tem filtro por id diretamente
+      startTime: String(timestamp - 24 * 60 * 60 * 1000),
+      endTime: String(timestamp + 60 * 1000),
+      limit: '100',
+    };
+    const sortedKeys = Object.keys(params).sort();
+    const queryString = sortedKeys.map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join('&');
+    const signature = signQuery(queryString, apiSecret);
+    const url = `${baseUrl}${endpoint}?${queryString}&signature=${signature}`;
+
+    const res = await fetch(url, { method: 'GET', headers: { 'X-MBX-APIKEY': apiKey } });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      console.error('❌ Erro ao consultar histórico de saques Binance:', res.status, text);
+      return null;
+    }
+    const arr = await res.json();
+    if (!Array.isArray(arr)) return null;
+    const match = arr.find((item: any) => item && (item.id === withdrawId || item.withdrawId === withdrawId));
+    const txId: string | undefined = match?.txId;
+    return txId && typeof txId === 'string' && txId.trim() !== '' ? txId : null;
+  } catch (e) {
+    console.error('❌ Falha ao obter txId por id de saque:', e);
+    return null;
+  }
+}
+
 

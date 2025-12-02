@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/mongodb';
-import { binanceWithdraw, getDefaultNetworkForCoin } from '@/lib/binance';
+import { binanceWithdraw, getDefaultNetworkForCoin, getWithdrawTxIdById } from '@/lib/binance';
 import { getBooleanEnv, getEnv } from '@/lib/envHelper';
 
 export const runtime = 'nodejs';
@@ -66,6 +66,22 @@ export async function POST() {
           );
           
           console.log(`✅ Saque Binance confirmado para operação ${operation._id}. ID: ${result.id}`);
+
+          // Tentar obter o txId on-chain imediatamente
+          try {
+            const txId = await getWithdrawTxIdById(result.id);
+            if (txId) {
+              await db.collection('operations').updateOne(
+                { _id: operation._id },
+                { $set: { binanceTxId: txId } }
+              );
+              console.log(`🔗 txId on-chain localizado para ${operation._id}: ${txId}`);
+            } else {
+              console.log(`ℹ️ txId ainda não disponível para ${operation._id}. Será possível consultar posteriormente.`);
+            }
+          } catch (txErr) {
+            console.error(`❌ Erro ao buscar txId para operação ${operation._id}:`, txErr);
+          }
           
           results.success++;
           results.details.push({

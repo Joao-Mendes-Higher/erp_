@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
-import { PlusCircle, Pencil, Trash2, Search, Loader2, TrendingUp } from 'lucide-react';
+import { PlusCircle, Pencil, Trash2, Search, Loader2, TrendingUp, RefreshCcw } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getOperations, addOperation, updateOperation, deleteOperation } from '@/services/operationService';
+import { getOperations, addOperation, updateOperation, deleteOperation, refreshOperationTxId } from '@/services/operationService';
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
   'Concluída': 'default',
@@ -138,6 +138,20 @@ export default function OperationsDashboard() {
       toast({ variant: 'destructive', title: 'Erro ao confirmar operação' });
     } finally {
       setOperationToConfirm(null);
+    }
+  };
+
+  const handleRefreshTxId = async (op: Operation) => {
+    try {
+      const txId = await refreshOperationTxId(op.id);
+      if (txId) {
+        toast({ title: 'txId atualizado', description: txId });
+        fetchOperations();
+      } else {
+        toast({ title: 'txId ainda não disponível', description: 'Tente novamente em alguns minutos.' });
+      }
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao atualizar txId' });
     }
   };
 
@@ -391,6 +405,7 @@ export default function OperationsDashboard() {
                   <TableHeader>
                       <TableRow>
                           <TableHead>ID</TableHead>
+                          <TableHead>Hash/txId</TableHead>
                           <TableHead>Data</TableHead>
                           <TableHead>CNPJ</TableHead>
                           <TableHead>Cliente</TableHead>
@@ -405,6 +420,21 @@ export default function OperationsDashboard() {
                       {filteredOperations.length > 0 ? filteredOperations.map(op => (
                           <TableRow key={op.id} className={op.status === 'Stand by' ? 'bg-yellow-50/40' : ''}>
                               <TableCell className="font-mono text-xs text-muted-foreground">{op.id}</TableCell>
+                              <TableCell>
+                                {(() => {
+                                  const txId = op.binanceTxId;
+                                  if (!txId) return '-';
+                                  const network = (op.customerWalletNetwork || '').toUpperCase();
+                                  const url = (() => {
+                                    if (network === 'TRX') return `https://tronscan.org/#/transaction/${txId}`;
+                                    if (network === 'BTC') return `https://mempool.space/tx/${txId}`;
+                                    if (network === 'ETH') return `https://etherscan.io/tx/${txId}`;
+                                    if (network === 'BSC') return `https://bscscan.com/tx/${txId}`;
+                                    return '';
+                                  })();
+                                  return url ? (<a className="text-primary underline" href={url} target="_blank" rel="noreferrer">{txId.slice(0, 10)}...</a>) : txId;
+                                })()}
+                              </TableCell>
                               <TableCell>{op.date ? new Date(op.date).toLocaleDateString('pt-BR') : ''}</TableCell>
                               <TableCell className="font-medium">{op.cnpj}</TableCell>
                               <TableCell>{op.customer}</TableCell>
@@ -434,6 +464,12 @@ export default function OperationsDashboard() {
                               </TableCell>
                               <TableCell className="text-right">
                                   <div className="flex items-center justify-end gap-2">
+                                      {(op.binanceWithdrawalId && !op.binanceTxId) && (
+                                        <Button variant="ghost" size="icon" title="Atualizar txId" onClick={() => handleRefreshTxId(op)}>
+                                          <RefreshCcw className="h-4 w-4" />
+                                          <span className="sr-only">Atualizar txId</span>
+                                        </Button>
+                                      )}
                                       <Button variant="ghost" size="icon" onClick={() => handleEdit(op)}>
                                           <Pencil className="h-4 w-4" />
                                           <span className="sr-only">Editar</span>

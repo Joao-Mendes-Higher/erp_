@@ -35,4 +35,6 @@ export type Operation = {
   customerWalletNetwork?: string;
   // Identificador de saque retornado pela Binance, se houver
   binanceWithdrawalId?: string;
+  // Hash/txId on-chain do saque da Binance, se houver
+  binanceTxId?: string;
 };
