@@ -283,6 +283,7 @@ export default function FeesDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedEmpresa, setSelectedEmpresa] = useState<Empresa | null>(null);
+  const [isViewer, setIsViewer] = useState(false);
 
   const loadTaxas = async () => {
     try {
@@ -317,6 +318,18 @@ export default function FeesDashboard() {
 
   useEffect(() => {
     loadTaxas();
+  }, []);
+
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const res = await fetch('/api/auth', { cache: 'no-store' });
+        const data = await res.json();
+        const roles: string[] = data?.roles || [];
+        setIsViewer(roles.includes('viewer'));
+      } catch {}
+    };
+    loadUser();
   }, []);
 
   const handleOpenModal = (empresa: Empresa) => {
@@ -488,6 +501,7 @@ export default function FeesDashboard() {
                           size="icon"
                           className="h-8 w-8"
                           onClick={() => handleOpenModal(item)}
+                          disabled={isViewer}
                         >
                           <Pencil className="h-4 w-4" />
                           <span className="sr-only">Editar taxas</span>

@@ -22,6 +22,7 @@ type Sector = 'financeiro' | 'operacional' | 'comercial';
 
 function canAccess(roles: string[], sector: Sector): boolean {
   if (roles.includes('admin')) return true;
+  if (roles.includes('viewer')) return true;
   if (sector === 'financeiro') return roles.includes('financeiro');
   if (sector === 'operacional') return roles.includes('operacional');
   return roles.includes('comercial');

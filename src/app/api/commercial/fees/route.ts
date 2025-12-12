@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from 'next/headers';
+import { createHmac } from 'crypto';
 
 export const runtime = "nodejs";
 
@@ -47,6 +49,20 @@ export async function GET(_req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
+    const c = await cookies();
+    const token = c.get('auth_token')?.value || '';
+    const parts = token.split('.');
+    if (parts.length !== 3) return NextResponse.json({ ok: false, message: 'Não autorizado' }, { status: 401 });
+    const signedData = `${parts[0]}.${parts[1]}`;
+    const expected = createHmac('sha256', process.env.JWT_SECRET || 'dev-secret-change-me').update(signedData).digest('base64url');
+    if (expected !== parts[2]) return NextResponse.json({ ok: false, message: 'Não autorizado' }, { status: 401 });
+    const bodyB64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = bodyB64 + '='.repeat((4 - (bodyB64.length % 4)) % 4);
+    const jsonPayload = Buffer.from(padded, 'base64').toString('utf8');
+    const payload = JSON.parse(jsonPayload);
+    const roles: string[] = payload.roles || [];
+    const canMutate = roles.includes('admin') || roles.includes('comercial');
+    if (!canMutate) return NextResponse.json({ ok: false, message: 'Permissão negada' }, { status: 403 });
     const body = await req.json();
 
     const res = await fetch(`${BASE}/editbaas`, {
