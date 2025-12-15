@@ -34,7 +34,7 @@ jobs:
     with:
       bump-type: "minor"
       prefix: "v"
-      runs-on: self-hosted
+      runs-on: ubuntu-latest
     secrets:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -52,7 +52,7 @@ jobs:
       docker-tag: ${{ needs.create-release.outputs.release-tag }}
       ecr-url: 590183917191.dkr.ecr.sa-east-1.amazonaws.com
       ecr-repo: cryptouse-erp-develop
-      runs-on: self-hosted
+      runs-on: ubuntu-latest
       cache-from: 'type=registry,ref=590183917191.dkr.ecr.sa-east-1.amazonaws.com/cryptouse-erp-develop:buildcache'
       cache-to: 'type=registry,ref=590183917191.dkr.ecr.sa-east-1.amazonaws.com/cryptouse-erp-develop:buildcache,mode=max,compression=zstd,compression-level=1,oci-mediatypes=true'
 
@@ -63,7 +63,7 @@ jobs:
     needs: [create-release, build]
     uses: Crypto-use/github-actions-workflows/.github/workflows/scan-analyze.yml@v1.1.1
     with:
-      runs-on: self-hosted
+      runs-on: ubuntu-latest
     secrets:
       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -89,7 +89,7 @@ jobs:
       auto-prune: true
       self-heal: true
       async: true
-      runs-on: self-hosted
+      runs-on: ubuntu-latest
       grpc-keep-alive-min: 30s
       argocd-skip-sync: true
     secrets:
