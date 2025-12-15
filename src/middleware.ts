@@ -30,6 +30,14 @@ function canAccess(roles: string[], sector: Sector): boolean {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const search = req.nextUrl.search || '';
+  // Bloqueio de padrões de injeção óbvios em path/query
+  const injectionPatterns = [
+    '`', '|', '&&', ';', '$(', 'base64', 'curl ', 'wget ', 'ping ', 'uname ', 'id ',
+  ];
+  if (injectionPatterns.some(tok => pathname.includes(tok) || search.includes(tok))) {
+    return NextResponse.json({ message: 'Bad Request' }, { status: 400 });
+  }
   // Bloqueio de arquivos sensíveis na raiz
   const sensitivePaths = [
     '/next-env.d.ts',
@@ -52,7 +60,12 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith('/favicon') ||
     pathname.startsWith('/assets/')
   ) {
-    return NextResponse.next();
+    const res = NextResponse.next();
+    // Cabeçalhos de segurança básicos
+    res.headers.set('X-Content-Type-Options', 'nosniff');
+    res.headers.set('X-Frame-Options', 'DENY');
+    res.headers.set('Referrer-Policy', 'no-referrer');
+    return res;
   }
   // Bloco Admin
   if (pathname.startsWith('/admin/')) {
@@ -75,7 +88,11 @@ export async function middleware(req: NextRequest) {
       url.pathname = `/admin/login`;
       return NextResponse.redirect(url);
     }
-    return NextResponse.next();
+    const res = NextResponse.next();
+    res.headers.set('X-Content-Type-Options', 'nosniff');
+    res.headers.set('X-Frame-Options', 'DENY');
+    res.headers.set('Referrer-Policy', 'no-referrer');
+    return res;
   }
 
   // Protege dashboards por setor
@@ -108,7 +125,11 @@ export async function middleware(req: NextRequest) {
     url.pathname = `/${sector}/login`;
     return NextResponse.redirect(url);
   }
-  return NextResponse.next();
+  const res = NextResponse.next();
+  res.headers.set('X-Content-Type-Options', 'nosniff');
+  res.headers.set('X-Frame-Options', 'DENY');
+  res.headers.set('Referrer-Policy', 'no-referrer');
+  return res;
 }
 
 export const config = {
