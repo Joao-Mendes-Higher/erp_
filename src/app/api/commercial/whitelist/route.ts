@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
+function getConfig() {
+  const API_BASE_URL = process.env.HIGHER_API_BASE_URL?.trim() || "https://api.production.higher.systems";
+  const BASIC_AUTH = process.env.HIGHER_BASIC_AUTH?.trim() || "";
+  const APIKEY = process.env.HIGHER_API_KEY?.trim() || "";
+  const TENANT = process.env.HIGHER_TENANT?.trim() || "ab214c24-174e-4592-b780-1912d1137cc8";
+  const SERVICE_ACCOUNT = process.env.HIGHER_SERVICE_ACCOUNT?.trim() || "adm";
+  return { API_BASE_URL, BASIC_AUTH, APIKEY, TENANT, SERVICE_ACCOUNT };
+}
+
 function logError(message: string, error: any, requestInfo?: any) {
   console.error(`[Whitelist API] ${message}`, {
     error:
@@ -18,7 +27,7 @@ function logError(message: string, error: any, requestInfo?: any) {
 }
 
 async function authenticateWithHigher(requestId: string): Promise<string> {
-  const API_BASE_URL = "https://api.production.higher.systems";
+  const { API_BASE_URL, BASIC_AUTH } = getConfig();
 
   console.log(`[Whitelist API] [${requestId}] Fazendo login na Higher API...`);
 
@@ -27,8 +36,7 @@ async function authenticateWithHigher(requestId: string): Promise<string> {
     headers: {
       accept: "*/*",
       "Content-Type": "application/json",
-      Authorization:
-        "Basic YWIyMTRjMjQtMTc0ZS00NTkyLWI3ODAtMTkxMmQxMTM3Y2M4OjEyMzQ=",
+      Authorization: `Basic ${BASIC_AUTH}`,
     },
   });
 
@@ -63,7 +71,7 @@ async function authenticateWithHigher(requestId: string): Promise<string> {
 
 export async function GET(req: NextRequest) {
   const requestId = crypto.randomUUID();
-  const API_BASE_URL = "https://api.production.higher.systems";
+  const { API_BASE_URL, APIKEY, TENANT, SERVICE_ACCOUNT } = getConfig();
 
   try {
     const { searchParams } = new URL(req.url);
@@ -83,10 +91,10 @@ export async function GET(req: NextRequest) {
     const apiResponse = await fetch(url.toString(), {
       method: "GET",
       headers: {
-        APIKEY: "a492bdb0-838a-49c3-9e7e-ad3e9c1d24a7",
+        APIKEY,
         Authorization: `Bearer ${jwtToken}`,
-        "X-Tenant": "ab214c24-174e-4592-b780-1912d1137cc8",
-        ServiceAccountName: "adm",
+        "X-Tenant": TENANT,
+        ServiceAccountName: SERVICE_ACCOUNT,
         "Content-Type": "application/json",
       },
       cache: "no-store",
@@ -139,7 +147,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const requestId = crypto.randomUUID();
-  const API_BASE_URL = "https://api.production.higher.systems";
+  const { API_BASE_URL, APIKEY, TENANT, SERVICE_ACCOUNT } = getConfig();
 
   try {
     const body = await req.json();
@@ -156,10 +164,10 @@ export async function POST(req: NextRequest) {
       {
         method: "POST",
         headers: {
-          APIKEY: "a492bdb0-838a-49c3-9e7e-ad3e9c1d24a7",
+          APIKEY,
           Authorization: `Bearer ${jwtToken}`,
-          "X-Tenant": "ab214c24-174e-4592-b780-1912d1137cc8",
-          ServiceAccountName: "adm",
+          "X-Tenant": TENANT,
+          ServiceAccountName: SERVICE_ACCOUNT,
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),

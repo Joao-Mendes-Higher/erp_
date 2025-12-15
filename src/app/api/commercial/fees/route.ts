@@ -4,17 +4,21 @@ import { createHmac } from 'crypto';
 
 export const runtime = "nodejs";
 
-const BASE = "https://api.production.higher.systems/v1/user";
-const HEADERS = {
-  ApiKey: "c454de68f96741fae7584ee0023d0c6f56078ee01f534e4edb1412a6b7087aa5",
-  System: "ApiGateway_ApiBackOffice",
-};
+const BASE = process.env.HIGHER_API_BASE_URL?.trim() || "https://api.production.higher.systems/v1/user";
+function getHeaders(): Record<string, string> {
+  const apiKey = process.env.HIGHER_API_KEY?.trim() || "";
+  const systemHdr = process.env.HIGHER_SYSTEM_NAME?.trim() || "ApiGateway_ApiBackOffice";
+  return {
+    ApiKey: apiKey,
+    System: systemHdr,
+  };
+}
 
 export async function GET(_req: NextRequest) {
   try {
     const res = await fetch(`${BASE}/indexbaas`, {
       method: "GET",
-      headers: HEADERS,
+      headers: getHeaders(),
       cache: "no-store",
     });
 
@@ -68,7 +72,7 @@ export async function PUT(req: NextRequest) {
     const res = await fetch(`${BASE}/editbaas`, {
       method: "PUT",
       headers: {
-        ...HEADERS,
+        ...getHeaders(),
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),

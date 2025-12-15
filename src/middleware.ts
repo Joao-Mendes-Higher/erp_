@@ -30,6 +30,21 @@ function canAccess(roles: string[], sector: Sector): boolean {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // Bloqueio de arquivos sensíveis na raiz
+  const sensitivePaths = [
+    '/next-env.d.ts',
+    '/package.json',
+    '/package-lock.json',
+    '/README.md',
+    '/OMIE_INTEGRATION_GUIDE.md',
+    '/TESTE_BINANCE.md',
+    '/Dockerfile',
+    '/.git',
+    '/node_modules',
+  ];
+  if (sensitivePaths.some(p => pathname === p || pathname.startsWith(`${p}/`))) {
+    return NextResponse.json({ message: 'Not Found' }, { status: 404 });
+  }
   // Ignorar APIs, assets e arquivos públicos
   if (
     pathname.startsWith('/api/') ||
