@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 
 const AUTH_COOKIE = 'auth_token';
 // Ajuste de TTL: session-only por padrão (0) ou defina menor duração
-const TOKEN_TTL_MS = 0; // 0 => cookie de sessão (expira ao fechar o navegador)
+const TOKEN_TTL_MS = 86_400_000;
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 
 function hashPassword(plain: string): string {
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     const exp = TOKEN_TTL_MS > 0 ? Date.now() + TOKEN_TTL_MS : undefined;
     const token = sign({ sub: user._id.toString(), email: user.email, roles: user.roles, ...(exp ? { exp } : {}) });
     const res = NextResponse.json({ ok: true, email: user.email, roles: user.roles });
-    res.cookies.set({ name: AUTH_COOKIE, value: token, httpOnly: true, sameSite: 'lax', secure: true, path: '/', ...(TOKEN_TTL_MS > 0 ? { maxAge: TOKEN_TTL_MS / 1000 } : {}) });
+    res.cookies.set({ name: AUTH_COOKIE, value: token, httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', ...(TOKEN_TTL_MS > 0 ? { maxAge: TOKEN_TTL_MS / 1000 } : {}) });
     return res;
   } catch (error) {
     console.error('POST /api/auth error', error);
