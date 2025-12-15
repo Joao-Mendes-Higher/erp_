@@ -3,11 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 
 const ENDPOINT =
+  process.env.HIGHER_IUGU_ENDPOINT?.trim() ||
   "https://api.production.higher.systems/v1/accountmanager/createcomplianceaccount";
 
 const HEADERS_BASE = {
-  ApiKey: "c454de68f96741fae7584ee0023d0c6f56078ee01f534e4edb1412a6b7087aa5",
-  System: "ApiGateway_ApiBackOffice",
+  ApiKey: process.env.HIGHER_API_KEY?.trim() || "",
+  System: process.env.HIGHER_SYSTEM_NAME?.trim() || "ApiGateway_ApiBackOffice",
 };
 
 export async function POST(req: NextRequest) {

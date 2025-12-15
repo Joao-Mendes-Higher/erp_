@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { getDb } from '@/lib/mongodb';
 import { pbkdf2Sync, randomBytes, createHmac, timingSafeEqual } from 'crypto';
 
@@ -76,6 +77,29 @@ export async function DELETE() {
   } catch (error) {
     console.error('DELETE /api/auth error', error);
     return NextResponse.json({ message: 'Erro no logout' }, { status: 500 });
+  }
+}
+
+export async function GET() {
+  try {
+    const c = await cookies();
+    const token = c.get(AUTH_COOKIE)?.value || '';
+    const parts = token.split('.');
+    if (parts.length !== 3) return NextResponse.json({ ok: false }, { status: 401 });
+    const data = `${parts[0]}.${parts[1]}`;
+    const expected = createHmac('sha256', JWT_SECRET).update(data).digest('base64url');
+    if (expected !== parts[2]) return NextResponse.json({ ok: false }, { status: 401 });
+    const bodyB64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = bodyB64 + '='.repeat((4 - (bodyB64.length % 4)) % 4);
+    const json = Buffer.from(padded, 'base64').toString('utf8');
+    const payload = JSON.parse(json);
+    if (payload.exp && typeof payload.exp === 'number' && Date.now() > payload.exp) {
+      return NextResponse.json({ ok: false }, { status: 401 });
+    }
+    return NextResponse.json({ ok: true, email: payload.email, roles: payload.roles || [] });
+  } catch (error) {
+    console.error('GET /api/auth error', error);
+    return NextResponse.json({ ok: false }, { status: 500 });
   }
 }
 

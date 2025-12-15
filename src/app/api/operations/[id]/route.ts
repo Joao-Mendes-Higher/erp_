@@ -1,13 +1,29 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
 import { binanceWithdraw, getDefaultNetworkForCoin, getWithdrawTxIdById } from '@/lib/binance';
 import { getBooleanEnv, getEnv } from '@/lib/envHelper';
+import { createHmac } from 'crypto';
 
 export const runtime = 'nodejs';
 
 export async function PATCH(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const c = await cookies();
+    const token = c.get('auth_token')?.value || '';
+    const parts = token.split('.');
+    if (parts.length !== 3) return NextResponse.json({ message: 'Não autorizado' }, { status: 401 });
+    const data = `${parts[0]}.${parts[1]}`;
+    const expected = createHmac('sha256', process.env.JWT_SECRET || 'dev-secret-change-me').update(data).digest('base64url');
+    if (expected !== parts[2]) return NextResponse.json({ message: 'Não autorizado' }, { status: 401 });
+    const bodyB64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = bodyB64 + '='.repeat((4 - (bodyB64.length % 4)) % 4);
+    const jsonPayload = Buffer.from(padded, 'base64').toString('utf8');
+    const payload = JSON.parse(jsonPayload);
+    const roles: string[] = payload.roles || [];
+    const canMutate = roles.includes('admin') || roles.includes('operacional');
+    if (!canMutate) return NextResponse.json({ message: 'Permissão negada' }, { status: 403 });
     const body = await _req.json();
     const db = await getDb();
     const { id } = await params; // Aguarda params
@@ -119,6 +135,20 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const c = await cookies();
+    const token = c.get('auth_token')?.value || '';
+    const parts = token.split('.');
+    if (parts.length !== 3) return NextResponse.json({ message: 'Não autorizado' }, { status: 401 });
+    const data = `${parts[0]}.${parts[1]}`;
+    const expected = createHmac('sha256', process.env.JWT_SECRET || 'dev-secret-change-me').update(data).digest('base64url');
+    if (expected !== parts[2]) return NextResponse.json({ message: 'Não autorizado' }, { status: 401 });
+    const bodyB64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = bodyB64 + '='.repeat((4 - (bodyB64.length % 4)) % 4);
+    const jsonPayload = Buffer.from(padded, 'base64').toString('utf8');
+    const payload = JSON.parse(jsonPayload);
+    const roles: string[] = payload.roles || [];
+    const canMutate = roles.includes('admin') || roles.includes('operacional');
+    if (!canMutate) return NextResponse.json({ message: 'Permissão negada' }, { status: 403 });
     const db = await getDb();
     const { id } = await params; // Aguarda params
     const _id = new ObjectId(id);
@@ -132,6 +162,20 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const c = await cookies();
+    const token = c.get('auth_token')?.value || '';
+    const parts = token.split('.');
+    if (parts.length !== 3) return NextResponse.json({ message: 'Não autorizado' }, { status: 401 });
+    const data = `${parts[0]}.${parts[1]}`;
+    const expected = createHmac('sha256', process.env.JWT_SECRET || 'dev-secret-change-me').update(data).digest('base64url');
+    if (expected !== parts[2]) return NextResponse.json({ message: 'Não autorizado' }, { status: 401 });
+    const bodyB64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = bodyB64 + '='.repeat((4 - (bodyB64.length % 4)) % 4);
+    const jsonPayload = Buffer.from(padded, 'base64').toString('utf8');
+    const payload = JSON.parse(jsonPayload);
+    const roles: string[] = payload.roles || [];
+    const canMutate = roles.includes('admin') || roles.includes('operacional');
+    if (!canMutate) return NextResponse.json({ message: 'Permissão negada' }, { status: 403 });
     const body = await _req.json().catch(() => ({}));
     const { id } = await params;
     const db = await getDb();

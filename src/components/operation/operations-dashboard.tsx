@@ -46,6 +46,7 @@ export default function OperationsDashboard() {
     return { from, to };
   });
   const { toast } = useToast();
+  const [isViewer, setIsViewer] = useState(false);
 
   const fetchOperations = async () => {
     setIsLoading(true);
@@ -62,6 +63,18 @@ export default function OperationsDashboard() {
 
   useEffect(() => {
     fetchOperations();
+  }, []);
+
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const res = await fetch('/api/auth', { cache: 'no-store' });
+        const data = await res.json();
+        const roles: string[] = data?.roles || [];
+        setIsViewer(roles.includes('viewer'));
+      } catch {}
+    };
+    loadUser();
   }, []);
 
   // Total exibido no card: geral ou filtrado por modalidade
@@ -326,7 +339,7 @@ export default function OperationsDashboard() {
                       }
                   }}>
                       <DialogTrigger asChild>
-                          <Button onClick={() => setOperationToEdit(null)}>
+                          <Button onClick={() => setOperationToEdit(null)} disabled={isViewer}>
                               <PlusCircle className="mr-2 h-4 w-4" />
                               Adicionar Operação
                           </Button>
@@ -448,7 +461,7 @@ export default function OperationsDashboard() {
                               </TableCell>
                               <TableCell>
                                   <div className="flex items-center gap-2">
-                                    {op.status === 'Stand by' ? (
+                                    {op.status === 'Stand by' && !isViewer ? (
                                       <Badge
                                         variant={statusVariantMap[op.status] || 'default'}
                                         className="capitalize cursor-pointer"
@@ -465,16 +478,16 @@ export default function OperationsDashboard() {
                               <TableCell className="text-right">
                                   <div className="flex items-center justify-end gap-2">
                                       {(op.binanceWithdrawalId && !op.binanceTxId) && (
-                                        <Button variant="ghost" size="icon" title="Atualizar txId" onClick={() => handleRefreshTxId(op)}>
+                                        <Button variant="ghost" size="icon" title="Atualizar txId" onClick={() => handleRefreshTxId(op)} disabled={isViewer}>
                                           <RefreshCcw className="h-4 w-4" />
                                           <span className="sr-only">Atualizar txId</span>
                                         </Button>
                                       )}
-                                      <Button variant="ghost" size="icon" onClick={() => handleEdit(op)}>
+                                      <Button variant="ghost" size="icon" onClick={() => handleEdit(op)} disabled={isViewer}>
                                           <Pencil className="h-4 w-4" />
                                           <span className="sr-only">Editar</span>
                                       </Button>
-                                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/90" onClick={() => handleDelete(op)}>
+                                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/90" onClick={() => handleDelete(op)} disabled={isViewer}>
                                           <Trash2 className="h-4 w-4" />
                                           <span className="sr-only">Apagar</span>
                                       </Button>
