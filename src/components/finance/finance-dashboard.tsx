@@ -1,8 +1,8 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Loader2, TrendingUp, DollarSign, Coins, Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -12,9 +12,14 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Badge } from '@/components/ui/badge';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { subDays, startOfDay, startOfMonth, endOfMonth, format as formatDate, isBefore, isAfter } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import type { Operation } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { getOperations, updateOperation } from '@/services/operationService';
+import MetricCard from '@/components/metric-card';
 
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
@@ -27,6 +32,11 @@ export default function FinanceDashboard() {
   const [operations, setOperations] = useState<Operation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [feesMap, setFeesMap] = useState<Map<string, number>>(new Map());
+  const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>(() => {
+    const to = startOfDay(new Date());
+    const from = startOfDay(subDays(to, 29));
+    return { from, to };
+  });
   const { toast } = useToast();
   
   const fetchOperations = async () => {
@@ -65,14 +75,16 @@ export default function FinanceDashboard() {
     loadFees();
   }, []);
 
-  // Cálculo de modal agora é automático no registro da operação
+  // Filtrar operações por data
+  const filteredOperations = useMemo(() => {
+    return operations.filter((op) => {
+      if (!op.date) return false;
+      const opDate = startOfDay(op.date instanceof Date ? op.date : new Date(op.date));
+      return !isBefore(opDate, dateRange.from) && !isAfter(opDate, dateRange.to);
+    });
+  }, [operations, dateRange]);
 
-  const round = (n: number | undefined, decimals: number): number => {
-    if (n === undefined || isNaN(n)) return 0;
-    const factor = Math.pow(10, decimals);
-    return Math.round(n * factor) / factor;
-  };
-
+  // Função auxiliar para inferir repasse Higher
   const inferRepasseHigherPercent = (op: Operation): number => {
     // Aplicar inferência SOMENTE para operações de Câmbio
     if (op.modality === 'Câmbio') {
@@ -82,6 +94,93 @@ export default function FinanceDashboard() {
     }
     // Para OTC, usar exatamente o valor salvo (OTC Nativa já salva 100% no formulário)
     return op.repasse ?? 0;
+  };
+
+  // Calcular métricas
+  const metrics = useMemo(() => {
+    const opsBRL = filteredOperations.filter(op => op.currency === 'BRL');
+    const opsForeignCrypto = filteredOperations.filter(op => op.currency !== 'BRL');
+    
+    // Calcular total de valores BRL
+    let totalValorBRL = 0;
+    opsBRL.forEach(op => {
+      const operationValue = op.operationValue ?? op.brlValue;
+      totalValorBRL += operationValue ?? 0;
+    });
+
+    // Calcular total de valores de moedas estrangeiras/cripto (convertido para BRL)
+    let totalValorForeignCrypto = 0;
+    opsForeignCrypto.forEach(op => {
+      const operationValue = op.operationValue ?? op.brlValue;
+      totalValorForeignCrypto += operationValue ?? 0;
+    });
+
+    // Breakdown por moeda/cripto (apenas moedas estrangeiras e cripto, excluindo BRL)
+    const breakdownByCurrency = new Map<string, number>();
+    filteredOperations.forEach(op => {
+      if (op.currency && op.currency !== 'BRL') {
+        const operationValue = op.operationValue ?? op.brlValue ?? 0;
+        const current = breakdownByCurrency.get(op.currency) ?? 0;
+        breakdownByCurrency.set(op.currency, current + operationValue);
+      }
+    });
+
+    // Converter Map para array ordenado por valor (maior primeiro)
+    const breakdownArray = Array.from(breakdownByCurrency.entries())
+      .map(([currency, total]) => ({ currency, total }))
+      .sort((a, b) => b.total - a.total);
+
+    let totalReceitaBruta = 0;
+    let totalReceitaLiquida = 0;
+
+    filteredOperations.forEach(op => {
+      if (op.status === 'Concluída') {
+        const operationValue = op.operationValue ?? op.brlValue;
+        const lucroBruto = op.receitaBruta ?? (op.spreadBRL !== undefined
+          ? op.spreadBRL
+          : (operationValue !== undefined && op.spreadPercent !== undefined
+            ? operationValue * op.spreadPercent
+            : 0));
+        
+        totalReceitaBruta += lucroBruto ?? 0;
+        
+        // Calcular receita líquida usando a mesma lógica do buildModalCalcData
+        if (lucroBruto !== undefined && lucroBruto > 0) {
+          const repassePercent = inferRepasseHigherPercent(op);
+          const repasseValor = lucroBruto * (repassePercent / 100);
+          const impostosIOF = repasseValor * 0.0038;
+          const pisCofins = repasseValor * 0.0465;
+          const reportBc = repasseValor * 0.18;
+          const receitaLiquidaCalc = op.receitaLiquida ?? (repasseValor - (impostosIOF + pisCofins + reportBc));
+          totalReceitaLiquida += receitaLiquidaCalc ?? 0;
+        } else {
+          totalReceitaLiquida += op.receitaLiquida ?? 0;
+        }
+      }
+    });
+
+    return {
+      totalValorBRL,
+      totalValorForeignCrypto,
+      totalReceitaBruta,
+      totalReceitaLiquida,
+      breakdownByCurrency: breakdownArray,
+    };
+  }, [filteredOperations]);
+
+  // Função para formatar o range de datas
+  const rangeLabel = useMemo(() => {
+    const fromStr = formatDate(dateRange.from, "dd/MM/yyyy", { locale: ptBR });
+    const toStr = formatDate(dateRange.to, "dd/MM/yyyy", { locale: ptBR });
+    return `${fromStr} — ${toStr}`;
+  }, [dateRange]);
+
+  // Cálculo de modal agora é automático no registro da operação
+
+  const round = (n: number | undefined, decimals: number): number => {
+    if (n === undefined || isNaN(n)) return 0;
+    const factor = Math.pow(10, decimals);
+    return Math.round(n * factor) / factor;
   };
 
   const buildModalCalcData = (op: Operation) => {
@@ -330,10 +429,143 @@ export default function FinanceDashboard() {
     w.print();
   };
   
-  const pendingOperations = operations.filter(op => op.status === 'Concluída');
+  const pendingOperations = filteredOperations.filter(op => op.status === 'Concluída');
 
   return (
     <div className="space-y-6 animate-fade-in">
+      {/* Calendário e Filtros */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2 text-sm">
+          <span>Período:</span>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="font-normal">
+                {rangeLabel}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-4" align="start">
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const today = startOfDay(new Date());
+                      setDateRange({ from: today, to: today });
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    Hoje
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const today = startOfDay(new Date());
+                      setDateRange({ from: startOfDay(subDays(today, 6)), to: today });
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    Última semana
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const today = startOfDay(new Date());
+                      setDateRange({ from: startOfDay(subDays(today, 29)), to: today });
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    30 dias
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const today = startOfDay(new Date());
+                      setDateRange({ from: startOfDay(subDays(today, 59)), to: today });
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    60 dias
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const now = new Date();
+                      setDateRange({ from: startOfMonth(now), to: endOfMonth(now) });
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    Mês atual
+                  </Button>
+                </div>
+                <div className="border-t pt-3">
+                  <Calendar
+                    mode="range"
+                    numberOfMonths={2}
+                    selected={{ from: dateRange.from, to: dateRange.to }}
+                    onSelect={(range: any) => {
+                      if (!range?.from || !range?.to) return;
+                      setDateRange({ from: startOfDay(range.from), to: startOfDay(range.to) });
+                    }}
+                    initialFocus
+                  />
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
+
+      {/* Cards de Métricas */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          title="Total de Operações BRL"
+          value={isLoading ? "---" : metrics.totalValorBRL.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+          icon={DollarSign}
+        />
+        <MetricCard
+          title="Total de Operações (Moeda Estrangeira e Cripto)"
+          value={isLoading ? "---" : metrics.totalValorForeignCrypto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+          icon={Coins}
+        />
+        <MetricCard
+          title="Total de Receita Bruta"
+          value={isLoading ? "---" : metrics.totalReceitaBruta.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+          icon={TrendingUp}
+        />
+        <MetricCard
+          title="Total de Receita Líquida"
+          value={isLoading ? "---" : metrics.totalReceitaLiquida.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+          icon={Receipt}
+        />
+      </div>
+
+      {/* Breakdown por Moeda/Cripto */}
+      {metrics.breakdownByCurrency.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Total por Moeda/Cripto</CardTitle>
+            <CardDescription>Valor total de operações em cada moeda/cripto (convertido para BRL)</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {metrics.breakdownByCurrency.map(({ currency, total }) => (
+                <div key={currency} className="p-4 border rounded-lg bg-muted/30">
+                  <div className="text-sm text-muted-foreground mb-1">{currency}</div>
+                  <div className="text-2xl font-bold">
+                    {isLoading ? "---" : total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <div className="flex items-start justify-between gap-4">

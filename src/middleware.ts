@@ -95,6 +95,46 @@ export async function middleware(req: NextRequest) {
     return res;
   }
 
+  // Protege página de seleção de setores
+  if (pathname === '/select-sector') {
+    const token = req.cookies.get('auth_token')?.value;
+    const user = token ? decodeToken(token) : null;
+    if (!user) {
+      const url = req.nextUrl.clone();
+      url.pathname = '/';
+      return NextResponse.redirect(url);
+    }
+    // Apenas admin e viewer podem acessar a seleção de setores
+    const roles = user.roles || [];
+    if (!roles.includes('admin') && !roles.includes('viewer')) {
+      // Se tiver role de setor específico, redireciona para o dashboard do setor
+      if (roles.includes('financeiro')) {
+        const url = req.nextUrl.clone();
+        url.pathname = '/financeiro/dashboard';
+        return NextResponse.redirect(url);
+      }
+      if (roles.includes('comercial')) {
+        const url = req.nextUrl.clone();
+        url.pathname = '/comercial/dashboard';
+        return NextResponse.redirect(url);
+      }
+      if (roles.includes('operacional')) {
+        const url = req.nextUrl.clone();
+        url.pathname = '/operacional/dashboard';
+        return NextResponse.redirect(url);
+      }
+      // Se não tiver role conhecida, redireciona para login
+      const url = req.nextUrl.clone();
+      url.pathname = '/';
+      return NextResponse.redirect(url);
+    }
+    const res = NextResponse.next();
+    res.headers.set('X-Content-Type-Options', 'nosniff');
+    res.headers.set('X-Frame-Options', 'DENY');
+    res.headers.set('Referrer-Policy', 'no-referrer');
+    return res;
+  }
+
   // Protege dashboards por setor
   const sectorMatch = pathname.match(/^\/(financeiro|operacional|comercial)\//);
   if (!sectorMatch) {
@@ -138,6 +178,7 @@ export const config = {
     '/operacional/:path*',
     '/comercial/:path*',
     '/admin/:path*',
+    '/select-sector',
   ],
 };
 

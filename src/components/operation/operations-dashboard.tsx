@@ -77,11 +77,21 @@ export default function OperationsDashboard() {
     loadUser();
   }, []);
 
-  // Total exibido no card: geral ou filtrado por modalidade
+  // Total exibido no card: filtrado por data e modalidade
   const totalCount = useMemo(() => {
-    if (filterModality === 'Todas') return operations.length;
-    return operations.filter(op => op.modality === filterModality).length;
-  }, [operations, filterModality]);
+    const { from, to } = dateRange;
+    let filtered = operations.filter(op => {
+      if (!op.date) return false;
+      const opDate = startOfDay(op.date instanceof Date ? op.date : new Date(op.date));
+      return !isBefore(opDate, from) && !isAfter(opDate, to);
+    });
+    
+    if (filterModality !== 'Todas') {
+      filtered = filtered.filter(op => op.modality === filterModality);
+    }
+    
+    return filtered.length;
+  }, [operations, filterModality, dateRange]);
 
   // Dados do gráfico: agrega por dia dentro do range selecionado e respeita filtro de modalidade
   const chartData = useMemo(() => {
@@ -193,7 +203,14 @@ export default function OperationsDashboard() {
     }
   };
 
-  const filteredOperations = operations.filter(op => {
+  const filteredOperations = useMemo(() => {
+    const { from, to } = dateRange;
+    return operations.filter(op => {
+      // Filtro de data
+      if (!op.date) return false;
+      const opDate = startOfDay(op.date instanceof Date ? op.date : new Date(op.date));
+      if (isBefore(opDate, from) || isAfter(opDate, to)) return false;
+      
       // Basear lista no valor pela taxa do cliente
       const hasName = Boolean(op.companyName || op.customer);
       const hasBasics = Boolean(op.date && hasName && op.operationType && op.modality);
@@ -207,7 +224,8 @@ export default function OperationsDashboard() {
       const valueMatch = filterCurrencyValue === '' || brlString.includes(filterCurrencyValue);
       const modalityMatch = filterModality === 'Todas' || op.modality === filterModality;
       return companyMatch && valueMatch && modalityMatch;
-  });
+    });
+  }, [operations, dateRange, filterCompany, filterCurrencyValue, filterModality]);
 
   const rangeLabel = useMemo(() => {
     const { from, to } = dateRange;
