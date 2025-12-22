@@ -3,7 +3,7 @@ import { UserCircle, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
-import { useCallback } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { Logo } from './logo';
 
 interface DashboardHeaderProps {
@@ -13,25 +13,58 @@ interface DashboardHeaderProps {
 export default function DashboardHeader({ sectorName }: DashboardHeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const [userRoles, setUserRoles] = useState<string[]>([]);
+  const [isLoadingRoles, setIsLoadingRoles] = useState(true);
+  
   const sector = pathname?.startsWith('/financeiro') 
   ? 'financeiro' 
   : pathname?.startsWith('/comercial')
     ? 'comercial' 
     : 'operacional';
 
+  useEffect(() => {
+    const fetchRoles = async () => {
+      try {
+        const res = await fetch('/api/auth', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          setUserRoles(data?.roles || []);
+        }
+      } catch (error) {
+        // Erro ao buscar roles
+      } finally {
+        setIsLoadingRoles(false);
+      }
+    };
+    fetchRoles();
+  }, []);
+
   const handleLogout = useCallback(async () => {
     try {
       await fetch('/api/auth', { method: 'DELETE' });
     } catch {}
-    router.push(`/${sector}/login`);
-  }, [router, sector]);
+    router.push('/');
+  }, [router]);
+
+  const logoHref = userRoles.includes('admin') || userRoles.includes('viewer') ? '/select-sector' : '#';
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 border-b bg-card/80 backdrop-blur-sm sm:px-6 lg:px-8">
       <div className="flex items-center gap-4">
-        <Link href="/" aria-label="Home">
+        {isLoadingRoles ? (
+          <Logo className="text-xl" />
+        ) : logoHref === '#' ? (
+          <div className="cursor-default">
             <Logo className="text-xl"/>
-        </Link>
+          </div>
+        ) : (
+          <Link 
+            href={logoHref} 
+            aria-label="Home"
+          >
+            <Logo className="text-xl"/>
+          </Link>
+        )}
         <h1 className="text-xl font-semibold text-foreground">
           <span className="text-muted-foreground">/</span> {sectorName}
         </h1>
