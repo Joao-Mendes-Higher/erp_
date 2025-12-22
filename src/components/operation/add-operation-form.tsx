@@ -415,13 +415,12 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   useEffect(() => {
     if (isCurrencyValueFocused) return;
     const decimals = (() => {
-      if (watchCurrency === 'BTC') return 8;
       if (watchCurrency === 'TRX') return 0;
-      return 2;
+      return 8; // Permite até 8 casas decimais para todas as moedas (exceto TRX)
     })();
     if (typeof watchCurrencyValue === 'number' && isFinite(watchCurrencyValue)) {
       setCurrencyValueDisplay(
-        watchCurrencyValue.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+        watchCurrencyValue.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: decimals })
       );
     } else {
       setCurrencyValueDisplay("");
@@ -907,11 +906,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                           }}
                           onBlur={() => {
                             setIsCurrencyValueFocused(false);
-                            const decimals = currentCurrency === 'BTC' ? 8 : currentCurrency === 'TRX' ? 0 : 2;
-                            const factor = Math.pow(10, decimals);
-                            const rounded = Math.round((field.value || 0) * factor) / factor;
-                            field.onChange(rounded);
-                            setCurrencyValueDisplay(rounded.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+                            // Não arredonda no blur, mantém o valor exato digitado (até 8 casas decimais)
+                            // Apenas formata para exibição
+                            const decimals = currentCurrency === 'TRX' ? 0 : 8;
+                            const value = field.value || 0;
+                            setCurrencyValueDisplay(value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: decimals }));
                           }}
                         />
                       </FormControl>
