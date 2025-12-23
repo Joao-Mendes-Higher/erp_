@@ -15,7 +15,13 @@ export const addOperation = async (operationData: Omit<Operation, 'id'>): Promis
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(operationData),
   });
-  if (!res.ok) throw new Error('Falha ao criar operação');
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    const errorMessage = errorData.message || 'Falha ao criar operação';
+    const error = new Error(errorMessage);
+    (error as any).status = res.status;
+    throw error;
+  }
   const created = await res.json();
   return { ...created, date: new Date(created.date) } as Operation;
 };

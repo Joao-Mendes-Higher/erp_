@@ -139,6 +139,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   // Estados para 2FA
   const [twoFactorSessionId, setTwoFactorSessionId] = useState<string | null>(null);
   const [pendingOperation, setPendingOperation] = useState<Omit<Operation, 'id'> | null>(null);
+  
+  // Proteção contra duplicação: rastrear último tempo de operação salva
+  const [lastOperationTime, setLastOperationTime] = useState<number | null>(null);
 
   // Estados para cotações em tempo real
   const [exchangeRates, setExchangeRates] = useState<Map<string, ExchangeRate>>(new Map());
@@ -505,6 +508,19 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   const handleSubmitOperation = async (provider?: string) => {
     if (!detailsData || !modality) return;
+    
+    // Proteção contra duplicação: verificar se passou 1 minuto desde a última operação
+    const now = Date.now();
+    if (lastOperationTime && (now - lastOperationTime) < 60000) {
+      const remainingSeconds = Math.ceil((60000 - (now - lastOperationTime)) / 1000);
+      toast({
+        variant: 'destructive',
+        title: 'Aguarde antes de criar nova operação',
+        description: `Por segurança, aguarde ${remainingSeconds} segundo(s) antes de criar uma nova operação.`
+      });
+      return;
+    }
+    
     setIsLoading(true);
 
     const finalProvider = provider || cambioProvider;
@@ -615,10 +631,19 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       }
     } else {
       // Não requer 2FA - salva diretamente
-    setTimeout(() => {
-      onSaveOperation(finalOperation, operationToEdit?.id);
-      setIsLoading(false);
-    }, 300);
+      try {
+        await onSaveOperation(finalOperation, operationToEdit?.id);
+        setLastOperationTime(Date.now()); // Atualiza timestamp da última operação
+      } catch (error) {
+        console.error('Erro ao salvar operação:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Erro ao salvar operação',
+          description: error instanceof Error ? error.message : 'Não foi possível salvar a operação.'
+        });
+      } finally {
+        setIsLoading(false);
+      }
     }
   };
 
@@ -630,6 +655,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       // Salva operação APENAS após 2FA confirmado, já como "Concluída"
       // Isso vai disparar o saque automaticamente na API
       await onSaveOperation(pendingOperation, operationToEdit?.id);
+      setLastOperationTime(Date.now()); // Atualiza timestamp da última operação
       
       // Atualiza sessão 2FA com ID real da operação (se necessário para histórico)
       // Por enquanto, a sessão já foi verificada, então não precisa atualizar
@@ -649,7 +675,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       toast({
         variant: 'destructive',
         title: 'Erro ao salvar operação',
-        description: 'Não foi possível salvar a operação após verificação 2FA',
+        description: error instanceof Error ? error.message : 'Não foi possível salvar a operação após verificação 2FA',
       });
     }
   };
