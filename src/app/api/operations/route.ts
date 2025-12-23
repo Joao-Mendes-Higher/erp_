@@ -54,6 +54,30 @@ export async function POST(request: Request) {
     }
 
     const db = await getDb();
+    
+    // Proteção contra duplicação: verificar se existe operação similar nos últimos 2 minutos
+    const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+    const duplicateCheck = await db.collection('operations').findOne({
+      companyName: body.companyName,
+      currency: body.currency,
+      currencyValue: body.currencyValue,
+      customerWalletAddress: body.customerWalletAddress,
+      date: { $gte: twoMinutesAgo }
+    });
+    
+    if (duplicateCheck) {
+      console.log(`⚠️ Tentativa de duplicação detectada para operação:`, {
+        companyName: body.companyName,
+        currency: body.currency,
+        currencyValue: body.currencyValue,
+        existingId: duplicateCheck._id.toString()
+      });
+      return NextResponse.json({ 
+        message: 'Operação duplicada detectada. Aguarde pelo menos 1 minuto antes de criar uma nova operação similar.',
+        duplicateId: duplicateCheck._id.toString()
+      }, { status: 409 });
+    }
+    
     const result = await db.collection('operations').insertOne(body);
 
     // Lógica de disparo de saque Binance para operações criadas com status "Concluída"

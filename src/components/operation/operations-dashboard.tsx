@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { getOperations, addOperation, updateOperation, deleteOperation, refreshOperationTxId } from '@/services/operationService';
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
@@ -128,9 +129,15 @@ export default function OperationsDashboard() {
         toast({ title: "Operação Adicionada!", description: "A nova operação foi registrada com sucesso." });
       }
       fetchOperations(); // Refresh data
-    } catch(error) {
+    } catch(error: any) {
         console.error("Error saving operation: ", error);
-        toast({ variant: 'destructive', title: 'Erro ao salvar operação', description: 'Não foi possível registrar a operação.' });
+        const errorMessage = error?.message || 'Não foi possível registrar a operação.';
+        toast({ 
+          variant: 'destructive', 
+          title: 'Erro ao salvar operação', 
+          description: errorMessage 
+        });
+        throw error; // Re-throw para que o componente possa tratar
     } finally {
         setIsFormOpen(false);
         setOperationToEdit(null);
@@ -227,12 +234,6 @@ export default function OperationsDashboard() {
     });
   }, [operations, dateRange, filterCompany, filterCurrencyValue, filterModality]);
 
-  const rangeLabel = useMemo(() => {
-    const { from, to } = dateRange;
-    const fromStr = formatDate(from, 'dd/MM/yyyy');
-    const toStr = formatDate(to, 'dd/MM/yyyy');
-    return `${fromStr} — ${toStr}`;
-  }, [dateRange]);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -247,86 +248,7 @@ export default function OperationsDashboard() {
             <div className="font-semibold">Operações por dia</div>
               <div className="flex items-center gap-2 text-sm">
                 <span>Período:</span>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" size="sm" className="font-normal">
-                      {rangeLabel}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-4" align="end">
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const today = startOfDay(new Date());
-                            setDateRange({ from: today, to: today });
-                          }}
-                          className="h-8 text-xs"
-                        >
-                          Hoje
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const today = startOfDay(new Date());
-                            setDateRange({ from: startOfDay(subDays(today, 6)), to: today });
-                          }}
-                          className="h-8 text-xs"
-                        >
-                          Última semana
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const today = startOfDay(new Date());
-                            setDateRange({ from: startOfDay(subDays(today, 29)), to: today });
-                          }}
-                          className="h-8 text-xs"
-                        >
-                          30 dias
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const today = startOfDay(new Date());
-                            setDateRange({ from: startOfDay(subDays(today, 59)), to: today });
-                          }}
-                          className="h-8 text-xs"
-                        >
-                          60 dias
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const now = new Date();
-                            setDateRange({ from: startOfMonth(now), to: endOfMonth(now) });
-                          }}
-                          className="h-8 text-xs"
-                        >
-                          Mês atual
-                        </Button>
-                      </div>
-                      <div className="border-t pt-3">
-                        <Calendar
-                          mode="range"
-                          numberOfMonths={2}
-                          selected={{ from: dateRange.from, to: dateRange.to }}
-                          onSelect={(range: any) => {
-                            if (!range?.from || !range?.to) return;
-                            setDateRange({ from: startOfDay(range.from), to: startOfDay(range.to) });
-                          }}
-                          initialFocus
-                        />
-                      </div>
-                    </div>
-                  </PopoverContent>
-                </Popover>
+                <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
               </div>
           </div>
           <ChartContainer config={{ ops: { label: 'Operações', color: 'hsl(var(--primary))' } }} className="h-48 w-full">

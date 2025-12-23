@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -349,9 +350,6 @@ export default function CommercialDashboard() {
     }, {});
   }, [topClients]);
 
-  const rangeLabel = useMemo(() => {
-    return `${formatDate(dateRange.from, "dd/MM/yyyy")} — ${formatDate(dateRange.to, "dd/MM/yyyy")}`;
-  }, [dateRange]);
 
   return (
     <div className="space-y-6">
@@ -362,86 +360,7 @@ export default function CommercialDashboard() {
         </div>
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">Período:</span>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="font-normal">
-                {rangeLabel}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-4" align="end">
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const today = startOfDay(new Date());
-                      setDateRange({ from: today, to: today });
-                    }}
-                    className="h-8 text-xs"
-                  >
-                    Hoje
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const today = startOfDay(new Date());
-                      setDateRange({ from: startOfDay(subDays(today, 6)), to: today });
-                    }}
-                    className="h-8 text-xs"
-                  >
-                    Última semana
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const today = startOfDay(new Date());
-                      setDateRange({ from: startOfDay(subDays(today, 29)), to: today });
-                    }}
-                    className="h-8 text-xs"
-                  >
-                    30 dias
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const today = startOfDay(new Date());
-                      setDateRange({ from: startOfDay(subDays(today, 59)), to: today });
-                    }}
-                    className="h-8 text-xs"
-                  >
-                    60 dias
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const now = new Date();
-                      setDateRange({ from: startOfMonth(now), to: endOfMonth(now) });
-                    }}
-                    className="h-8 text-xs"
-                  >
-                    Mês atual
-                  </Button>
-                </div>
-                <div className="border-t pt-3">
-                  <Calendar
-                    mode="range"
-                    numberOfMonths={2}
-                    selected={{ from: dateRange.from, to: dateRange.to }}
-                    onSelect={(range: any) => {
-                      if (!range?.from || !range?.to) return;
-                      setDateRange({ from: startOfDay(range.from), to: startOfDay(range.to) });
-                    }}
-                    initialFocus
-                  />
-                </div>
-              </div>
-            </PopoverContent>
-          </Popover>
+          <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
         </div>
       </div>
 
