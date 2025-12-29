@@ -56,6 +56,7 @@ export async function POST(request: Request) {
     const db = await getDb();
     
     // Proteção contra duplicação: verificar se existe operação similar nos últimos 2 minutos
+    // IMPORTANTE: Verifica tanto operações já processadas quanto não processadas
     const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
     const duplicateCheck = await db.collection('operations').findOne({
       companyName: body.companyName,
@@ -70,10 +71,11 @@ export async function POST(request: Request) {
         companyName: body.companyName,
         currency: body.currency,
         currencyValue: body.currencyValue,
-        existingId: duplicateCheck._id.toString()
+        existingId: duplicateCheck._id.toString(),
+        hasBinanceWithdrawalId: !!duplicateCheck.binanceWithdrawalId
       });
       return NextResponse.json({ 
-        message: 'Operação duplicada detectada. Aguarde pelo menos 1 minuto antes de criar uma nova operação similar.',
+        message: 'Operação duplicada detectada. Aguarde pelo menos 2 minutos antes de criar uma nova operação similar.',
         duplicateId: duplicateCheck._id.toString()
       }, { status: 409 });
     }
@@ -106,6 +108,54 @@ export async function POST(request: Request) {
       });
 
       if (coin && body.currencyValue && body.customerWalletAddress) {
+        // PROTEÇÃO CRÍTICA: Verificar se já existe uma operação similar que já foi processada
+        // Isso previne que duas operações idênticas sejam criadas e ambas tentem fazer saque
+        const existingProcessed = await db.collection('operations').findOne({
+          _id: { $ne: result.insertedId },
+          companyName: body.companyName,
+          currency: body.currency,
+          currencyValue: body.currencyValue,
+          customerWalletAddress: body.customerWalletAddress,
+          binanceWithdrawalId: { $exists: true, $ne: '' },
+          date: { $gte: twoMinutesAgo }
+        });
+
+        if (existingProcessed) {
+          console.log(`⚠️ Operação similar já foi processada com saque Binance. Cancelando processamento para ${result.insertedId}:`, {
+            existingId: existingProcessed._id.toString(),
+            existingBinanceId: existingProcessed.binanceWithdrawalId
+          });
+          // Remove a operação duplicada que acabou de ser criada
+          await db.collection('operations').deleteOne({ _id: result.insertedId });
+          return NextResponse.json({ 
+            message: 'Operação duplicada detectada. Já existe uma operação similar que foi processada.',
+            duplicateId: existingProcessed._id.toString(),
+            binanceWithdrawalId: existingProcessed.binanceWithdrawalId
+          }, { status: 409 });
+        }
+
+        // LOCK ATÔMICO: Usar findOneAndUpdate para garantir que apenas uma operação processe o saque
+        // Isso previne race conditions onde duas operações tentam processar simultaneamente
+        const lockResult = await db.collection('operations').findOneAndUpdate(
+          { 
+            _id: result.insertedId,
+            binanceWithdrawalId: { $exists: false } // Só processa se ainda não tem binanceWithdrawalId
+          },
+          { 
+            $set: { 
+              binanceProcessingLock: true, // Flag temporária de lock
+              binanceProcessingLockAt: new Date()
+            } 
+          },
+          { returnDocument: 'after' }
+        );
+
+        // Se não conseguiu fazer o lock (já foi processado por outra thread), não processa
+        if (!lockResult) {
+          console.log(`⚠️ Operação ${result.insertedId} já está sendo processada ou já foi processada. Pulando saque Binance.`);
+          return NextResponse.json({ ...body, id: result.insertedId.toString() }, { status: 201 });
+        }
+
         console.log(`✅ TODAS as condições atendidas para saque Binance na operação criada ${result.insertedId}`);
         
         try {
@@ -132,15 +182,28 @@ export async function POST(request: Request) {
           if (withdrawResult?.id && withdrawResult.id !== '') {
             await db.collection('operations').updateOne(
               { _id: result.insertedId }, 
-              { $set: { binanceWithdrawalId: withdrawResult.id } }
+              { 
+                $set: { binanceWithdrawalId: withdrawResult.id },
+                $unset: { binanceProcessingLock: '', binanceProcessingLockAt: '' } // Remove flag de lock
+              }
             );
             console.log(`✅ Saque Binance confirmado e salvo na operação criada ${result.insertedId}. ID: ${withdrawResult.id}`);
           } else {
             console.error(`❌ Saque Binance falhou: ID inválido retornado para operação criada ${result.insertedId}:`, withdrawResult);
+            // Remove flag de lock mesmo em caso de erro
+            await db.collection('operations').updateOne(
+              { _id: result.insertedId },
+              { $unset: { binanceProcessingLock: '', binanceProcessingLockAt: '' } }
+            );
             // NÃO salva binanceWithdrawalId - operação fica sem confirmação de saque
           }
         } catch (withdrawError) {
           console.error(`❌ Erro ao realizar saque Binance para operação criada ${result.insertedId}:`, withdrawError);
+          // Remove flag de lock em caso de erro
+          await db.collection('operations').updateOne(
+            { _id: result.insertedId },
+            { $unset: { binanceProcessingLock: '', binanceProcessingLockAt: '' } }
+          );
           // CRÍTICO: Não falha a criação principal, mas NÃO salva binanceWithdrawalId
           // A operação fica "Concluída" mas SEM confirmação de saque
           // O usuário deve verificar manualmente o status do saque

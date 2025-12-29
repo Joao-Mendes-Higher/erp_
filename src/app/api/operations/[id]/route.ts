@@ -72,6 +72,50 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
       });
 
       if (coin && updated?.currencyValue && updated?.customerWalletAddress && !updated?.binanceWithdrawalId) {
+        // PROTEÇÃO CRÍTICA: Verificar se já existe uma operação similar que já foi processada
+        // Isso previne que duas operações idênticas sejam atualizadas e ambas tentem fazer saque
+        const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+        const existingProcessed = await db.collection('operations').findOne({
+          _id: { $ne: _id },
+          companyName: updated.companyName,
+          currency: updated.currency,
+          currencyValue: updated.currencyValue,
+          customerWalletAddress: updated.customerWalletAddress,
+          binanceWithdrawalId: { $exists: true, $ne: '' },
+          date: { $gte: twoMinutesAgo }
+        });
+
+        if (existingProcessed) {
+          console.log(`⚠️ Operação similar já foi processada com saque Binance. Cancelando processamento para ${id}:`, {
+            existingId: existingProcessed._id.toString(),
+            existingBinanceId: existingProcessed.binanceWithdrawalId
+          });
+          // Não processa o saque, mas mantém a atualização da operação
+          return NextResponse.json({ ok: true });
+        }
+
+        // LOCK ATÔMICO: Usar findOneAndUpdate para garantir que apenas uma operação processe o saque
+        // Isso previne race conditions onde duas atualizações tentam processar simultaneamente
+        const lockResult = await db.collection('operations').findOneAndUpdate(
+          { 
+            _id,
+            binanceWithdrawalId: { $exists: false } // Só processa se ainda não tem binanceWithdrawalId
+          },
+          { 
+            $set: { 
+              binanceProcessingLock: true, // Flag temporária de lock
+              binanceProcessingLockAt: new Date()
+            } 
+          },
+          { returnDocument: 'after' }
+        );
+
+        // Se não conseguiu fazer o lock (já foi processado por outra thread), não processa
+        if (!lockResult) {
+          console.log(`⚠️ Operação ${id} já está sendo processada ou já foi processada. Pulando saque Binance.`);
+          return NextResponse.json({ ok: true });
+        }
+
         console.log(`✅ TODAS as condições atendidas para saque Binance na operação ${id}`);
         
         try {
@@ -96,14 +140,30 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
 
           // VALIDAÇÃO CRÍTICA: Só salva se realmente tivermos um ID válido
           if (result?.id && result.id !== '') {
-            await db.collection('operations').updateOne({ _id }, { $set: { binanceWithdrawalId: result.id } });
+            await db.collection('operations').updateOne(
+              { _id }, 
+              { 
+                $set: { binanceWithdrawalId: result.id },
+                $unset: { binanceProcessingLock: '', binanceProcessingLockAt: '' } // Remove flag de lock
+              }
+            );
             console.log(`✅ Saque Binance confirmado e salvo na operação ${id}. ID: ${result.id}`);
           } else {
             console.error(`❌ Saque Binance falhou: ID inválido retornado para operação ${id}:`, result);
+            // Remove flag de lock mesmo em caso de erro
+            await db.collection('operations').updateOne(
+              { _id },
+              { $unset: { binanceProcessingLock: '', binanceProcessingLockAt: '' } }
+            );
             // NÃO salva binanceWithdrawalId - operação fica sem confirmação de saque
           }
         } catch (withdrawError) {
           console.error(`❌ Erro ao realizar saque Binance para operação ${id}:`, withdrawError);
+          // Remove flag de lock em caso de erro
+          await db.collection('operations').updateOne(
+            { _id },
+            { $unset: { binanceProcessingLock: '', binanceProcessingLockAt: '' } }
+          );
           // CRÍTICO: Não falha a atualização principal, mas NÃO salva binanceWithdrawalId
           // A operação fica "Concluída" mas SEM confirmação de saque
           // O usuário deve verificar manualmente o status do saque
