@@ -148,6 +148,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [isLoadingRates, setIsLoadingRates] = useState(false);
   const [lastRateUpdate, setLastRateUpdate] = useState<Date | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
+  
+  // Estado para controlar o Popover do calendário
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
   const { toast } = useToast();
 
@@ -724,7 +727,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               <FormField control={form.control} name="date" render={({ field }) => (
                 <FormItem className="flex flex-col">
                   <FormLabel>Data</FormLabel>
-                  <Popover>
+                  <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
                     <PopoverTrigger asChild><FormControl>
                       <Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
                         {field.value ? format(field.value, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}
@@ -732,7 +735,20 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                       </Button>
                     </FormControl></PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus locale={ptBR} fromYear={1900} toYear={2100}/>
+                      <Calendar 
+                        mode="single" 
+                        selected={field.value} 
+                        onSelect={(date) => {
+                          if (date) {
+                            field.onChange(date);
+                            setIsDatePickerOpen(false);
+                          }
+                        }} 
+                        defaultMonth={field.value || new Date()}
+                        locale={ptBR} 
+                        fromYear={1900} 
+                        toYear={2100}
+                      />
                     </PopoverContent>
                   </Popover>
                   <FormMessage />
