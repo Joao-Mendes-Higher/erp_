@@ -732,7 +732,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                       </Button>
                     </FormControl></PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus locale={ptBR} />
+                      <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus locale={ptBR} fromYear={1900} toYear={2100}/>
                     </PopoverContent>
                   </Popover>
                   <FormMessage />
