@@ -11,10 +11,8 @@ import { Calendar as CalendarIcon, Loader2, ArrowLeft, Info, RefreshCw } from "l
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -721,23 +719,133 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleDetailsSubmit)} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <FormField control={form.control} name="date" render={({ field }) => (
-                <FormItem className="flex flex-col">
-                  <FormLabel>Data</FormLabel>
-                  <Popover>
-                    <PopoverTrigger asChild><FormControl>
-                      <Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                        {field.value ? format(field.value, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}
-                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                      </Button>
-                    </FormControl></PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus locale={ptBR} fromYear={1900} toYear={2100}/>
-                    </PopoverContent>
-                  </Popover>
-                  <FormMessage />
-                </FormItem>
-              )} />
+              <FormField 
+                control={form.control} 
+                name="date" 
+                render={({ field }) => {
+                  // Converter Date para string no formato dd/mm/yyyy para o input
+                  const formatDateForInput = (date: Date | undefined): string => {
+                    if (!date) return '';
+                    const day = String(date.getDate()).padStart(2, '0');
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const year = date.getFullYear();
+                    return `${day}/${month}/${year}`;
+                  };
+
+                  // Converter string dd/mm/yyyy para Date
+                  const parseDateFromInput = (value: string): Date | null => {
+                    const parts = value.split('/');
+                    if (parts.length === 3) {
+                      const day = parseInt(parts[0], 10);
+                      const month = parseInt(parts[1], 10) - 1;
+                      const year = parseInt(parts[2], 10);
+                      if (!isNaN(day) && !isNaN(month) && !isNaN(year)) {
+                        const date = new Date(year, month, day);
+                        if (date.getFullYear() === year && date.getMonth() === month && date.getDate() === day) {
+                          return date;
+                        }
+                      }
+                    }
+                    return null;
+                  };
+
+                  const [inputValue, setInputValue] = useState(formatDateForInput(field.value));
+                  const [showNativePicker, setShowNativePicker] = useState(false);
+
+                  // Sincronizar input quando field.value mudar externamente
+                  useEffect(() => {
+                    setInputValue(formatDateForInput(field.value));
+                  }, [field.value]);
+
+                  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+                    let value = e.target.value.replace(/\D/g, ''); // Remove tudo que não é dígito
+                    
+                    // Aplica máscara dd/mm/yyyy
+                    if (value.length > 0) {
+                      if (value.length <= 2) {
+                        value = value;
+                      } else if (value.length <= 4) {
+                        value = value.slice(0, 2) + '/' + value.slice(2);
+                      } else {
+                        value = value.slice(0, 2) + '/' + value.slice(2, 4) + '/' + value.slice(4, 8);
+                      }
+                    }
+                    
+                    setInputValue(value);
+                    
+                    // Se a data estiver completa (dd/mm/yyyy), converte e atualiza o campo
+                    if (value.length === 10) {
+                      const parsedDate = parseDateFromInput(value);
+                      if (parsedDate) {
+                        field.onChange(parsedDate);
+                      }
+                    }
+                  };
+
+                  const handleNativeDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+                    if (e.target.value) {
+                      const date = new Date(e.target.value + 'T00:00:00');
+                      field.onChange(date);
+                      setInputValue(formatDateForInput(date));
+                    }
+                  };
+
+                  // Converter Date para formato YYYY-MM-DD para input type="date"
+                  const getNativeDateValue = (date: Date | undefined): string => {
+                    if (!date) return '';
+                    const year = date.getFullYear();
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const day = String(date.getDate()).padStart(2, '0');
+                    return `${year}-${month}-${day}`;
+                  };
+
+                  return (
+                    <FormItem className="flex flex-col">
+                      <FormLabel>Data</FormLabel>
+                      <div className="relative">
+                        <FormControl>
+                          <div className="relative">
+                            <Input
+                              type="text"
+                              placeholder="dd/mm/aaaa"
+                              value={inputValue}
+                              onChange={handleInputChange}
+                              maxLength={10}
+                              className="pr-10"
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                              onClick={() => {
+                                const nativeInput = document.getElementById(`date-native-${field.name}`) as HTMLInputElement;
+                                if (nativeInput) {
+                                  nativeInput.showPicker?.();
+                                } else {
+                                  setShowNativePicker(true);
+                                }
+                              }}
+                            >
+                              <CalendarIcon className="h-4 w-4 opacity-50" />
+                            </Button>
+                            {/* Input nativo escondido para usar o seletor de data do navegador */}
+                            <input
+                              id={`date-native-${field.name}`}
+                              type="date"
+                              value={getNativeDateValue(field.value)}
+                              onChange={handleNativeDateChange}
+                              className="absolute opacity-0 pointer-events-none w-0 h-0"
+                              style={{ position: 'absolute', left: '-9999px' }}
+                            />
+                          </div>
+                        </FormControl>
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
+              />
               <FormField control={form.control} name="flow" render={({ field }) => (
                 <FormItem><FormLabel>Fluxo</FormLabel><Select key={String(field.value ?? 'empty')} onValueChange={field.onChange} value={field.value ?? undefined}>
                   <FormControl><SelectTrigger><SelectValue placeholder="Selecione o fluxo" /></SelectTrigger></FormControl>
