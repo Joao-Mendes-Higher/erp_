@@ -1157,12 +1157,38 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                       type="file"
                       multiple
                       accept="image/*,.pdf"
-                      onChange={(e) => {
+                      onChange={async (e) => {
                         const files = Array.from(e.target.files || []);
-                        // Para simplicidade, armazenar nomes dos arquivos ou base64
-                        // Em produção, faria upload para servidor
-                        const fileNames = files.map(f => f.name);
-                        field.onChange(fileNames);
+                        if (files.length > 0) {
+                          try {
+                            const formData = new FormData();
+                            files.forEach(file => formData.append('files', file));
+
+                            const response = await fetch('/api/upload', {
+                              method: 'POST',
+                              body: formData,
+                            });
+
+                            if (response.ok) {
+                              const data = await response.json();
+                              const currentUrls = field.value || [];
+                              field.onChange([...currentUrls, ...data.urls]);
+                            } else {
+                              toast({
+                                variant: 'destructive',
+                                title: 'Erro no upload',
+                                description: 'Não foi possível fazer upload dos arquivos.',
+                              });
+                            }
+                          } catch (error) {
+                            console.error('Erro no upload:', error);
+                            toast({
+                              variant: 'destructive',
+                              title: 'Erro no upload',
+                              description: 'Erro ao enviar arquivos.',
+                            });
+                          }
+                        }
                       }}
                     />
                   </FormControl>
@@ -1170,6 +1196,22 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                   <p className="text-sm text-muted-foreground">
                     Selecione um ou mais comprovantes de pagamento (imagens ou PDF). Campo obrigatório.
                   </p>
+                  {field.value && field.value.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      <p className="text-sm font-medium">Comprovantes anexados:</p>
+                      {field.value.map((url, index) => (
+                        <a
+                          key={index}
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm text-blue-600 hover:underline block"
+                        >
+                          {url.split('/').pop()}
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </FormItem>
               )} />
             </div>

@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import type { Operation } from "@/lib/types";
+import { useToast } from "@/hooks/use-toast";
 
 const calculatorSchema = z.object({
   faturamento: z.coerce.number().positive("O faturamento deve ser positivo."),
@@ -48,6 +48,8 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
 
   const watchReceitaBruta = form.watch("receitaBruta");
   const watchRepasse = form.watch("repasse");
+
+  const { toast } = useToast();
 
   useEffect(() => {
     if (watchReceitaBruta > 0 && watchRepasse >= 0) {
@@ -133,7 +135,15 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
                     <p className="text-sm font-medium mb-2">Comprovantes de Entrada (Operacional)</p>
                     <div className="space-y-1">
                       {operation.paymentReceipts.map((receipt, index) => (
-                        <p key={index} className="text-sm text-blue-800">{receipt}</p>
+                        <a
+                          key={index}
+                          href={receipt}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm text-blue-600 hover:underline block"
+                        >
+                          {receipt.split('/').pop()}
+                        </a>
                       ))}
                     </div>
                   </div>
@@ -147,11 +157,38 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
                         type="file"
                         multiple
                         accept="image/*,.pdf"
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const files = Array.from(e.target.files || []);
-                          const fileNames = files.map(f => f.name);
-                          const current = field.value || [];
-                          field.onChange([...current, ...fileNames]);
+                          if (files.length > 0) {
+                            try {
+                              const formData = new FormData();
+                              files.forEach(file => formData.append('files', file));
+
+                              const response = await fetch('/api/upload', {
+                                method: 'POST',
+                                body: formData,
+                              });
+
+                              if (response.ok) {
+                                const data = await response.json();
+                                const currentUrls = field.value || [];
+                                field.onChange([...currentUrls, ...data.urls]);
+                              } else {
+                                toast({
+                                  variant: 'destructive',
+                                  title: 'Erro no upload',
+                                  description: 'Não foi possível fazer upload dos arquivos.',
+                                });
+                              }
+                            } catch (error) {
+                              console.error('Erro no upload:', error);
+                              toast({
+                                variant: 'destructive',
+                                title: 'Erro no upload',
+                                description: 'Erro ao enviar arquivos.',
+                              });
+                            }
+                          }
                         }}
                       />
                     </FormControl>
@@ -163,7 +200,15 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
                       <div className="mt-2 space-y-1">
                         <p className="text-sm font-medium">Comprovantes adicionados:</p>
                         {field.value.map((receipt, index) => (
-                          <p key={index} className="text-sm text-green-800">{receipt}</p>
+                          <a
+                            key={index}
+                            href={receipt}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm text-green-600 hover:underline block"
+                          >
+                            {receipt.split('/').pop()}
+                          </a>
                         ))}
                       </div>
                     )}
