@@ -148,9 +148,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [isLoadingRates, setIsLoadingRates] = useState(false);
   const [lastRateUpdate, setLastRateUpdate] = useState<Date | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
-  
-  // Estado para controlar o Popover do calendário
-  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
   const { toast } = useToast();
 
@@ -724,53 +721,69 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleDetailsSubmit)} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <FormField control={form.control} name="date" render={({ field }) => {
-                const handleDateSelect = (date: Date | undefined) => {
-                  if (date instanceof Date && !isNaN(date.getTime())) {
-                    // Garantir que a data seja definida corretamente, normalizando para meia-noite
-                    const selectedDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-                    field.onChange(selectedDate);
-                    // Fechar o popover após a seleção
-                    setTimeout(() => {
-                      setIsDatePickerOpen(false);
-                    }, 100);
-                  }
-                };
+              <FormField 
+                control={form.control} 
+                name="date" 
+                render={({ field }) => {
+                  const [isOpen, setIsOpen] = useState(false);
+                  
+                  const handleSelect = (date: Date | undefined) => {
+                    if (date) {
+                      try {
+                        // Normalizar a data para meia-noite para evitar problemas de timezone
+                        const normalizedDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+                        
+                        // Atualizar o campo do formulário
+                        field.onChange(normalizedDate);
+                        
+                        // Fechar o popover
+                        setIsOpen(false);
+                      } catch (error) {
+                        console.error('Erro ao selecionar data:', error);
+                      }
+                    }
+                  };
 
-                return (
-                  <FormItem className="flex flex-col">
-                    <FormLabel>Data</FormLabel>
-                    <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
-                      <PopoverTrigger asChild><FormControl>
-                        <Button 
-                          type="button"
-                          variant={"outline"} 
-                          className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
-                        >
-                          {field.value ? format(field.value, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}
-                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                        </Button>
-                      </FormControl></PopoverTrigger>
-                      <PopoverContent 
-                        className="w-auto p-0" 
-                        align="start"
-                      >
-                        <Calendar 
-                          mode="single" 
-                          selected={field.value} 
-                          onSelect={handleDateSelect}
-                          defaultMonth={field.value || new Date()}
-                          month={field.value || new Date()}
-                          locale={ptBR} 
-                          fromYear={1900} 
-                          toYear={2100}
-                        />
-                      </PopoverContent>
-                    </Popover>
-                    <FormMessage />
-                  </FormItem>
-                );
-              }} />
+                  return (
+                    <FormItem className="flex flex-col">
+                      <FormLabel>Data</FormLabel>
+                      <Popover open={isOpen} onOpenChange={setIsOpen}>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className={cn(
+                                "w-full pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground"
+                              )}
+                            >
+                              {field.value ? (
+                                format(field.value, "PPP", { locale: ptBR })
+                              ) : (
+                                <span>Escolha uma data</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={field.value}
+                            onSelect={handleSelect}
+                            defaultMonth={field.value || new Date()}
+                            locale={ptBR}
+                            fromYear={1900}
+                            toYear={2100}
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
+              />
               <FormField control={form.control} name="flow" render={({ field }) => (
                 <FormItem><FormLabel>Fluxo</FormLabel><Select key={String(field.value ?? 'empty')} onValueChange={field.onChange} value={field.value ?? undefined}>
                   <FormControl><SelectTrigger><SelectValue placeholder="Selecione o fluxo" /></SelectTrigger></FormControl>
