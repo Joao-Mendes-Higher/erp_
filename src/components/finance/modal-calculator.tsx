@@ -22,7 +22,6 @@ const calculatorSchema = z.object({
   faturamento: z.coerce.number().positive("O faturamento deve ser positivo."),
   receitaBruta: z.coerce.number().positive("A receita bruta deve ser positiva."),
   repasse: z.coerce.number().min(0, "A porcentagem de repasse não pode ser negativa.").max(100, "A porcentagem de repasse não pode ser maior que 100."),
-  outputReceipts: z.array(z.object({ url: z.string(), name: z.string() })).optional(),
 });
 
 type CalculatorFormData = z.infer<typeof calculatorSchema>;
