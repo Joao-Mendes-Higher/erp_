@@ -21,6 +21,7 @@ import type { Operation } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { getOperations, updateOperation } from '@/services/operationService';
 import MetricCard from '@/components/metric-card';
+import { ModalCalculator } from './modal-calculator';
 
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
@@ -38,6 +39,8 @@ export default function FinanceDashboard() {
     const from = startOfDay(subDays(to, 29));
     return { from, to };
   });
+  const [selectedOperation, setSelectedOperation] = useState<Operation | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const { toast } = useToast();
   
   const fetchOperations = async () => {
@@ -50,6 +53,24 @@ export default function FinanceDashboard() {
       toast({ variant: 'destructive', title: 'Erro ao buscar operações', description: 'Não foi possível carregar os dados do banco de dados.' });
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleSaveModal = async (operationId: string, data: { faturamento: number, receitaBruta: number, repasse: number, receitaLiquida: number, outputReceipts?: string[] }) => {
+    try {
+      await updateOperation(operationId, {
+        faturamento: data.faturamento,
+        receitaBruta: data.receitaBruta,
+        repasse: data.repasse,
+        receitaLiquida: data.receitaLiquida,
+        outputReceipts: data.outputReceipts,
+      });
+      toast({ title: 'Modal salvo com sucesso', description: 'Os dados do modal foram atualizados.' });
+      setIsModalOpen(false);
+      fetchOperations(); // Recarregar operações
+    } catch (error) {
+      console.error('Erro ao salvar modal:', error);
+      toast({ variant: 'destructive', title: 'Erro ao salvar modal', description: 'Não foi possível salvar os dados do modal.' });
     }
   };
 
@@ -581,6 +602,18 @@ export default function FinanceDashboard() {
                           </div>
                           );
                        })()}
+                       <div className="mt-4 pt-4 border-t">
+                         <Button 
+                           variant="outline" 
+                           size="sm" 
+                           onClick={() => {
+                             setSelectedOperation(op);
+                             setIsModalOpen(true);
+                           }}
+                         >
+                           Calcular Modal
+                         </Button>
+                       </div>
                   </AccordionContent>
                 </AccordionItem>
               )) : (
@@ -592,7 +625,13 @@ export default function FinanceDashboard() {
           )}
         </CardContent>
       </Card>
-      
+
+      <ModalCalculator
+        operation={selectedOperation}
+        isOpen={isModalOpen}
+        onOpenChange={setIsModalOpen}
+        onSaveModal={handleSaveModal}
+      />
 
     </div>
   );

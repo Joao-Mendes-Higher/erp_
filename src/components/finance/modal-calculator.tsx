@@ -21,6 +21,7 @@ const calculatorSchema = z.object({
   faturamento: z.coerce.number().positive("O faturamento deve ser positivo."),
   receitaBruta: z.coerce.number().positive("A receita bruta deve ser positiva."),
   repasse: z.coerce.number().min(0, "A porcentagem de repasse não pode ser negativa.").max(100, "A porcentagem de repasse não pode ser maior que 100."),
+  outputReceipts: z.array(z.string()).optional(),
 });
 
 type CalculatorFormData = z.infer<typeof calculatorSchema>;
@@ -29,7 +30,7 @@ interface ModalCalculatorProps {
   operation: Operation | null;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  onSaveModal: (operationId: string, data: { faturamento: number, receitaBruta: number, repasse: number, receitaLiquida: number }) => void;
+  onSaveModal: (operationId: string, data: { faturamento: number, receitaBruta: number, repasse: number, receitaLiquida: number, outputReceipts?: string[] }) => void;
 }
 
 export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }: ModalCalculatorProps) {
@@ -41,6 +42,7 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
       faturamento: 0,
       receitaBruta: 0,
       repasse: 0,
+      outputReceipts: [],
     },
   });
 
@@ -67,6 +69,7 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
             faturamento: 0,
             receitaBruta: operation.spreadBRL,
             repasse: operation.repasse ?? 0,
+            outputReceipts: operation.outputReceipts ?? [],
         });
     }
   }, [operation, form]);
@@ -124,6 +127,48 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
                             : '...'}
                     </p>
                 </div>
+
+                {operation?.paymentReceipts && operation.paymentReceipts.length > 0 && (
+                  <div className="p-4 bg-blue-50 rounded-lg">
+                    <p className="text-sm font-medium mb-2">Comprovantes de Entrada (Operacional)</p>
+                    <div className="space-y-1">
+                      {operation.paymentReceipts.map((receipt, index) => (
+                        <p key={index} className="text-sm text-blue-800">{receipt}</p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <FormField control={form.control} name="outputReceipts" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Adicionar Comprovantes de Saída</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="file"
+                        multiple
+                        accept="image/*,.pdf"
+                        onChange={(e) => {
+                          const files = Array.from(e.target.files || []);
+                          const fileNames = files.map(f => f.name);
+                          const current = field.value || [];
+                          field.onChange([...current, ...fileNames]);
+                        }}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                    <p className="text-sm text-muted-foreground">
+                      Selecione comprovantes de saída (imagens ou PDF) para adicionar.
+                    </p>
+                    {field.value && field.value.length > 0 && (
+                      <div className="mt-2 space-y-1">
+                        <p className="text-sm font-medium">Comprovantes adicionados:</p>
+                        {field.value.map((receipt, index) => (
+                          <p key={index} className="text-sm text-green-800">{receipt}</p>
+                        ))}
+                      </div>
+                    )}
+                  </FormItem>
+                )} />
 
                 <DialogFooter>
                     <Button type="submit">Gerar Modal da Operação</Button>

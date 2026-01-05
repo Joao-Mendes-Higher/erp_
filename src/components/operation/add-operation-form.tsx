@@ -74,6 +74,7 @@ const detailsSchema = z.object({
   salesperson: z.string().min(1, "O nome do comercial é obrigatório."),
   customerWalletAddress: z.string().optional(),
   customerWalletNetwork: z.string().optional(),
+  paymentReceipts: z.array(z.string()).min(1, "Pelo menos um comprovante de pagamento é obrigatório."),
 });
 
 type DetailsFormData = z.infer<typeof detailsSchema>;
@@ -117,6 +118,7 @@ const defaultFormValues = {
   fee: 0,
   customerWalletAddress: '',
   customerWalletNetwork: '',
+  paymentReceipts: [],
 };
 
 
@@ -134,14 +136,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [paymentData, setPaymentData] = useState<{ brlValue: number } | null>(null);
   const [isPaymentConfirmed, setIsPaymentConfirmed] = useState(false);
   
-  // Estados para 2FA
   const [twoFactorSessionId, setTwoFactorSessionId] = useState<string | null>(null);
   const [pendingOperation, setPendingOperation] = useState<Omit<Operation, 'id'> | null>(null);
   
-  // Proteção contra duplicação: rastrear último tempo de operação salva
   const [lastOperationTime, setLastOperationTime] = useState<number | null>(null);
 
-  // Estados para cotações em tempo real
   const [exchangeRates, setExchangeRates] = useState<Map<string, ExchangeRate>>(new Map());
   const [isLoadingRates, setIsLoadingRates] = useState(false);
   const [lastRateUpdate, setLastRateUpdate] = useState<Date | null>(null);
@@ -149,9 +148,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   const { toast } = useToast();
 
-  // Funções para cotações
   const fetchExchangeRates = useCallback(async () => {
-    // Evita múltiplas chamadas simultâneas ou chamadas muito frequentes
     if (isLoadingRates) return;
     if (lastRateUpdate && Date.now() - lastRateUpdate.getTime() < 5000) return;
 
@@ -160,7 +157,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       const rates = await exchangeRateService.getAllRates();
 
       if (rates.size === 0) {
-        // Se não conseguir buscar, usa valores fallback
         const fallbackRates = await exchangeRateService.getFallbackRates();
         setExchangeRates(fallbackRates);
         toast({
@@ -186,7 +182,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     }
   }, [isLoadingRates, toast]);
 
-  // Carrega empresas já usadas anteriormente (nome + CNPJ) para autocomplete
   useEffect(() => {
     const loadKnownCompanies = async () => {
       try {
@@ -238,7 +233,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     const rate = exchangeRates.get(currency);
     if (!rate || amount <= 0) return 0;
 
-    // Usa mais precisão para cálculos USD (6 decimais)
     return Math.round((amount * rate.rateToUSD) * 1000000) / 1000000;
   }, [exchangeRates]);
 
@@ -263,17 +257,14 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const watchCompliceConfirmed = form.watch("compliceConfirmed");
   const watchOperationType = form.watch("operationType");
 
-  // Inicialização: carrega valores fallback primeiro, depois tenta buscar cotações reais
   useEffect(() => {
     if (!isInitialized) {
       const initializeRates = async () => {
         try {
-          // Carrega valores fallback imediatamente
           const fallbackRates = await exchangeRateService.getFallbackRates();
           setExchangeRates(fallbackRates);
           setIsInitialized(true);
 
-          // Tenta buscar cotações reais após um pequeno delay
           const timer = setTimeout(() => {
             fetchExchangeRates();
           }, 500);
@@ -281,7 +272,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
           return () => clearTimeout(timer);
         } catch (error) {
           console.error('Erro ao inicializar cotações:', error);
-          // Se falhar, pelo menos marca como inicializado para não travar
           setIsInitialized(true);
         }
       };
@@ -290,14 +280,13 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     }
   }, [isInitialized, fetchExchangeRates]);
 
-  // Atualização automática a cada 15 segundos (reduz carga e respeita visibilidade da aba)
   useEffect(() => {
     if (!isInitialized) return;
 
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       fetchExchangeRates();
-    }, 15000); // 15 segundos
+    }, 15000);
 
     return () => clearInterval(interval);
   }, [isInitialized, fetchExchangeRates]);
@@ -331,11 +320,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         operationType: (normalizedOperationType === 'entrada' || normalizedOperationType === 'saida') ? (normalizedOperationType as 'entrada' | 'saida') : 'entrada',
         compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
         brlValue: operationToEdit.brlValue,
+        paymentReceipts: operationToEdit.paymentReceipts || [],
       });
-      setStep(1); // Para edição, vai direto para o formulário
+      setStep(1);
     } else {
       form.reset(defaultFormValues);
-      // Para novas operações, manter step 0 (tela de pagamento)
       setDetailsData(null);
       setModality(null);
       setOtcType(null);
@@ -345,11 +334,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setCambioProvider('');
       setPaymentData(null);
       setIsPaymentConfirmed(false);
-      // Não alterar o step aqui, manter o valor inicial (0)
     }
   }, [operationToEdit, form]);
 
-  // Pré-preencher apenas o valor em BRL quando pagamento for confirmado (não força moeda/quantia)
   useEffect(() => {
     if (isPaymentConfirmed && paymentData) {
       form.setValue('brlValue', paymentData.brlValue);
@@ -361,7 +348,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [feesList, setFeesList] = useState<Array<{ name: string; feePercent: number }>>([]);
   const [useCustomBank, setUseCustomBank] = useState(false);
 
-  // Atualizar cotações quando a moeda mudar (com debounce e só USD/EUR)
   useEffect(() => {
     if (!isInitialized || !watchCurrency) return;
     const fiat = ['USD', 'EUR', 'AED', 'GBP', 'CHF', 'CAD', 'CNY', 'MXN', 'CLP'];
@@ -371,7 +357,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   }, [watchCurrency, isInitialized, fetchExchangeRates]);
 
   const [spreadPercentage, setSpreadPercentage] = useState(0);
-  // Exibição formatada do valor da moeda (com milhares/decimais) e foco
   const [currencyValueDisplay, setCurrencyValueDisplay] = useState<string>("");
   const [isCurrencyValueFocused, setIsCurrencyValueFocused] = useState<boolean>(false);
 
@@ -412,12 +397,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     }
   }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchOperationType]);
 
-  // Sincroniza exibição quando valor muda externamente (mas NÃO durante digitação)
   useEffect(() => {
     if (isCurrencyValueFocused) return;
     const decimals = (() => {
       if (watchCurrency === 'TRX') return 0;
-      return 8; // Permite até 8 casas decimais para todas as moedas (exceto TRX)
+      return 8;
     })();
     if (typeof watchCurrencyValue === 'number' && isFinite(watchCurrencyValue)) {
       setCurrencyValueDisplay(
@@ -1153,6 +1137,31 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                   </div>
                 </div>
               </div>
+            </div>
+            <div className="mt-6">
+              <FormField control={form.control} name="paymentReceipts" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Comprovantes de Pagamento do Cliente *</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="file"
+                      multiple
+                      accept="image/*,.pdf"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        // Para simplicidade, armazenar nomes dos arquivos ou base64
+                        // Em produção, faria upload para servidor
+                        const fileNames = files.map(f => f.name);
+                        field.onChange(fileNames);
+                      }}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                  <p className="text-sm text-muted-foreground">
+                    Selecione um ou mais comprovantes de pagamento (imagens ou PDF). Campo obrigatório.
+                  </p>
+                </FormItem>
+              )} />
             </div>
             <div className="flex justify-end pt-4"><Button type="submit">Próximo</Button></div>
           </form>
