@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
-import { Loader2, TrendingUp, Coins, Receipt } from 'lucide-react';
+import { Loader2, TrendingUp, Coins, Receipt, Database } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -38,6 +38,8 @@ export default function FinanceDashboard() {
     const from = startOfDay(subDays(to, 29));
     return { from, to };
   });
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isMigrating, setIsMigrating] = useState(false);
   const { toast } = useToast();
   
   const fetchOperations = async () => {
@@ -55,6 +57,20 @@ export default function FinanceDashboard() {
 
   useEffect(() => {
     fetchOperations();
+    
+    // Verificar se usuário é admin
+    const checkAdmin = async () => {
+      try {
+        const res = await fetch('/api/auth', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          setIsAdmin((data.roles || []).includes('admin'));
+        }
+      } catch (error) {
+        console.error('Erro ao verificar permissões:', error);
+      }
+    };
+    checkAdmin();
   }, []);
 
   useEffect(() => {
@@ -75,6 +91,54 @@ export default function FinanceDashboard() {
     };
     loadFees();
   }, []);
+
+  const handleMigrateIds = async () => {
+    if (!isAdmin) {
+      toast({
+        variant: 'destructive',
+        title: 'Permissão negada',
+        description: 'Apenas administradores podem executar a migração.'
+      });
+      return;
+    }
+
+    const confirmed = window.confirm(
+      'Esta ação irá atualizar todas as operações antigas que não possuem ID Cliente ou ID Transação.\n\n' +
+      'Deseja continuar?'
+    );
+
+    if (!confirmed) return;
+
+    setIsMigrating(true);
+    try {
+      const res = await fetch('/api/operations/migrate-ids', {
+        method: 'POST',
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.message || 'Erro ao executar migração');
+      }
+
+      toast({
+        title: 'Migração concluída!',
+        description: `${data.updated} operações atualizadas. ${data.errors > 0 ? `${data.errors} erros encontrados.` : ''}`,
+      });
+
+      // Recarregar operações para mostrar os novos IDs
+      await fetchOperations();
+    } catch (error) {
+      console.error('Erro na migração:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Erro na migração',
+        description: error instanceof Error ? error.message : 'Não foi possível executar a migração.',
+      });
+    } finally {
+      setIsMigrating(false);
+    }
+  };
 
   // Filtrar operações por data
   const filteredOperations = useMemo(() => {
@@ -472,13 +536,34 @@ export default function FinanceDashboard() {
         <CardHeader>
           <div className="flex items-start justify-between gap-4">
             <div>
-              <CardTitle>Operações Pendentes</CardTitle>
+              <CardTitle>Detalhes das Operações</CardTitle>
               <CardDescription>Operações recebidas do setor Operacional aguardando processamento.</CardDescription>
             </div>
             <div className="flex gap-2">
               <Button variant="secondary" size="sm" onClick={handleExportAllJson}>Exportar JSON</Button>
               <Button variant="secondary" size="sm" onClick={handleExportAllCsv}>Exportar CSV</Button>
               <Button variant="secondary" size="sm" onClick={handleExportAllPdf}>Exportar PDF</Button>
+              {isAdmin && (
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={handleMigrateIds}
+                  disabled={isMigrating}
+                  className="border-orange-500 text-orange-600 hover:bg-orange-50"
+                >
+                  {isMigrating ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Migrando...
+                    </>
+                  ) : (
+                    <>
+                      <Database className="mr-2 h-4 w-4" />
+                      Migrar IDs
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -502,6 +587,8 @@ export default function FinanceDashboard() {
                   </AccordionTrigger>
                   <AccordionContent>
                       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 p-4 bg-muted/50 rounded-md">
+                          <div><p className="text-sm text-muted-foreground">ID Cliente</p><p className="font-mono text-sm">{op.clientId || '-'}</p></div>
+                          <div><p className="text-sm text-muted-foreground">ID Transação</p><p className="font-mono text-sm">{op.transactionId || '-'}</p></div>
                           <div><p className="text-sm text-muted-foreground">Data</p><p>{new Date(op.date).toLocaleDateString('pt-BR')}</p></div>
                           <div><p className="text-sm text-muted-foreground">Tipo</p><p className="capitalize">{op.operationType}</p></div>
                           <div><p className="text-sm text-muted-foreground">Valor ({op.currency})</p><p>{op.currencyValue != null ? op.currencyValue.toLocaleString('pt-BR') : '-'}</p></div>
@@ -516,6 +603,7 @@ export default function FinanceDashboard() {
                           <div><p className="text-sm text-muted-foreground">Taxa Nivela</p><p>{op.levelingRate ?? '-'}</p></div>
                           <div><p className="text-sm text-muted-foreground">Spread Absoluto</p><p>{op.spreadPercent != null ? op.spreadPercent.toFixed(4) : '-'}</p></div>
                           <div><p className="text-sm text-muted-foreground">Spread BRL</p><p>{op.spreadBRL != null ? op.spreadBRL.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-'}</p></div>
+                          <div><p className="text-sm text-muted-foreground">Tarifa (BRL)</p><p>{op.fee != null ? op.fee.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-'}</p></div>
                           {op.modality === 'Câmbio' && <div><p className="text-sm text-muted-foreground">Provedor Câmbio</p><p>{op.cambioProvider}</p></div>}
                           {op.modality === 'OTC' && op.otcType === 'Indicador' && <div><p className="text-sm text-muted-foreground">Indicador OTC</p><p>{op.otcIndicator}</p></div>}
                           {op.modality === 'OTC' && <div><p className="text-sm text-muted-foreground">Tipo OTC</p><p>{op.otcType}</p></div>}
@@ -551,12 +639,12 @@ export default function FinanceDashboard() {
                             <div className="px-4 mb-2">
                               <h4 className="font-semibold">Detalhes do Modal</h4>
                             </div>
-                          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 p-4 bg-muted/50 rounded-md">
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 p-4 bg-muted/50 rounded-md">
                             <div>
                               <p className="text-sm text-muted-foreground">Valor da Operação (BRL)</p>
-                              <p>{operationValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              <p className="font-semibold">{operationValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                               <p className="text-sm text-muted-foreground mt-3">Receita Bruta</p>
-                              <p>{(receitaBrutaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              <p className="font-semibold">{(receitaBrutaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                             </div>
                             <div>
                               <p className="text-sm text-muted-foreground">Banco/Corretora</p>
@@ -571,11 +659,24 @@ export default function FinanceDashboard() {
                               <p className="text-sm text-muted-foreground">Repasse Higher %</p>
                               <p>{repassePercent}%</p>
                               <p className="text-sm text-muted-foreground mt-3">Repasse Higher (R$)</p>
-                              <p>{(repasseValor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              <p className="font-semibold">{(repasseValor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              <div className="mt-3 pt-3 border-t">
+                                <p className="text-xs text-muted-foreground mb-2">Impostos e Taxas:</p>
+                                <p className="text-xs text-muted-foreground">IOF (0,38%): {(impostosIOF ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                                <p className="text-xs text-muted-foreground">PIS/COFINS (4,65%): {(pisCofins ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                                <p className="text-xs text-muted-foreground">Report BC (18%): {(reportBc ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                                <p className="text-xs text-muted-foreground mt-2">Tarifa: {(op.fee ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              </div>
                             </div>
                             <div>
                               <p className="text-sm text-muted-foreground">Receita Líquida</p>
-                              <p>{(receitaLiquidaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              <p className="font-semibold text-lg text-green-600">{(receitaLiquidaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              <div className="mt-3 pt-3 border-t">
+                                <p className="text-xs text-muted-foreground">Total de Impostos:</p>
+                                <p className="text-xs font-semibold">{((impostosIOF ?? 0) + (pisCofins ?? 0) + (reportBc ?? 0) + (op.fee ?? 0)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                                <p className="text-xs text-muted-foreground mt-2">Cálculo:</p>
+                                <p className="text-xs">Repasse - (IOF + PIS/COFINS + Report BC + Tarifa)</p>
+                              </div>
                             </div>
                           </div>
                           </div>

@@ -1,5 +1,8 @@
 export type Operation = {
   id: string;
+  // IDs para tracking
+  clientId?: string; // ID único do cliente (baseado em CNPJ/CPF)
+  transactionId?: string; // ID único da transação
   date: Date;
   flow: 'D0' | 'D1' | 'D2';
   time: string;
