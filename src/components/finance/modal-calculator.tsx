@@ -13,6 +13,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Operation } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
@@ -30,7 +31,7 @@ interface ModalCalculatorProps {
   operation: Operation | null;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  onSaveModal: (operationId: string, data: { faturamento: number, receitaBruta: number, repasse: number, receitaLiquida: number, outputReceipts?: string[] }) => void;
+  onSaveModal: (operationId: string, data: { faturamento: number, receitaBruta: number, repasse: number, receitaLiquida: number, outputReceipts?: { url: string; name: string }[] }) => void;
 }
 
 export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }: ModalCalculatorProps) {

@@ -74,7 +74,7 @@ const detailsSchema = z.object({
   salesperson: z.string().min(1, "O nome do comercial é obrigatório."),
   customerWalletAddress: z.string().optional(),
   customerWalletNetwork: z.string().optional(),
-  paymentReceipts: z.array(z.object({ url: z.string(), name: z.string() })).min(1, "Pelo menos um comprovante de pagamento é obrigatório."),
+  paymentReceipts: z.array(z.object({ url: z.string(), name: z.string() })).optional(),
 });
 
 type DetailsFormData = z.infer<typeof detailsSchema>;
@@ -1151,7 +1151,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
             <div className="mt-6">
               <FormField control={form.control} name="paymentReceipts" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Comprovantes de Pagamento do Cliente *</FormLabel>
+                  <FormLabel>Comprovantes de Pagamento do Cliente (Opcional)</FormLabel>
                   <FormControl>
                     <Input
                       type="file"
@@ -1194,7 +1194,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                   </FormControl>
                   <FormMessage />
                   <p className="text-sm text-muted-foreground">
-                    Selecione um ou mais comprovantes de pagamento (imagens ou PDF). Campo obrigatório.
+                    Selecione um ou mais comprovantes de pagamento (imagens ou PDF). Campo opcional.
                   </p>
                   {field.value && field.value.length > 0 && (
                     <div className="mt-2 space-y-1">

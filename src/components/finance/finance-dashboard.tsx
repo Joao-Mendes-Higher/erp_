@@ -59,7 +59,7 @@ export default function FinanceDashboard() {
     }
   };
 
-  const handleSaveModal = async (operationId: string, data: { faturamento: number, receitaBruta: number, repasse: number, receitaLiquida: number, outputReceipts?: string[] }) => {
+  const handleSaveModal = async (operationId: string, data: { faturamento: number, receitaBruta: number, repasse: number, receitaLiquida: number, outputReceipts?: { url: string; name: string }[] }) => {
     try {
       await updateOperation(operationId, {
         faturamento: data.faturamento,
