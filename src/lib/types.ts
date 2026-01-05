@@ -42,7 +42,7 @@ export type Operation = {
   // Hash/txId on-chain do saque da Binance, se houver
   binanceTxId?: string;
   // Comprovantes de entrada (pagamento do cliente)
-  paymentReceipts?: string[];
+  paymentReceipts?: { url: string; name: string }[];
   // Comprovantes de saída (pagamento pelo financeiro)
-  outputReceipts?: string[];
+  outputReceipts?: { url: string; name: string }[];
 };

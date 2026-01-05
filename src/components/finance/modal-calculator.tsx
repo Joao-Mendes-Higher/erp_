@@ -21,7 +21,7 @@ const calculatorSchema = z.object({
   faturamento: z.coerce.number().positive("O faturamento deve ser positivo."),
   receitaBruta: z.coerce.number().positive("A receita bruta deve ser positiva."),
   repasse: z.coerce.number().min(0, "A porcentagem de repasse não pode ser negativa.").max(100, "A porcentagem de repasse não pode ser maior que 100."),
-  outputReceipts: z.array(z.string()).optional(),
+  outputReceipts: z.array(z.object({ url: z.string(), name: z.string() })).optional(),
 });
 
 type CalculatorFormData = z.infer<typeof calculatorSchema>;
@@ -134,15 +134,16 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
                   <div className="p-4 bg-blue-50 rounded-lg">
                     <p className="text-sm font-medium mb-2">Comprovantes de Entrada (Operacional)</p>
                     <div className="space-y-1">
-                      {operation.paymentReceipts.map((receipt, index) => (
+                      {operation.paymentReceipts.map((file, index) => (
                         <a
                           key={index}
-                          href={receipt}
+                          href={file.url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          download={file.name}
                           className="text-sm text-blue-600 hover:underline block"
                         >
-                          {receipt.split('/').pop()}
+                          {file.name}
                         </a>
                       ))}
                     </div>
@@ -171,8 +172,8 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
 
                               if (response.ok) {
                                 const data = await response.json();
-                                const currentUrls = field.value || [];
-                                field.onChange([...currentUrls, ...data.urls]);
+                                const currentFiles = field.value || [];
+                                field.onChange([...currentFiles, ...data.files]);
                               } else {
                                 toast({
                                   variant: 'destructive',
@@ -199,15 +200,16 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
                     {field.value && field.value.length > 0 && (
                       <div className="mt-2 space-y-1">
                         <p className="text-sm font-medium">Comprovantes adicionados:</p>
-                        {field.value.map((receipt, index) => (
+                        {field.value.map((file, index) => (
                           <a
                             key={index}
-                            href={receipt}
+                            href={file.url}
                             target="_blank"
                             rel="noopener noreferrer"
+                            download={file.name}
                             className="text-sm text-green-600 hover:underline block"
                           >
-                            {receipt.split('/').pop()}
+                            {file.name}
                           </a>
                         ))}
                       </div>

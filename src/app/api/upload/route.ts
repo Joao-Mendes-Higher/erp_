@@ -1,7 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
-import { join } from "path";
-import { randomUUID } from "crypto";
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,10 +12,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const uploadDir = join(process.cwd(), "public", "uploads");
-    await mkdir(uploadDir, { recursive: true });
-
-    const uploadedUrls: string[] = [];
+    const uploadedFiles: { url: string; name: string }[] = [];
 
     for (const file of files) {
       if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
@@ -31,16 +25,17 @@ export async function POST(request: NextRequest) {
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
 
-      const fileName = `${randomUUID()}-${file.name}`;
-      const filePath = join(uploadDir, fileName);
+      // Converter para base64 com data URL
+      const base64 = buffer.toString("base64");
+      const dataUrl = `data:${file.type};base64,${base64}`;
 
-      await writeFile(filePath, buffer);
-
-      const url = `/uploads/${fileName}`;
-      uploadedUrls.push(url);
+      uploadedFiles.push({
+        url: dataUrl,
+        name: file.name,
+      });
     }
 
-    return NextResponse.json({ urls: uploadedUrls });
+    return NextResponse.json({ files: uploadedFiles });
   } catch (error) {
     console.error("Erro no upload:", error);
     return NextResponse.json(

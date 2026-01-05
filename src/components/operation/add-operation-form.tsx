@@ -74,7 +74,7 @@ const detailsSchema = z.object({
   salesperson: z.string().min(1, "O nome do comercial é obrigatório."),
   customerWalletAddress: z.string().optional(),
   customerWalletNetwork: z.string().optional(),
-  paymentReceipts: z.array(z.string()).min(1, "Pelo menos um comprovante de pagamento é obrigatório."),
+  paymentReceipts: z.array(z.object({ url: z.string(), name: z.string() })).min(1, "Pelo menos um comprovante de pagamento é obrigatório."),
 });
 
 type DetailsFormData = z.infer<typeof detailsSchema>;
@@ -1171,8 +1171,8 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
                             if (response.ok) {
                               const data = await response.json();
-                              const currentUrls = field.value || [];
-                              field.onChange([...currentUrls, ...data.urls]);
+                              const currentFiles = field.value || [];
+                              field.onChange([...currentFiles, ...data.files]);
                             } else {
                               toast({
                                 variant: 'destructive',
@@ -1199,15 +1199,16 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                   {field.value && field.value.length > 0 && (
                     <div className="mt-2 space-y-1">
                       <p className="text-sm font-medium">Comprovantes anexados:</p>
-                      {field.value.map((url, index) => (
+                      {field.value.map((file, index) => (
                         <a
                           key={index}
-                          href={url}
+                          href={file.url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          download={file.name}
                           className="text-sm text-blue-600 hover:underline block"
                         >
-                          {url.split('/').pop()}
+                          {file.name}
                         </a>
                       ))}
                     </div>
