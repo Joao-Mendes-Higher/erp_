@@ -372,7 +372,7 @@ export default function OperationsDashboard() {
                   <TableBody>
                       {filteredOperations.length > 0 ? filteredOperations.map(op => (
                           <TableRow key={op.id} className={op.status === 'Stand by' ? 'bg-yellow-50/40' : ''}>
-                              <TableCell className="font-mono text-xs text-muted-foreground">{op.id}</TableCell>
+                              <TableCell className="font-mono text-xs text-muted-foreground">{op.transactionId || op.id}</TableCell>
                               <TableCell>
                                 {(() => {
                                   const txId = op.binanceTxId;

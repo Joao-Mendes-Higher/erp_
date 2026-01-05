@@ -558,8 +558,18 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       ? (repasseValor - (impostosIOF + pisCofins + reportBc))
       : undefined;
 
+    // Gerar IDs para tracking
+    // clientId: baseado no CNPJ/CPF normalizado (remove caracteres especiais)
+    const normalizedCnpj = detailsData.cnpj.replace(/\D/g, '');
+    const clientId = `CLI-${normalizedCnpj}`;
+    
+    // transactionId: ID único da transação (timestamp + random)
+    const transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+
     const finalOperation: Omit<Operation, 'id'> = {
       ...detailsData,
+      clientId,
+      transactionId,
       brlValue, // Valor em BRL para referência
       spreadPercent: spreadAbsolute, // Agora é spread absoluto
       spreadBRL, // Spread em BRL
