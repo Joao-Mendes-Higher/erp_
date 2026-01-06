@@ -74,6 +74,7 @@ const detailsSchema = z.object({
   salesperson: z.string().min(1, "O nome do comercial é obrigatório."),
   customerWalletAddress: z.string().optional(),
   customerWalletNetwork: z.string().optional(),
+  paymentReceipts: z.array(z.object({ url: z.string(), name: z.string() })).optional(),
 });
 
 type DetailsFormData = z.infer<typeof detailsSchema>;
@@ -117,6 +118,7 @@ const defaultFormValues = {
   fee: 0,
   customerWalletAddress: '',
   customerWalletNetwork: '',
+  paymentReceipts: [],
 };
 
 
@@ -136,8 +138,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   
   const [twoFactorSessionId, setTwoFactorSessionId] = useState<string | null>(null);
   const [pendingOperation, setPendingOperation] = useState<Omit<Operation, 'id'> | null>(null);
-  
-  const [paymentReceipts, setPaymentReceipts] = useState<{ url: string; name: string }[]>([]);
 
   const [exchangeRates, setExchangeRates] = useState<Map<string, ExchangeRate>>(new Map());
   const [isLoadingRates, setIsLoadingRates] = useState(false);
@@ -437,8 +437,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     if (isPaymentConfirmed && paymentData) {
       const finalData = { 
         ...data,
-        brlValue: paymentData.brlValue,
-        paymentReceipts: paymentReceipts,
+        brlValue: paymentData.brlValue
       };
       setDetailsData(finalData);
       setStep(2);
@@ -447,11 +446,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
     // Se não há pagamento confirmado, salva os dados e continua para seleção de modalidade
     // (usuário pulou a geração de PIX)
-    const finalData = {
-      ...data,
-      paymentReceipts: paymentReceipts,
-    };
-    setDetailsData(finalData);
+    setDetailsData(data);
     setStep(2); // Vai para seleção de modalidade
   };
 
@@ -1154,66 +1149,73 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               </div>
             </div>
             <div className="mt-6">
-              <div>
-                <Label>Comprovantes de Pagamento do Cliente</Label>
-                <Input
-                  type="file"
-                  multiple
-                  accept="image/*,.pdf"
-                  onChange={async (e) => {
-                    const files = Array.from(e.target.files || []);
-                    if (files.length > 0) {
-                      try {
-                        const formData = new FormData();
-                        files.forEach(file => formData.append('files', file));
+              <FormField control={form.control} name="paymentReceipts" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Comprovantes de Pagamento do Cliente</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="file"
+                      multiple
+                      accept="image/*,.pdf"
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []);
+                        if (files.length > 0) {
+                          try {
+                            const formData = new FormData();
+                            files.forEach(file => formData.append('files', file));
 
-                        const response = await fetch('/api/upload', {
-                          method: 'POST',
-                          body: formData,
-                        });
+                            const response = await fetch('/api/upload', {
+                              method: 'POST',
+                              body: formData,
+                            });
 
-                        if (response.ok) {
-                          const data = await response.json();
-                          setPaymentReceipts([...paymentReceipts, ...data.files]);
-                        } else {
-                          toast({
-                            variant: 'destructive',
-                            title: 'Erro no upload',
-                            description: 'Não foi possível fazer upload dos arquivos.',
-                          });
+                            if (response.ok) {
+                              const data = await response.json();
+                              const currentFiles = field.value || [];
+                              field.onChange([...currentFiles, ...data.files]);
+                              setPaymentReceipts([...currentFiles, ...data.files]);
+                            } else {
+                              toast({
+                                variant: 'destructive',
+                                title: 'Erro no upload',
+                                description: 'Não foi possível fazer upload dos arquivos.',
+                              });
+                            }
+                          } catch (error) {
+                            console.error('Erro no upload:', error);
+                            toast({
+                              variant: 'destructive',
+                              title: 'Erro no upload',
+                              description: 'Erro ao enviar arquivos.',
+                            });
+                          }
                         }
-                      } catch (error) {
-                        console.error('Erro no upload:', error);
-                        toast({
-                          variant: 'destructive',
-                          title: 'Erro no upload',
-                          description: 'Erro ao enviar arquivos.',
-                        });
-                      }
-                    }
-                  }}
-                />
-                <p className="text-sm text-muted-foreground">
-                  Selecione um ou mais comprovantes de pagamento (imagens ou PDF).
-                </p>
-                {paymentReceipts && paymentReceipts.length > 0 && (
-                  <div className="mt-2 space-y-1">
-                    <p className="text-sm font-medium">Comprovantes anexados:</p>
-                    {paymentReceipts.map((file, index) => (
-                      <a
-                        key={index}
-                        href={file.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={file.name}
-                        className="text-sm text-blue-600 hover:underline block"
-                      >
-                        {file.name}
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
+                      }}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                  <p className="text-sm text-muted-foreground">
+                    Selecione um ou mais comprovantes de pagamento (imagens ou PDF).
+                  </p>
+                  {field.value && field.value.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      <p className="text-sm font-medium">Comprovantes anexados:</p>
+                      {field.value.map((file, index) => (
+                        <a
+                          key={index}
+                          href={file.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download={file.name}
+                          className="text-sm text-blue-600 hover:underline block"
+                        >
+                          {file.name}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </FormItem>
+              )} />
             </div>
             <div className="flex justify-end pt-4"><Button type="submit">Próximo</Button></div>
           </form>
