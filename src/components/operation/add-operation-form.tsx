@@ -74,7 +74,15 @@ const detailsSchema = z.object({
   salesperson: z.string().min(1, "O nome do comercial é obrigatório."),
   customerWalletAddress: z.string().optional(),
   customerWalletNetwork: z.string().optional(),
-  paymentReceipts: z.array(z.object({ url: z.string().optional().default(''), name: z.string().optional().default('') })).optional(),
+  paymentReceipts: z
+  .array(
+    z.object({
+      url: z.string().min(1),
+      name: z.string().min(1),
+    })
+  )
+  .optional()
+  .default([]),
 });
 
 type DetailsFormData = z.infer<typeof detailsSchema>;
@@ -118,7 +126,7 @@ const defaultFormValues = {
   fee: 0,
   customerWalletAddress: '',
   customerWalletNetwork: '',
-  paymentReceipts: [{url: '', name: ''}],
+  paymentReceipts: [],
 };
 
 
@@ -318,7 +326,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         operationType: (normalizedOperationType === 'entrada' || normalizedOperationType === 'saida') ? (normalizedOperationType as 'entrada' | 'saida') : 'entrada',
         compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
         brlValue: operationToEdit.brlValue,
-        paymentReceipts: operationToEdit.paymentReceipts || [{url: '', name: ''}],
+        paymentReceipts: operationToEdit.paymentReceipts || [],
       });
       setStep(1);
     } else {
@@ -432,6 +440,8 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   };
 
   const handleDetailsSubmit = async (data: DetailsFormData) => {
+    console.log("ERROS:", form.formState.errors);
+    console.log("VALORES:", form.getValues());
     // Se o pagamento foi confirmado, usa apenas o total em BRL como referência
     if (isPaymentConfirmed && paymentData) {
       const finalData = { 
