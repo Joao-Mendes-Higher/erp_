@@ -320,7 +320,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         brlValue: operationToEdit.brlValue,
         paymentReceipts: operationToEdit.paymentReceipts || [],
       });
-      setPaymentReceipts(operationToEdit.paymentReceipts || []);
       setStep(1);
     } else {
       form.reset(defaultFormValues);
@@ -333,7 +332,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setCambioProvider('');
       setPaymentData(null);
       setIsPaymentConfirmed(false);
-      setPaymentReceipts([]);
     }
   }, [operationToEdit, form]);
 
@@ -359,6 +357,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [spreadPercentage, setSpreadPercentage] = useState(0);
   const [currencyValueDisplay, setCurrencyValueDisplay] = useState<string>("");
   const [isCurrencyValueFocused, setIsCurrencyValueFocused] = useState<boolean>(false);
+  const [lastOperationTime, setLastOperationTime] = useState<number | null>(null);
 
   useEffect(() => {
     const loadFees = async () => {
@@ -1173,7 +1172,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                               const data = await response.json();
                               const currentFiles = field.value || [];
                               field.onChange([...currentFiles, ...data.files]);
-                              setPaymentReceipts([...currentFiles, ...data.files]);
                             } else {
                               toast({
                                 variant: 'destructive',
