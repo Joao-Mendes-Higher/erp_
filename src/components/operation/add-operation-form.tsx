@@ -77,8 +77,8 @@ const detailsSchema = z.object({
   paymentReceipts: z
   .array(
     z.object({
-      url: z.string().min(1),
-      name: z.string().min(1),
+      url: z.string(),
+      name: z.string(),
     })
   )
   .optional()
@@ -720,7 +720,12 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
       {step === 1 && (
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleDetailsSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(
+            handleDetailsSubmit,
+            (errors) => {
+              console.log("SUBMIT BLOQUEADO POR ERROS:", errors);
+            }
+          )} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <FormField 
                 control={form.control} 
