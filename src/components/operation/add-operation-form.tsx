@@ -74,7 +74,7 @@ const detailsSchema = z.object({
   salesperson: z.string().min(1, "O nome do comercial é obrigatório."),
   customerWalletAddress: z.string().optional(),
   customerWalletNetwork: z.string().optional(),
-  paymentReceipts: z.array(z.object({ url: z.string(), name: z.string() })).optional(),
+  paymentReceipts: z.array(z.object({ url: z.string().optional().default(''), name: z.string().optional().default('') })).optional(),
 });
 
 type DetailsFormData = z.infer<typeof detailsSchema>;
