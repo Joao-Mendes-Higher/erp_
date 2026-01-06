@@ -1186,7 +1186,21 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                             if (response.ok) {
                               const data = await response.json();
                               const currentFiles = field.value || [];
-                              field.onChange([...currentFiles, ...data.files]);
+                              const normalizedFiles = data.files.map((file: any) => {
+                                if (typeof file === 'string') {
+                                  return {
+                                    url: file,
+                                    name: file.split('/').pop() || 'arquivo',
+                                  };
+                                }
+
+                                return {
+                                  url: file.url,
+                                  name: file.name,
+                                };
+                              });
+
+                              field.onChange([...currentFiles, ...normalizedFiles]);
                             } else {
                               toast({
                                 variant: 'destructive',
