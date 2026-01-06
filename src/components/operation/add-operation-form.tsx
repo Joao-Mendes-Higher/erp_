@@ -118,7 +118,7 @@ const defaultFormValues = {
   fee: 0,
   customerWalletAddress: '',
   customerWalletNetwork: '',
-  paymentReceipts: [],
+  paymentReceipts: [{url: '', name: ''}],
 };
 
 
@@ -318,7 +318,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         operationType: (normalizedOperationType === 'entrada' || normalizedOperationType === 'saida') ? (normalizedOperationType as 'entrada' | 'saida') : 'entrada',
         compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
         brlValue: operationToEdit.brlValue,
-        paymentReceipts: operationToEdit.paymentReceipts || [],
+        paymentReceipts: operationToEdit.paymentReceipts || [{url: '', name: ''}],
       });
       setStep(1);
     } else {

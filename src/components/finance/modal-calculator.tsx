@@ -43,7 +43,7 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
       faturamento: 0,
       receitaBruta: 0,
       repasse: 0,
-      outputReceipts: [],
+      outputReceipts: [{url: '', name: ''}],
     },
   });
 
@@ -72,7 +72,7 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
             faturamento: 0,
             receitaBruta: operation.spreadBRL,
             repasse: operation.repasse ?? 0,
-            outputReceipts: operation.outputReceipts ?? [],
+            outputReceipts: operation.outputReceipts ?? [{url: '', name: ''}],
         });
     }
   }, [operation, form]);
