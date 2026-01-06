@@ -75,14 +75,12 @@ const detailsSchema = z.object({
   customerWalletAddress: z.string().optional(),
   customerWalletNetwork: z.string().optional(),
   paymentReceipts: z
-  .array(
-    z.object({
-      url: z.string(),
-      name: z.string(),
-    })
+  .any()
+  .transform(val =>
+    Array.isArray(val)
+      ? val.filter(v => typeof v === 'object')
+      : []
   )
-  .optional()
-  .default([]),
 });
 
 type DetailsFormData = z.infer<typeof detailsSchema>;
