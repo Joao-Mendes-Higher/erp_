@@ -35,6 +35,7 @@ interface ModalCalculatorProps {
 
 export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }: ModalCalculatorProps) {
   const [receitaLiquida, setReceitaLiquida] = useState<number | null>(null);
+  const [outputReceipts, setOutputReceipts] = useState<{ url: string; name: string }[]>([]);
 
   const form = useForm<CalculatorFormData>({
     resolver: zodResolver(calculatorSchema),
@@ -42,7 +43,6 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
       faturamento: 0,
       receitaBruta: 0,
       repasse: 0,
-      outputReceipts: [],
     },
   });
 
@@ -71,8 +71,8 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
             faturamento: 0,
             receitaBruta: operation.spreadBRL,
             repasse: operation.repasse ?? 0,
-            outputReceipts: operation.outputReceipts ?? [],
         });
+        setOutputReceipts(operation.outputReceipts ?? []);
     }
   }, [operation, form]);
 
@@ -82,6 +82,7 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
       onSaveModal(operation.id, {
         ...data,
         receitaLiquida,
+        outputReceipts: outputReceipts,
       });
     }
   };
@@ -150,72 +151,66 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
                   </div>
                 )}
 
-                <FormField control={form.control} name="outputReceipts" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Adicionar Comprovantes de Saída</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="file"
-                        multiple
-                        accept="image/*,.pdf"
-                        onChange={async (e) => {
-                          const files = Array.from(e.target.files || []);
-                          if (files.length > 0) {
-                            try {
-                              const formData = new FormData();
-                              files.forEach(file => formData.append('files', file));
+                <div>
+                  <Label>Adicionar Comprovantes de Saída</Label>
+                  <Input
+                    type="file"
+                    multiple
+                    accept="image/*,.pdf"
+                    onChange={async (e) => {
+                      const files = Array.from(e.target.files || []);
+                      if (files.length > 0) {
+                        try {
+                          const formData = new FormData();
+                          files.forEach(file => formData.append('files', file));
 
-                              const response = await fetch('/api/upload', {
-                                method: 'POST',
-                                body: formData,
-                              });
+                          const response = await fetch('/api/upload', {
+                            method: 'POST',
+                            body: formData,
+                          });
 
-                              if (response.ok) {
-                                const data = await response.json();
-                                const currentFiles = field.value || [];
-                                field.onChange([...currentFiles, ...data.files]);
-                              } else {
-                                toast({
-                                  variant: 'destructive',
-                                  title: 'Erro no upload',
-                                  description: 'Não foi possível fazer upload dos arquivos.',
-                                });
-                              }
-                            } catch (error) {
-                              console.error('Erro no upload:', error);
-                              toast({
-                                variant: 'destructive',
-                                title: 'Erro no upload',
-                                description: 'Erro ao enviar arquivos.',
-                              });
-                            }
+                          if (response.ok) {
+                            const data = await response.json();
+                            setOutputReceipts([...outputReceipts, ...data.files]);
+                          } else {
+                            toast({
+                              variant: 'destructive',
+                              title: 'Erro no upload',
+                              description: 'Não foi possível fazer upload dos arquivos.',
+                            });
                           }
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                    <p className="text-sm text-muted-foreground">
-                      Selecione comprovantes de saída (imagens ou PDF) para adicionar.
-                    </p>
-                    {field.value && field.value.length > 0 && (
-                      <div className="mt-2 space-y-1">
-                        <p className="text-sm font-medium">Comprovantes adicionados:</p>
-                        {field.value.map((file, index) => (
-                          <a
-                            key={index}
-                            href={file.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            download={file.name}
-                            className="text-sm text-green-600 hover:underline block"
-                          >
-                            {file.name}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </FormItem>
-                )} />
+                        } catch (error) {
+                          console.error('Erro no upload:', error);
+                          toast({
+                            variant: 'destructive',
+                            title: 'Erro no upload',
+                            description: 'Erro ao enviar arquivos.',
+                          });
+                        }
+                      }
+                    }}
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    Selecione comprovantes de saída (imagens ou PDF) para adicionar.
+                  </p>
+                  {outputReceipts && outputReceipts.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      <p className="text-sm font-medium">Comprovantes adicionados:</p>
+                      {outputReceipts.map((file, index) => (
+                        <a
+                          key={index}
+                          href={file.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download={file.name}
+                          className="text-sm text-green-600 hover:underline block"
+                        >
+                          {file.name}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 <DialogFooter>
                     <Button type="submit">Gerar Modal da Operação</Button>
