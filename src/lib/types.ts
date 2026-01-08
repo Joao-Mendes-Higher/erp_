@@ -33,6 +33,8 @@ export type Operation = {
   repasse?: number;
   receitaLiquida?: number;
   faturamento?: number;
+  pixProviderFeeType?: "fixed" | "percent";
+  pixProviderFeeValue?: number;
   // Endereço de carteira do cliente para saques em cripto
   customerWalletAddress?: string;
   // Rede da carteira do cliente (TRX, BSC, ETH, BTC)

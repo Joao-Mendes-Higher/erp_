@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -18,11 +18,26 @@ import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 
+type PixProviderFeeType = "fixed" | "percent";
+
 const calculatorSchema = z.object({
-  faturamento: z.coerce.number().positive("O faturamento deve ser positivo."),
-  receitaBruta: z.coerce.number().positive("A receita bruta deve ser positiva."),
-  repasse: z.coerce.number().min(0, "A porcentagem de repasse não pode ser negativa.").max(100, "A porcentagem de repasse não pode ser maior que 100."),
-  outputReceipts: z.array(z.object({ url: z.string().optional().default(''), name: z.string().optional().default('') })).optional(),
+  faturamento: z.coerce.number().min(0, "O faturamento não pode ser negativo."),
+  receitaBruta: z.coerce.number().min(0, "A receita bruta não pode ser negativa."),
+  repasse: z
+    .coerce
+    .number()
+    .min(0, "A porcentagem de repasse não pode ser negativa.")
+    .max(100, "A porcentagem de repasse não pode ser maior que 100."),
+
+  outputReceipts: z.array(
+    z.object({
+      url: z.string().optional().default(""),
+      name: z.string().optional().default(""),
+    })
+  ),
+
+  pixProviderFeeType: z.enum(["fixed", "percent"]).default("fixed"),
+  pixProviderFeeValue: z.coerce.number().min(0, "A taxa PIX não pode ser negativa.").default(0),
 });
 
 type CalculatorFormData = z.infer<typeof calculatorSchema>;
@@ -31,11 +46,25 @@ interface ModalCalculatorProps {
   operation: Operation | null;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  onSaveModal: (operationId: string, data: { faturamento: number, receitaBruta: number, repasse: number, receitaLiquida: number, outputReceipts?: { url: string; name: string }[] }) => void;
+
+  onSaveModal: (
+    operationId: string,
+    data: {
+      faturamento: number;
+      receitaBruta: number;
+      repasse: number;
+      receitaLiquida: number;
+      pixProviderFeeType: PixProviderFeeType;
+      pixProviderFeeValue: number;
+      pixProviderFeeBRL: number;
+    }
+  ) => void;
 }
 
 export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }: ModalCalculatorProps) {
   const [receitaLiquida, setReceitaLiquida] = useState<number | null>(null);
+
+  const [pixFeeBRL, setPixFeeBRL] = useState<number>(0);
 
   const form = useForm<CalculatorFormData>({
     resolver: zodResolver(calculatorSchema),
@@ -44,49 +73,85 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
       receitaBruta: 0,
       repasse: 0,
       outputReceipts: [{url: '', name: ''}],
+      pixProviderFeeType: "fixed",
+      pixProviderFeeValue: 0,
     },
   });
 
+  const watchFaturamento = form.watch("faturamento");
   const watchReceitaBruta = form.watch("receitaBruta");
   const watchRepasse = form.watch("repasse");
+  const watchPixType = form.watch("pixProviderFeeType");
+  const watchPixValue = form.watch("pixProviderFeeValue");
+
+  // calcula a taxa PIX em BRL conforme tipo (fixa R$ ou percentual %)
+  const computedPixFeeBRL = useMemo(() => {
+    const v = Number(watchPixValue) || 0;
+    if (v <= 0) return 0;
+
+    if (watchPixType === "fixed") return v;
+
+    const base = Number(watchFaturamento) || 0;
+    return base * (v / 100);
+  }, [watchPixType, watchPixValue, watchFaturamento]);
 
   const { toast } = useToast();
 
   useEffect(() => {
-    if (watchReceitaBruta > 0 && watchRepasse >= 0) {
-      // Receita Líquida: Repasse Higher - IOF - PIS/COFINS - Report BC
+    setPixFeeBRL(computedPixFeeBRL);
+  }, [computedPixFeeBRL]);
+
+  useEffect(() => {
+    if (watchReceitaBruta >= 0 && watchRepasse >= 0) {
       const repasseValor = watchReceitaBruta * (watchRepasse / 100);
       const iof = repasseValor * 0.0038;
       const pisCofins = repasseValor * 0.0465;
       const reportBc = repasseValor * 0.18;
-      const newReceitaLiquida = repasseValor - (iof + pisCofins + reportBc);
+
+      const newReceitaLiquida = repasseValor - (iof + pisCofins + reportBc + computedPixFeeBRL);
       setReceitaLiquida(newReceitaLiquida);
     } else {
       setReceitaLiquida(null);
     }
-  }, [watchReceitaBruta, watchRepasse]);
-  
-  useEffect(() => {
-    if (operation) {
-        form.reset({
-            faturamento: 0,
-            receitaBruta: operation.spreadBRL,
-            repasse: operation.repasse ?? 0,
-            outputReceipts: operation.outputReceipts ?? [{url: '', name: ''}],
-        });
-    }
-  }, [operation, form]);
+  }, [watchReceitaBruta, watchRepasse, computedPixFeeBRL]);
 
+  useEffect(() => {
+  if (operation) {
+    const operationValue =
+      (operation.operationValue ?? operation.brlValue ?? 0) as number;
+
+    form.reset({
+      faturamento: operationValue,
+      receitaBruta:
+        (operation.receitaBruta ?? operation.spreadBRL ?? 0) as number,
+      repasse: (operation.repasse ?? 0) as number,
+
+      outputReceipts:
+        operation.outputReceipts ?? [{ url: "", name: "" }],
+
+      pixProviderFeeType:
+        ((operation as any).pixProviderFeeType ?? "fixed") as PixProviderFeeType,
+      pixProviderFeeValue: Number(
+        (operation as any).pixProviderFeeValue ?? 0
+      ),
+    });
+  }
+}, [operation, form]);
 
   const handleSave = (data: CalculatorFormData) => {
     if (operation) {
       onSaveModal(operation.id, {
-        ...data,
+        faturamento: data.faturamento,
+        receitaBruta: data.receitaBruta,
+        repasse: data.repasse,
         receitaLiquida: receitaLiquida ?? 0,
+        pixProviderFeeType: data.pixProviderFeeType,
+        pixProviderFeeValue: data.pixProviderFeeValue,
+        pixProviderFeeBRL: computedPixFeeBRL,
       });
     }
   };
-  
+
   if (!operation) return null;
 
   return (
@@ -122,14 +187,63 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
                     </FormItem>
                 )}/>
 
-                <div className="p-4 bg-muted/50 rounded-lg">
-                    <p className="text-sm font-medium">Receita Líquida</p>
-                    <p className="text-lg font-bold">
-                        {receitaLiquida !== null 
-                            ? `R$ ${receitaLiquida.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` 
-                            : '...'}
-                    </p>
-                </div>
+                <div className="p-4 bg-muted/50 rounded-lg space-y-3">
+              <p className="text-sm font-medium">Taxa PIX da Provedora (por operação)</p>
+
+              <FormField
+                control={form.control}
+                name="pixProviderFeeType"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Tipo</FormLabel>
+                    <FormControl>
+                      <select
+                        className="w-full h-10 rounded-md border bg-background px-3 text-sm"
+                        value={field.value}
+                        onChange={(e) => field.onChange(e.target.value)}
+                      >
+                        <option value="fixed">Fixa (R$)</option>
+                        <option value="percent">Percentual (%)</option>
+                      </select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="pixProviderFeeValue"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Valor {watchPixType === "percent" ? "(%)" : "(R$)"}</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="0.01" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="text-sm text-muted-foreground">
+                Taxa PIX calculada:{" "}
+                <span className="font-semibold">
+                  {pixFeeBRL.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-4 bg-muted/50 rounded-lg">
+              <p className="text-sm font-medium">Receita Líquida</p>
+              <p className="text-lg font-bold">
+                {receitaLiquida !== null
+                  ? `R$ ${receitaLiquida.toLocaleString("pt-BR", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}`
+                  : "..."}
+              </p>
+            </div>
 
                 {operation?.paymentReceipts && operation.paymentReceipts.length > 0 && (
                   <div className="p-4 bg-blue-50 rounded-lg">
@@ -219,7 +333,7 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
                 )} />
 
                 <DialogFooter>
-                    <Button type="submit">Gerar Modal da Operação</Button>
+                    <Button type="submit">Salvar Modal da Operação</Button>
                 </DialogFooter>
             </form>
         </Form>

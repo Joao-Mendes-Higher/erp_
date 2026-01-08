@@ -21,7 +21,7 @@ import type { Operation } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { getOperations, updateOperation } from '@/services/operationService';
 import MetricCard from '@/components/metric-card';
-import { ModalCalculator } from './modal-calculator';
+import { ModalCalculator } from '@/components/finance/modal-calculator';
 
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
@@ -45,7 +45,10 @@ export default function FinanceDashboard() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isMigrating, setIsMigrating] = useState(false);
   const { toast } = useToast();
-  
+
+  const [selectedOp, setSelectedOp] = useState<Operation | null>(null);
+  const [isCalcOpen, setIsCalcOpen] = useState(false);
+
   const fetchOperations = async () => {
     setIsLoading(true);
     try {
@@ -59,27 +62,59 @@ export default function FinanceDashboard() {
     }
   };
 
-  const handleSaveModal = async (operationId: string, data: { faturamento: number, receitaBruta: number, repasse: number, receitaLiquida: number, outputReceipts?: { url: string; name: string }[] }) => {
+  const handleSaveModal = async (
+    operationId: string,
+    data: {
+      faturamento: number;
+      receitaBruta: number;
+      repasse: number;
+      receitaLiquida: number;
+
+      outputReceipts?: { url: string; name: string }[];
+
+      pixProviderFeeType: "fixed" | "percent";
+      pixProviderFeeValue: number;
+      pixProviderFeeBRL: number;
+    }
+  ) => {
     try {
       await updateOperation(operationId, {
         faturamento: data.faturamento,
+        operationValue: data.faturamento,
+
         receitaBruta: data.receitaBruta,
         repasse: data.repasse,
         receitaLiquida: data.receitaLiquida,
+
         outputReceipts: data.outputReceipts,
+
+        // tasa PIX (manual, fixa ou %)
+        pixProviderFeeType: data.pixProviderFeeType,
+        pixProviderFeeValue: data.pixProviderFeeValue,
       });
-      toast({ title: 'Modal salvo com sucesso', description: 'Os dados do modal foram atualizados.' });
-      setIsModalOpen(false);
-      fetchOperations(); // Recarregar operações
-    } catch (error) {
-      console.error('Erro ao salvar modal:', error);
-      toast({ variant: 'destructive', title: 'Erro ao salvar modal', description: 'Não foi possível salvar os dados do modal.' });
+
+      toast({
+        title: "Operação atualizada",
+        description: "Modal e taxa PIX salvos com sucesso.",
+      });
+
+      setIsCalcOpen(false);
+      setSelectedOp(null);
+
+      await fetchOperations();
+    } catch (e) {
+      console.error(e);
+      toast({
+        variant: "destructive",
+        title: "Erro ao salvar",
+        description: "Não foi possível salvar os dados da operação.",
+      });
     }
   };
 
   useEffect(() => {
     fetchOperations();
-    
+
     // Verificar se usuário é admin
     const checkAdmin = async () => {
       try {
@@ -183,10 +218,27 @@ export default function FinanceDashboard() {
     return op.repasse ?? 0;
   };
 
+  const calcPixProviderFeeBRL = (op: Operation): number => {
+    const type = op.pixProviderFeeType;
+    const value = Number(op.pixProviderFeeValue ?? 0);
+
+    if (!type || !value || value <= 0) return 0;
+
+    if (type === "fixed") return value;
+
+    const base = Number(op.faturamento ?? op.operationValue ?? op.brlValue ?? 0);
+    return base * (value / 100);
+  };
+
+  const openCalculator = (op: Operation) => {
+    setSelectedOp(op);
+    setIsCalcOpen(true);
+  };
+
   // Calcular métricas
   const metrics = useMemo(() => {
     const opsForeignCrypto = filteredOperations.filter(op => op.currency !== 'BRL');
-    
+
     // Calcular total de valores de moedas estrangeiras/cripto (convertido para BRL)
     let totalValorForeignCrypto = 0;
     opsForeignCrypto.forEach(op => {
@@ -212,6 +264,8 @@ export default function FinanceDashboard() {
     let totalReceitaBruta = 0;
     let totalReceitaLiquida = 0;
 
+    let totalTaxasPagas = 0;
+
     filteredOperations.forEach(op => {
       if (op.status === 'Concluída') {
         const operationValue = op.operationValue ?? op.brlValue;
@@ -220,9 +274,15 @@ export default function FinanceDashboard() {
           : (operationValue !== undefined && op.spreadPercent !== undefined
             ? operationValue * op.spreadPercent
             : 0));
-        
+
         totalReceitaBruta += lucroBruto ?? 0;
+
+        const pixFeeBRL = calcPixProviderFeeBRL(op);
+
         
+        totalTaxasPagas += pixFeeBRL;
+
+
         // Calcular receita líquida usando a mesma lógica do buildModalCalcData
         if (lucroBruto !== undefined && lucroBruto > 0) {
           const repassePercent = inferRepasseHigherPercent(op);
@@ -230,9 +290,15 @@ export default function FinanceDashboard() {
           const impostosIOF = repasseValor * 0.0038;
           const pisCofins = repasseValor * 0.0465;
           const reportBc = repasseValor * 0.18;
-          const receitaLiquidaCalc = op.receitaLiquida ?? (repasseValor - (impostosIOF + pisCofins + reportBc));
+
+          totalTaxasPagas += (impostosIOF + pisCofins + reportBc);
+
+          const receitaLiquidaCalc =
+            op.receitaLiquida ?? (repasseValor - (impostosIOF + pisCofins + reportBc + pixFeeBRL));
+
           totalReceitaLiquida += receitaLiquidaCalc ?? 0;
         } else {
+          // Se não tem lucroBruto, mantém fallback para receitaLiquida salva
           totalReceitaLiquida += op.receitaLiquida ?? 0;
         }
       }
@@ -242,6 +308,7 @@ export default function FinanceDashboard() {
       totalValorForeignCrypto,
       totalReceitaBruta,
       totalReceitaLiquida,
+      totalTaxasPagas,
       breakdownByCurrency: breakdownArray,
     };
   }, [filteredOperations]);
@@ -271,8 +338,10 @@ export default function FinanceDashboard() {
     const corretoraValor = lucroBruto * (corretoraPercent / 100);
     const pisCofins = repasseValor * 0.0465;
     const reportBc = repasseValor * 0.18;
-    // Receita Líquida: Repasse Higher - IOF - PIS/COFINS - Report BC
-    const receitaLiquida = op.receitaLiquida ?? (repasseValor - (impostosIOF + pisCofins + reportBc));
+    const pixProviderFeeBRL = calcPixProviderFeeBRL(op);
+    
+    const receitaLiquida =
+      op.receitaLiquida ?? (repasseValor - (impostosIOF + pisCofins + reportBc + pixProviderFeeBRL));
 
     // Provedor unificado: Câmbio -> cambioProvider; OTC Indicador -> otcIndicator; OTC Nativa Higher -> "Higher"
     const provider = op.modality === 'Câmbio'
@@ -306,6 +375,7 @@ export default function FinanceDashboard() {
       pisCofins: round(pisCofins, 2),
       repasseValor: round(repasseValor, 2),
       reportBc: round(reportBc, 2),
+      pixProviderFeeBRL: round(pixProviderFeeBRL, 2),
       receitaLiquida: round(receitaLiquida, 2),
     };
   };
@@ -390,6 +460,7 @@ export default function FinanceDashboard() {
       pisCofins: 'PIS/COFINS',
       repasseValor: 'Repasse (R$)',
       reportBc: 'Report BC',
+      pixProviderFeeBRL: 'Tarifa PIX Provedora (R$)',
       receitaLiquida: 'Receita Líquida',
     };
     const allKeys = Object.keys(rows[0] as Record<string, any>);
@@ -406,7 +477,7 @@ export default function FinanceDashboard() {
     };
     const esc = (v: any) => `"${formatValue(v)}"`;
 
-    
+
     const order = (ks: string[]) => {
       const kSet = new Set(ks);
       const desired = [
@@ -415,7 +486,9 @@ export default function FinanceDashboard() {
         'provider','bank','operationValue','lucroBruto',
         'corretoraPercent','corretoraValor',
         'repasseHigherPercent','repasseHigherValor',
-        'impostosIOF','pisCofins','reportBc','receitaLiquida'
+        'impostosIOF','pisCofins','reportBc',
+        'pixProviderFeeBRL',
+        'receitaLiquida'
       ];
       return desired.filter(k => kSet.has(k));
     };
@@ -469,6 +542,7 @@ export default function FinanceDashboard() {
         <th>IOF</th>
         <th>PIS/COFINS</th>
         <th>Report BC</th>
+        <th>Tarifa PIX Provedora (R$)</th>
         <th>Receita Líquida</th>
       </tr>
     `;
@@ -492,6 +566,7 @@ export default function FinanceDashboard() {
         <td>${toBRL(r.impostosIOF)}</td>
         <td>${toBRL(r.pisCofins)}</td>
         <td>${toBRL(r.reportBc)}</td>
+        <td>${toBRL((r as any).pixProviderFeeBRL ?? 0)}</td>
         <td>${toBRL(r.receitaLiquida)}</td>
       </tr>
     `).join('');
@@ -500,7 +575,7 @@ export default function FinanceDashboard() {
     w.focus();
     w.print();
   };
-  
+
   const pendingOperations = filteredOperations.filter(op => op.status === 'Concluída');
 
   return (
@@ -514,7 +589,7 @@ export default function FinanceDashboard() {
       </div>
 
       {/* Cards de Métricas */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
         <MetricCard
           title="Total de Operações (Moeda Estrangeira e Cripto)"
           value={isLoading ? "---" : metrics.totalValorForeignCrypto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
@@ -528,6 +603,11 @@ export default function FinanceDashboard() {
         <MetricCard
           title="Total de Receita Líquida"
           value={isLoading ? "---" : metrics.totalReceitaLiquida.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+          icon={Receipt}
+        />
+        <MetricCard
+          title="Total de Taxas / Tarifas Pagas"
+          value={isLoading ? "---" : metrics.totalTaxasPagas.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
           icon={Receipt}
         />
       </div>
@@ -566,9 +646,9 @@ export default function FinanceDashboard() {
               <Button variant="secondary" size="sm" onClick={handleExportAllCsv}>Exportar CSV</Button>
               <Button variant="secondary" size="sm" onClick={handleExportAllPdf}>Exportar PDF</Button>
               {isAdmin && (
-                <Button 
-                  variant="outline" 
-                  size="sm" 
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={handleMigrateIds}
                   disabled={isMigrating}
                   className="border-orange-500 text-orange-600 hover:bg-orange-50"
@@ -614,7 +694,7 @@ export default function FinanceDashboard() {
                           <div><p className="text-sm text-muted-foreground">Data</p><p>{new Date(op.date).toLocaleDateString('pt-BR')}</p></div>
                           <div><p className="text-sm text-muted-foreground">Tipo</p><p className="capitalize">{op.operationType}</p></div>
                           <div><p className="text-sm text-muted-foreground">Valor ({op.currency})</p><p>{op.currencyValue != null ? op.currencyValue.toLocaleString('pt-BR') : '-'}</p></div>
-                           <div>                   
+                           <div>
                              <p className="text-sm text-muted-foreground">Valor (BRL)</p>
                              <p>{(() => {
                                const byClientRate = op.operationValue ?? (op.clientRate ? Math.round((op.currencyValue * op.clientRate) * 100) / 100 : undefined);
@@ -630,6 +710,13 @@ export default function FinanceDashboard() {
                           {op.modality === 'OTC' && op.otcType === 'Indicador' && <div><p className="text-sm text-muted-foreground">Indicador OTC</p><p>{op.otcIndicator}</p></div>}
                           {op.modality === 'OTC' && <div><p className="text-sm text-muted-foreground">Tipo OTC</p><p>{op.otcType}</p></div>}
                       </div>
+
+                      <div className="mt-4 px-4">
+                      <Button variant="secondary" size="sm" onClick={() => openCalculator(op)}>
+                        Abrir Calculadora / Salvar Modal
+                      </Button>
+                      </div>
+
                        {(() => {
                            if (op.status !== 'Concluída') return null;
                           // Fallbacks para registros antigos sem campos calculados
@@ -647,10 +734,16 @@ export default function FinanceDashboard() {
                           const corretoraValor = lucroBruto !== undefined && corretoraPercent !== undefined ? lucroBruto * (corretoraPercent / 100) : undefined;
                           const pisCofins = repasseValor !== undefined ? repasseValor * 0.0465 : undefined;
                           const reportBc = repasseValor !== undefined ? repasseValor * 0.18 : undefined;
+                          const pixFeeBRL = calcPixProviderFeeBRL(op);
+                          
                           // Receita Líquida: Repasse Higher - IOF - PIS/COFINS - Report BC
-                          const receitaLiquidaCalc = repasseValor !== undefined && impostosIOF !== undefined && pisCofins !== undefined && reportBc !== undefined
-                            ? (repasseValor - (impostosIOF + pisCofins + reportBc))
-                            : undefined;
+                          const receitaLiquidaCalc =
+                            repasseValor !== undefined && impostosIOF !== undefined && pisCofins !== undefined && reportBc !== undefined
+                          ? (
+                            repasseValor
+                            - (impostosIOF + pisCofins + reportBc + pixFeeBRL)
+                          )
+                          : undefined;
 
                           const receitaBrutaDisplay = op.receitaBruta ?? lucroBruto;
                           const receitaLiquidaDisplay = op.receitaLiquida ?? receitaLiquidaCalc;
@@ -687,17 +780,19 @@ export default function FinanceDashboard() {
                                 <p className="text-xs text-muted-foreground">IOF (0,38%): {(impostosIOF ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                                 <p className="text-xs text-muted-foreground">PIS/COFINS (4,65%): {(pisCofins ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                                 <p className="text-xs text-muted-foreground">Report BC (18%): {(reportBc ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
-                                <p className="text-xs text-muted-foreground mt-2">Tarifa: {(op.fee ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                                
                               </div>
+                              <p className="text-sm text-muted-foreground mt-3">Tarifa PIX Provedora (R$)</p>
+                              <p>{(pixFeeBRL ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                             </div>
                             <div>
                               <p className="text-sm text-muted-foreground">Receita Líquida</p>
                               <p className="font-semibold text-lg text-green-600">{(receitaLiquidaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                               <div className="mt-3 pt-3 border-t">
                                 <p className="text-xs text-muted-foreground">Total de Impostos:</p>
-                                <p className="text-xs font-semibold">{((impostosIOF ?? 0) + (pisCofins ?? 0) + (reportBc ?? 0) + (op.fee ?? 0)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                                <p className="text-xs font-semibold">{((impostosIOF ?? 0) + (pisCofins ?? 0) + (reportBc ?? 0) + (pixFeeBRL ?? 0)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                                 <p className="text-xs text-muted-foreground mt-2">Cálculo:</p>
-                                <p className="text-xs">Repasse - (IOF + PIS/COFINS + Report BC + Tarifa)</p>
+                                <p className="text-xs">Repasse - (IOF + PIS/COFINS + Report BC + PIX)</p>
                               </div>
                             </div>
                           </div>
@@ -705,9 +800,9 @@ export default function FinanceDashboard() {
                           );
                        })()}
                        <div className="mt-4 pt-4 border-t">
-                         <Button 
-                           variant="outline" 
-                           size="sm" 
+                         <Button
+                           variant="outline"
+                           size="sm"
                            onClick={() => {
                              setSelectedOperation(op);
                              setIsModalOpen(true);
@@ -729,12 +824,14 @@ export default function FinanceDashboard() {
       </Card>
 
       <ModalCalculator
-        operation={selectedOperation}
-        isOpen={isModalOpen}
-        onOpenChange={setIsModalOpen}
+        operation={selectedOp}
+        isOpen={isCalcOpen}
+        onOpenChange={(open) => {
+          setIsCalcOpen(open);
+          if (!open) setSelectedOp(null);
+        }}
         onSaveModal={handleSaveModal}
       />
-
     </div>
   );
 }
