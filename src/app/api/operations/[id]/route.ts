@@ -140,14 +140,31 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
 
           // VALIDAÇÃO CRÍTICA: Só salva se realmente tivermos um ID válido
           if (result?.id && result.id !== '') {
-            await db.collection('operations').updateOne(
-              { _id }, 
+            // Usar findOneAndUpdate para garantir atomicidade e verificar se foi salvo corretamente
+            const updateResult = await db.collection('operations').findOneAndUpdate(
+              { _id },
               { 
                 $set: { binanceWithdrawalId: result.id },
                 $unset: { binanceProcessingLock: '', binanceProcessingLockAt: '' } // Remove flag de lock
-              }
+              },
+              { returnDocument: 'after' }
             );
-            console.log(`✅ Saque Binance confirmado e salvo na operação ${id}. ID: ${result.id}`);
+            
+            if (updateResult && updateResult.binanceWithdrawalId === result.id) {
+              console.log(`✅ Saque Binance confirmado e salvo na operação ${id}. ID: ${result.id}`);
+            } else {
+              console.error(`❌ ERRO CRÍTICO: Falha ao salvar binanceWithdrawalId na operação ${id}. ID retornado: ${result.id}, mas não foi salvo no banco.`);
+              // Tentar novamente com updateOne direto
+              const retryResult = await db.collection('operations').updateOne(
+                { _id },
+                { $set: { binanceWithdrawalId: result.id } }
+              );
+              if (retryResult.modifiedCount > 0) {
+                console.log(`✅ Retry bem-sucedido: binanceWithdrawalId salvo na operação ${id}`);
+              } else {
+                console.error(`❌ ERRO PERSISTENTE: Não foi possível salvar binanceWithdrawalId mesmo após retry para operação ${id}`);
+              }
+            }
           } else {
             console.error(`❌ Saque Binance falhou: ID inválido retornado para operação ${id}:`, result);
             // Remove flag de lock mesmo em caso de erro

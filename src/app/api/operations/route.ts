@@ -56,13 +56,15 @@ export async function POST(request: Request) {
     const db = await getDb();
     
     // Proteção contra duplicação: verificar se existe operação similar nos últimos 2 minutos
-    // IMPORTANTE: Verifica tanto operações já processadas quanto não processadas
+    // IMPORTANTE: Só bloqueia se a operação anterior foi processada com sucesso (tem binanceWithdrawalId)
+    // Se a operação anterior não tem binanceWithdrawalId, significa que falhou no registro e pode ser substituída
     const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
     const duplicateCheck = await db.collection('operations').findOne({
       companyName: body.companyName,
       currency: body.currency,
       currencyValue: body.currencyValue,
       customerWalletAddress: body.customerWalletAddress,
+      binanceWithdrawalId: { $exists: true, $ne: '' }, // Só considera duplicação se já foi processada
       date: { $gte: twoMinutesAgo }
     });
     
@@ -72,11 +74,13 @@ export async function POST(request: Request) {
         currency: body.currency,
         currencyValue: body.currencyValue,
         existingId: duplicateCheck._id.toString(),
-        hasBinanceWithdrawalId: !!duplicateCheck.binanceWithdrawalId
+        hasBinanceWithdrawalId: !!duplicateCheck.binanceWithdrawalId,
+        binanceWithdrawalId: duplicateCheck.binanceWithdrawalId
       });
       return NextResponse.json({ 
-        message: 'Operação duplicada detectada. Aguarde pelo menos 2 minutos antes de criar uma nova operação similar.',
-        duplicateId: duplicateCheck._id.toString()
+        message: 'Operação duplicada detectada. Já existe uma operação similar que foi processada com sucesso.',
+        duplicateId: duplicateCheck._id.toString(),
+        binanceWithdrawalId: duplicateCheck.binanceWithdrawalId
       }, { status: 409 });
     }
     
@@ -180,14 +184,31 @@ export async function POST(request: Request) {
 
           // VALIDAÇÃO CRÍTICA: Só salva se realmente tivermos um ID válido
           if (withdrawResult?.id && withdrawResult.id !== '') {
-            await db.collection('operations').updateOne(
-              { _id: result.insertedId }, 
+            // Usar findOneAndUpdate para garantir atomicidade e verificar se foi salvo corretamente
+            const updateResult = await db.collection('operations').findOneAndUpdate(
+              { _id: result.insertedId },
               { 
                 $set: { binanceWithdrawalId: withdrawResult.id },
                 $unset: { binanceProcessingLock: '', binanceProcessingLockAt: '' } // Remove flag de lock
-              }
+              },
+              { returnDocument: 'after' }
             );
-            console.log(`✅ Saque Binance confirmado e salvo na operação criada ${result.insertedId}. ID: ${withdrawResult.id}`);
+            
+            if (updateResult && updateResult.binanceWithdrawalId === withdrawResult.id) {
+              console.log(`✅ Saque Binance confirmado e salvo na operação criada ${result.insertedId}. ID: ${withdrawResult.id}`);
+            } else {
+              console.error(`❌ ERRO CRÍTICO: Falha ao salvar binanceWithdrawalId na operação criada ${result.insertedId}. ID retornado: ${withdrawResult.id}, mas não foi salvo no banco.`);
+              // Tentar novamente com updateOne direto
+              const retryResult = await db.collection('operations').updateOne(
+                { _id: result.insertedId },
+                { $set: { binanceWithdrawalId: withdrawResult.id } }
+              );
+              if (retryResult.modifiedCount > 0) {
+                console.log(`✅ Retry bem-sucedido: binanceWithdrawalId salvo na operação ${result.insertedId}`);
+              } else {
+                console.error(`❌ ERRO PERSISTENTE: Não foi possível salvar binanceWithdrawalId mesmo após retry para operação ${result.insertedId}`);
+              }
+            }
           } else {
             console.error(`❌ Saque Binance falhou: ID inválido retornado para operação criada ${result.insertedId}:`, withdrawResult);
             // Remove flag de lock mesmo em caso de erro

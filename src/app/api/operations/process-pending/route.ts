@@ -60,12 +60,48 @@ export async function POST() {
 
         // VALIDAÇÃO CRÍTICA: Só salva se realmente tivermos um ID válido
         if (result?.id && result.id !== '') {
-          await db.collection('operations').updateOne(
-            { _id: operation._id }, 
-            { $set: { binanceWithdrawalId: result.id } }
+          // Usar findOneAndUpdate para garantir atomicidade e verificar se foi salvo corretamente
+          const updateResult = await db.collection('operations').findOneAndUpdate(
+            { _id: operation._id },
+            { $set: { binanceWithdrawalId: result.id } },
+            { returnDocument: 'after' }
           );
           
-          console.log(`✅ Saque Binance confirmado para operação ${operation._id}. ID: ${result.id}`);
+          let savedSuccessfully = false;
+          
+          if (updateResult && updateResult.binanceWithdrawalId === result.id) {
+            console.log(`✅ Saque Binance confirmado para operação ${operation._id}. ID: ${result.id}`);
+            savedSuccessfully = true;
+          } else {
+            console.error(`❌ ERRO CRÍTICO: Falha ao salvar binanceWithdrawalId na operação ${operation._id}. ID retornado: ${result.id}, mas não foi salvo no banco.`);
+            // Tentar novamente com updateOne direto
+            const retryResult = await db.collection('operations').updateOne(
+              { _id: operation._id },
+              { $set: { binanceWithdrawalId: result.id } }
+            );
+            if (retryResult.modifiedCount > 0) {
+              console.log(`✅ Retry bem-sucedido: binanceWithdrawalId salvo na operação ${operation._id}`);
+              savedSuccessfully = true;
+            } else {
+              console.error(`❌ ERRO PERSISTENTE: Não foi possível salvar binanceWithdrawalId mesmo após retry para operação ${operation._id}`);
+              results.errors++;
+              results.details.push({
+                operationId: operation._id,
+                status: 'error',
+                error: 'Falha ao salvar binanceWithdrawalId no banco de dados',
+                coin,
+                amount: amountStr
+              });
+              results.processed++;
+              continue; // Pula para próxima operação
+            }
+          }
+          
+          // Só continua processando (txId, etc) se salvou com sucesso
+          if (!savedSuccessfully) {
+            results.processed++;
+            continue;
+          }
 
           // Tentar obter o txId on-chain imediatamente
           try {
