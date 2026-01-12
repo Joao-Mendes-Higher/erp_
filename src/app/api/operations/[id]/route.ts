@@ -29,18 +29,29 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
     const { id } = await params; // Aguarda params
     const _id = new ObjectId(id);
 
+    // IMPORTANTE: Buscar a operação ORIGINAL antes de atualizar
+    // Isso é crítico para evitar processar saque novamente em operações já processadas
+    const original = await db.collection('operations').findOne({ _id });
+    if (!original) {
+      return NextResponse.json({ message: 'Operação não encontrada' }, { status: 404 });
+    }
+
+    // Verificar se a operação original já foi processada (tem binanceWithdrawalId)
+    const wasAlreadyProcessed = original.binanceWithdrawalId && original.binanceWithdrawalId !== '';
+
     if (body.date) {
       body.date = new Date(body.date);
     }
 
     await db.collection('operations').updateOne({ _id }, { $set: body });
 
-    // Lógica de disparo de saque Binance para TODAS as operações concluídas com cripto
+    // Lógica de disparo de saque Binance para operações concluídas com cripto
     // Regras:
     // - status === 'Concluída'
-    // - currency ∈ { 'USDT', 'BTC', 'TRX' }
+    // - currency ∈ { 'USDT', 'BTC', 'TRX', 'USDC', 'ETH' }
     // - Existem valor e endereço de carteira do cliente
     // - NÃO tem binanceWithdrawalId (não foi processado ainda)
+    // - CRÍTICO: A operação original NÃO deve ter sido processada anteriormente
     
     // Busca a operação atualizada para verificar se precisa de saque
     const updated = await db.collection('operations').findOne({ _id });
@@ -57,6 +68,14 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
     
     const withdrawFlagRaw = getEnv('BINANCE_WITHDRAW_ENABLED');
     const IS_WITHDRAW_ENABLED = getBooleanEnv('BINANCE_WITHDRAW_ENABLED');
+    
+    // PROTEÇÃO CRÍTICA: Se a operação original já foi processada, NUNCA processar saque novamente
+    // Mesmo que a atualização remova o binanceWithdrawalId ou mude outros campos
+    if (wasAlreadyProcessed) {
+      console.log(`⛔ Operação ${id} já foi processada anteriormente (binanceWithdrawalId: ${original.binanceWithdrawalId}). Editando apenas informações, sem processar saque novamente.`);
+      return NextResponse.json({ ok: true });
+    }
+    
     if (updated?.status === 'Concluída' && IS_WITHDRAW_ENABLED) {
       console.log(`✅ Status "Concluída" detectado para operação ${id}`);
       
