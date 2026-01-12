@@ -53,6 +53,15 @@ export async function POST(request: Request) {
       body.date = new Date(body.date);
     }
 
+    // Gerar IDs para tracking se não existirem
+    if (!body.clientId && body.cnpj) {
+      const normalizedCnpj = body.cnpj.replace(/\D/g, '');
+      body.clientId = `CLI-${normalizedCnpj}`;
+    }
+    if (!body.transactionId) {
+      body.transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+    }
+
     const db = await getDb();
     
     // Proteção contra duplicação: verificar se existe operação similar nos últimos 2 minutos

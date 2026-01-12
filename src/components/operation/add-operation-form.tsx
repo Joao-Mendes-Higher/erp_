@@ -74,6 +74,13 @@ const detailsSchema = z.object({
   salesperson: z.string().min(1, "O nome do comercial é obrigatório."),
   customerWalletAddress: z.string().optional(),
   customerWalletNetwork: z.string().optional(),
+  paymentReceipts: z
+  .any()
+  .transform(val =>
+    Array.isArray(val)
+      ? val.filter(v => typeof v === 'object')
+      : []
+  )
 });
 
 type DetailsFormData = z.infer<typeof detailsSchema>;
@@ -83,17 +90,6 @@ interface AddOperationFormProps {
   operationToEdit?: Operation | null;
 }
 
-const cambioProviders = [
-  "BS2 70%",
-  "MONEYCORP 70%",
-  "TOPAZIO 70%",
-  "OUROMINAS 70%",
-  "AÇORIANA 70%",
-  "TERRA INVESTIMENTOS 75%",
-  "EFEX 100%",
-  "BRAZA BANK 65%",
-  "OURIBANK 65%",
-];
 const otcIndicators = ["IZI PAY", "PERSONAL", "NTX"];
 
 // Valor mínimo base em USD
@@ -117,6 +113,7 @@ const defaultFormValues = {
   fee: 0,
   customerWalletAddress: '',
   customerWalletNetwork: '',
+  paymentReceipts: [],
 };
 
 
@@ -134,14 +131,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [paymentData, setPaymentData] = useState<{ brlValue: number } | null>(null);
   const [isPaymentConfirmed, setIsPaymentConfirmed] = useState(false);
   
-  // Estados para 2FA
   const [twoFactorSessionId, setTwoFactorSessionId] = useState<string | null>(null);
   const [pendingOperation, setPendingOperation] = useState<Omit<Operation, 'id'> | null>(null);
-  
-  // Proteção contra duplicação: rastrear último tempo de operação salva
-  const [lastOperationTime, setLastOperationTime] = useState<number | null>(null);
 
-  // Estados para cotações em tempo real
   const [exchangeRates, setExchangeRates] = useState<Map<string, ExchangeRate>>(new Map());
   const [isLoadingRates, setIsLoadingRates] = useState(false);
   const [lastRateUpdate, setLastRateUpdate] = useState<Date | null>(null);
@@ -149,9 +141,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   const { toast } = useToast();
 
-  // Funções para cotações
   const fetchExchangeRates = useCallback(async () => {
-    // Evita múltiplas chamadas simultâneas ou chamadas muito frequentes
     if (isLoadingRates) return;
     if (lastRateUpdate && Date.now() - lastRateUpdate.getTime() < 5000) return;
 
@@ -160,7 +150,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       const rates = await exchangeRateService.getAllRates();
 
       if (rates.size === 0) {
-        // Se não conseguir buscar, usa valores fallback
         const fallbackRates = await exchangeRateService.getFallbackRates();
         setExchangeRates(fallbackRates);
         toast({
@@ -186,7 +175,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     }
   }, [isLoadingRates, toast]);
 
-  // Carrega empresas já usadas anteriormente (nome + CNPJ) para autocomplete
   useEffect(() => {
     const loadKnownCompanies = async () => {
       try {
@@ -238,7 +226,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     const rate = exchangeRates.get(currency);
     if (!rate || amount <= 0) return 0;
 
-    // Usa mais precisão para cálculos USD (6 decimais)
     return Math.round((amount * rate.rateToUSD) * 1000000) / 1000000;
   }, [exchangeRates]);
 
@@ -263,17 +250,14 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const watchCompliceConfirmed = form.watch("compliceConfirmed");
   const watchOperationType = form.watch("operationType");
 
-  // Inicialização: carrega valores fallback primeiro, depois tenta buscar cotações reais
   useEffect(() => {
     if (!isInitialized) {
       const initializeRates = async () => {
         try {
-          // Carrega valores fallback imediatamente
           const fallbackRates = await exchangeRateService.getFallbackRates();
           setExchangeRates(fallbackRates);
           setIsInitialized(true);
 
-          // Tenta buscar cotações reais após um pequeno delay
           const timer = setTimeout(() => {
             fetchExchangeRates();
           }, 500);
@@ -281,7 +265,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
           return () => clearTimeout(timer);
         } catch (error) {
           console.error('Erro ao inicializar cotações:', error);
-          // Se falhar, pelo menos marca como inicializado para não travar
           setIsInitialized(true);
         }
       };
@@ -290,14 +273,13 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     }
   }, [isInitialized, fetchExchangeRates]);
 
-  // Atualização automática a cada 15 segundos (reduz carga e respeita visibilidade da aba)
   useEffect(() => {
     if (!isInitialized) return;
 
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       fetchExchangeRates();
-    }, 15000); // 15 segundos
+    }, 15000);
 
     return () => clearInterval(interval);
   }, [isInitialized, fetchExchangeRates]);
@@ -331,11 +313,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         operationType: (normalizedOperationType === 'entrada' || normalizedOperationType === 'saida') ? (normalizedOperationType as 'entrada' | 'saida') : 'entrada',
         compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
         brlValue: operationToEdit.brlValue,
+        paymentReceipts: operationToEdit.paymentReceipts || [],
       });
-      setStep(1); // Para edição, vai direto para o formulário
+      setStep(1);
     } else {
       form.reset(defaultFormValues);
-      // Para novas operações, manter step 0 (tela de pagamento)
       setDetailsData(null);
       setModality(null);
       setOtcType(null);
@@ -345,11 +327,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       setCambioProvider('');
       setPaymentData(null);
       setIsPaymentConfirmed(false);
-      // Não alterar o step aqui, manter o valor inicial (0)
     }
   }, [operationToEdit, form]);
 
-  // Pré-preencher apenas o valor em BRL quando pagamento for confirmado (não força moeda/quantia)
   useEffect(() => {
     if (isPaymentConfirmed && paymentData) {
       form.setValue('brlValue', paymentData.brlValue);
@@ -361,7 +341,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [feesList, setFeesList] = useState<Array<{ name: string; feePercent: number }>>([]);
   const [useCustomBank, setUseCustomBank] = useState(false);
 
-  // Atualizar cotações quando a moeda mudar (com debounce e só USD/EUR)
   useEffect(() => {
     if (!isInitialized || !watchCurrency) return;
     const fiat = ['USD', 'EUR', 'AED', 'GBP', 'CHF', 'CAD', 'CNY', 'MXN', 'CLP'];
@@ -371,9 +350,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   }, [watchCurrency, isInitialized, fetchExchangeRates]);
 
   const [spreadPercentage, setSpreadPercentage] = useState(0);
-  // Exibição formatada do valor da moeda (com milhares/decimais) e foco
   const [currencyValueDisplay, setCurrencyValueDisplay] = useState<string>("");
   const [isCurrencyValueFocused, setIsCurrencyValueFocused] = useState<boolean>(false);
+  const [lastOperationTime, setLastOperationTime] = useState<number | null>(null);
 
   useEffect(() => {
     const loadFees = async () => {
@@ -412,12 +391,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     }
   }, [watchClientRate, watchLevelingRate, watchCurrencyValue, watchOperationType]);
 
-  // Sincroniza exibição quando valor muda externamente (mas NÃO durante digitação)
   useEffect(() => {
     if (isCurrencyValueFocused) return;
     const decimals = (() => {
       if (watchCurrency === 'TRX') return 0;
-      return 8; // Permite até 8 casas decimais para todas as moedas (exceto TRX)
+      return 8;
     })();
     if (typeof watchCurrencyValue === 'number' && isFinite(watchCurrencyValue)) {
       setCurrencyValueDisplay(
@@ -449,6 +427,8 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   };
 
   const handleDetailsSubmit = async (data: DetailsFormData) => {
+    console.log("ERROS:", form.formState.errors);
+    console.log("VALORES:", form.getValues());
     // Se o pagamento foi confirmado, usa apenas o total em BRL como referência
     if (isPaymentConfirmed && paymentData) {
       const finalData = { 
@@ -476,7 +456,37 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     setModality(selectedModality);
     setOtcType(null);
     setCambioProvider('');
-    setStep(3);
+    
+    // Para Câmbio, verificar se já tem banco/corretora selecionado
+    if (selectedModality === 'Câmbio') {
+      if (!detailsData?.bank || detailsData.bank.trim() === '') {
+        toast({
+          variant: "destructive",
+          title: "Banco/Corretora não selecionado",
+          description: "Por favor, selecione um banco/corretora no formulário anterior antes de escolher Câmbio."
+        });
+        setStep(1); // Volta para o formulário
+        return;
+      }
+      
+      // Buscar a taxa (feePercent) da corretora selecionada
+      const selectedFee = feesList.find(f => f.name === detailsData.bank);
+      if (selectedFee && selectedFee.feePercent > 0) {
+        // Usa o feePercent como repasse e finaliza diretamente
+        handleSubmitOperation();
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Taxa não encontrada",
+          description: `Não foi possível encontrar a taxa para ${detailsData.bank}. Verifique se a corretora está cadastrada na aba de Taxas por Banco/Corretora.`
+        });
+        setStep(1); // Volta para o formulário
+        return;
+      }
+    } else {
+      // Para OTC, mantém o comportamento original
+      setStep(3);
+    }
   }
 
   const selectOtcType = (type: 'Nativa Higher' | 'Indicador') => {
@@ -499,11 +509,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     handleSubmitOperation();
   }
 
-  const handleCambioSubmit = (provider: string) => {
-    setCambioProvider(provider);
-    handleSubmitOperation(provider);
-  }
-
   const handleSubmitOperation = async (provider?: string) => {
     if (!detailsData || !modality) return;
     
@@ -524,11 +529,37 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     const finalProvider = provider || cambioProvider;
     let operationRepasse: number | undefined = 0;
     let finalOtcIndicator = '';
+    let feePercentForCambio: number | undefined = undefined; // Para salvar o feePercent original
 
-    if (modality === 'Câmbio' && finalProvider) {
-      const match = finalProvider.match(/(\d+)\s*%/);
-      if (match) {
-        operationRepasse = parseInt(match[1], 10);
+    if (modality === 'Câmbio') {
+      // Para Câmbio, usa a taxa (feePercent) da corretora selecionada no step 1
+      if (detailsData.bank) {
+        const selectedFee = feesList.find(f => f.name === detailsData.bank);
+        if (selectedFee && selectedFee.feePercent > 0) {
+          // feePercent é a taxa da corretora. Para calcular o repasse Higher:
+          // Se <= 40%, então repasse Higher = 100 - feePercent (porque o valor salvo é taxa da corretora)
+          // Se > 40%, então repasse Higher = feePercent (porque o valor salvo já é o repasse Higher)
+          feePercentForCambio = selectedFee.feePercent;
+          operationRepasse = feePercentForCambio <= 40 ? (100 - feePercentForCambio) : feePercentForCambio;
+        } else {
+          // Se não encontrar a taxa, mostra erro e não salva
+          setIsLoading(false);
+          toast({
+            variant: "destructive",
+            title: "Taxa não encontrada",
+            description: `Não foi possível encontrar a taxa para ${detailsData.bank}. Verifique se a corretora está cadastrada na aba de Taxas por Banco/Corretora.`
+          });
+          return;
+        }
+      } else {
+        // Se não tiver banco selecionado, mostra erro e não salva
+        setIsLoading(false);
+        toast({
+          variant: "destructive",
+          title: "Banco/Corretora não selecionado",
+          description: "Por favor, selecione um banco/corretora no formulário antes de finalizar a operação."
+        });
+        return;
       }
     } else if (modality === 'OTC' && otcType === 'Indicador') {
       operationRepasse = otcRate ? parseFloat(otcRate) : 0;
@@ -545,6 +576,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     const operationStatus = 'Concluída';
 
     // Cálculo do modal apenas para operações concluídas
+    // Para Câmbio, usa o repasse calculado (Higher) para os cálculos
     const repassePercent = operationRepasse || 0; // porcentagem
     // Receita Bruta = Spread BRL (já calculado corretamente)
     const lucroBruto = operationStatus === 'Concluída' ? spreadBRL : undefined;
@@ -558,8 +590,18 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       ? (repasseValor - (impostosIOF + pisCofins + reportBc))
       : undefined;
 
+    // Gerar IDs para tracking
+    // clientId: baseado no CNPJ/CPF normalizado (remove caracteres especiais)
+    const normalizedCnpj = detailsData.cnpj.replace(/\D/g, '');
+    const clientId = `CLI-${normalizedCnpj}`;
+    
+    // transactionId: ID único da transação (timestamp + random)
+    const transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+
     const finalOperation: Omit<Operation, 'id'> = {
       ...detailsData,
+      clientId,
+      transactionId,
       brlValue, // Valor em BRL para referência
       spreadPercent: spreadAbsolute, // Agora é spread absoluto
       spreadBRL, // Spread em BRL
@@ -568,11 +610,13 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       otcType,
       otcRate: otcRate ? parseFloat(otcRate) : undefined,
       otcIndicator: finalOtcIndicator,
-      cambioProvider: finalProvider,
+      cambioProvider: modality === 'Câmbio' ? detailsData.bank : finalProvider,
       status: operationStatus,
       customer: detailsData.companyName,
       amount: `US$ ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / R$ ${brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-      repasse: operationRepasse,
+      // Para Câmbio, salva o feePercent original (taxa da corretora) para manter consistência com a lógica de exibição
+      // A lógica de exibição espera feePercent <= 40 para calcular repasse Higher = 100 - feePercent
+      repasse: modality === 'Câmbio' && feePercentForCambio !== undefined ? feePercentForCambio : operationRepasse,
       operationValue: operationStatus === 'Concluída' ? Math.round((detailsData.currencyValue * detailsData.clientRate) * 100) / 100 : undefined,
       receitaBruta: lucroBruto,
       receitaLiquida: receitaLiquida,
@@ -717,7 +761,12 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
       {step === 1 && (
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleDetailsSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(
+            handleDetailsSubmit,
+            (errors) => {
+              console.log("SUBMIT BLOQUEADO POR ERROS:", errors);
+            }
+          )} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <FormField 
                 control={form.control} 
@@ -1154,6 +1203,88 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 </div>
               </div>
             </div>
+            <div className="mt-6">
+              <FormField control={form.control} name="paymentReceipts" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Comprovantes de Pagamento do Cliente</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="file"
+                      multiple
+                      accept="image/*,.pdf"
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []);
+                        if (files.length > 0) {
+                          try {
+                            const formData = new FormData();
+                            files.forEach(file => formData.append('files', file));
+
+                            const response = await fetch('/api/upload', {
+                              method: 'POST',
+                              body: formData,
+                            });
+
+                            if (response.ok) {
+                              const data = await response.json();
+                              const currentFiles = field.value || [];
+                              const normalizedFiles = data.files.map((file: any) => {
+                                if (typeof file === 'string') {
+                                  return {
+                                    url: file,
+                                    name: file.split('/').pop() || 'arquivo',
+                                  };
+                                }
+
+                                return {
+                                  url: file.url,
+                                  name: file.name,
+                                };
+                              });
+
+                              field.onChange([...currentFiles, ...normalizedFiles]);
+                            } else {
+                              toast({
+                                variant: 'destructive',
+                                title: 'Erro no upload',
+                                description: 'Não foi possível fazer upload dos arquivos.',
+                              });
+                            }
+                          } catch (error) {
+                            console.error('Erro no upload:', error);
+                            toast({
+                              variant: 'destructive',
+                              title: 'Erro no upload',
+                              description: 'Erro ao enviar arquivos.',
+                            });
+                          }
+                        }
+                      }}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                  <p className="text-sm text-muted-foreground">
+                    Selecione um ou mais comprovantes de pagamento (imagens ou PDF).
+                  </p>
+                  {field.value && field.value.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      <p className="text-sm font-medium">Comprovantes anexados:</p>
+                      {field.value.map((file, index) => (
+                        <a
+                          key={index}
+                          href={file.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download={file.name}
+                          className="text-sm text-blue-600 hover:underline block"
+                        >
+                          {file.name}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </FormItem>
+              )} />
+            </div>
             <div className="flex justify-end pt-4"><Button type="submit">Próximo</Button></div>
           </form>
         </Form>
@@ -1218,23 +1349,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
           </CardContent></Card>
       )}
 
-      {step === 3 && modality === 'Câmbio' && (
-        <Card><CardHeader>
-          <CardTitle>Repasse Higher por Corretora</CardTitle>
-          <CardDescription>Selecione o percentual de repasse da corretora para a Higher.</CardDescription>
-        </CardHeader><CardContent>
-            <RadioGroup value={cambioProvider} onValueChange={handleCambioSubmit} className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {cambioProviders.map(provider => (
-                <div key={provider}>
-                  <RadioGroupItem value={provider} id={provider} className="peer sr-only" />
-                  <Label htmlFor={provider} className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary font-normal cursor-pointer">
-                    {provider}
-                  </Label>
-                </div>
-              ))}
-            </RadioGroup>
-          </CardContent></Card>
-      )}
 
       {step === 4 && twoFactorSessionId && (
         <TwoFactorAuthForm
