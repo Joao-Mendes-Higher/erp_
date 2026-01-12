@@ -529,13 +529,18 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     const finalProvider = provider || cambioProvider;
     let operationRepasse: number | undefined = 0;
     let finalOtcIndicator = '';
+    let feePercentForCambio: number | undefined = undefined; // Para salvar o feePercent original
 
     if (modality === 'Câmbio') {
       // Para Câmbio, usa a taxa (feePercent) da corretora selecionada no step 1
       if (detailsData.bank) {
         const selectedFee = feesList.find(f => f.name === detailsData.bank);
         if (selectedFee && selectedFee.feePercent > 0) {
-          operationRepasse = selectedFee.feePercent;
+          // feePercent é a taxa da corretora. Para calcular o repasse Higher:
+          // Se <= 40%, então repasse Higher = 100 - feePercent (porque o valor salvo é taxa da corretora)
+          // Se > 40%, então repasse Higher = feePercent (porque o valor salvo já é o repasse Higher)
+          feePercentForCambio = selectedFee.feePercent;
+          operationRepasse = feePercentForCambio <= 40 ? (100 - feePercentForCambio) : feePercentForCambio;
         } else {
           // Se não encontrar a taxa, mostra erro e não salva
           setIsLoading(false);
@@ -571,6 +576,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     const operationStatus = 'Concluída';
 
     // Cálculo do modal apenas para operações concluídas
+    // Para Câmbio, usa o repasse calculado (Higher) para os cálculos
     const repassePercent = operationRepasse || 0; // porcentagem
     // Receita Bruta = Spread BRL (já calculado corretamente)
     const lucroBruto = operationStatus === 'Concluída' ? spreadBRL : undefined;
@@ -608,7 +614,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       status: operationStatus,
       customer: detailsData.companyName,
       amount: `US$ ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / R$ ${brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-      repasse: operationRepasse,
+      // Para Câmbio, salva o feePercent original (taxa da corretora) para manter consistência com a lógica de exibição
+      // A lógica de exibição espera feePercent <= 40 para calcular repasse Higher = 100 - feePercent
+      repasse: modality === 'Câmbio' && feePercentForCambio !== undefined ? feePercentForCambio : operationRepasse,
       operationValue: operationStatus === 'Concluída' ? Math.round((detailsData.currencyValue * detailsData.clientRate) * 100) / 100 : undefined,
       receitaBruta: lucroBruto,
       receitaLiquida: receitaLiquida,
