@@ -90,17 +90,6 @@ interface AddOperationFormProps {
   operationToEdit?: Operation | null;
 }
 
-const cambioProviders = [
-  "BS2 70%",
-  "MONEYCORP 70%",
-  "TOPAZIO 70%",
-  "OUROMINAS 70%",
-  "AÇORIANA 70%",
-  "TERRA INVESTIMENTOS 75%",
-  "EFEX 100%",
-  "BRAZA BANK 65%",
-  "OURIBANK 65%",
-];
 const otcIndicators = ["IZI PAY", "PERSONAL", "NTX"];
 
 // Valor mínimo base em USD
@@ -467,7 +456,37 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     setModality(selectedModality);
     setOtcType(null);
     setCambioProvider('');
-    setStep(3);
+    
+    // Para Câmbio, verificar se já tem banco/corretora selecionado
+    if (selectedModality === 'Câmbio') {
+      if (!detailsData?.bank || detailsData.bank.trim() === '') {
+        toast({
+          variant: "destructive",
+          title: "Banco/Corretora não selecionado",
+          description: "Por favor, selecione um banco/corretora no formulário anterior antes de escolher Câmbio."
+        });
+        setStep(1); // Volta para o formulário
+        return;
+      }
+      
+      // Buscar a taxa (feePercent) da corretora selecionada
+      const selectedFee = feesList.find(f => f.name === detailsData.bank);
+      if (selectedFee && selectedFee.feePercent > 0) {
+        // Usa o feePercent como repasse e finaliza diretamente
+        handleSubmitOperation();
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Taxa não encontrada",
+          description: `Não foi possível encontrar a taxa para ${detailsData.bank}. Verifique se a corretora está cadastrada na aba de Taxas por Banco/Corretora.`
+        });
+        setStep(1); // Volta para o formulário
+        return;
+      }
+    } else {
+      // Para OTC, mantém o comportamento original
+      setStep(3);
+    }
   }
 
   const selectOtcType = (type: 'Nativa Higher' | 'Indicador') => {
@@ -488,11 +507,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       return;
     }
     handleSubmitOperation();
-  }
-
-  const handleCambioSubmit = (provider: string) => {
-    setCambioProvider(provider);
-    handleSubmitOperation(provider);
   }
 
   const handleSubmitOperation = async (provider?: string) => {
@@ -516,10 +530,31 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     let operationRepasse: number | undefined = 0;
     let finalOtcIndicator = '';
 
-    if (modality === 'Câmbio' && finalProvider) {
-      const match = finalProvider.match(/(\d+)\s*%/);
-      if (match) {
-        operationRepasse = parseInt(match[1], 10);
+    if (modality === 'Câmbio') {
+      // Para Câmbio, usa a taxa (feePercent) da corretora selecionada no step 1
+      if (detailsData.bank) {
+        const selectedFee = feesList.find(f => f.name === detailsData.bank);
+        if (selectedFee && selectedFee.feePercent > 0) {
+          operationRepasse = selectedFee.feePercent;
+        } else {
+          // Se não encontrar a taxa, mostra erro e não salva
+          setIsLoading(false);
+          toast({
+            variant: "destructive",
+            title: "Taxa não encontrada",
+            description: `Não foi possível encontrar a taxa para ${detailsData.bank}. Verifique se a corretora está cadastrada na aba de Taxas por Banco/Corretora.`
+          });
+          return;
+        }
+      } else {
+        // Se não tiver banco selecionado, mostra erro e não salva
+        setIsLoading(false);
+        toast({
+          variant: "destructive",
+          title: "Banco/Corretora não selecionado",
+          description: "Por favor, selecione um banco/corretora no formulário antes de finalizar a operação."
+        });
+        return;
       }
     } else if (modality === 'OTC' && otcType === 'Indicador') {
       operationRepasse = otcRate ? parseFloat(otcRate) : 0;
@@ -569,7 +604,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       otcType,
       otcRate: otcRate ? parseFloat(otcRate) : undefined,
       otcIndicator: finalOtcIndicator,
-      cambioProvider: finalProvider,
+      cambioProvider: modality === 'Câmbio' ? detailsData.bank : finalProvider,
       status: operationStatus,
       customer: detailsData.companyName,
       amount: `US$ ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / R$ ${brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
@@ -1306,23 +1341,6 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
           </CardContent></Card>
       )}
 
-      {step === 3 && modality === 'Câmbio' && (
-        <Card><CardHeader>
-          <CardTitle>Repasse Higher por Corretora</CardTitle>
-          <CardDescription>Selecione o percentual de repasse da corretora para a Higher.</CardDescription>
-        </CardHeader><CardContent>
-            <RadioGroup value={cambioProvider} onValueChange={handleCambioSubmit} className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {cambioProviders.map(provider => (
-                <div key={provider}>
-                  <RadioGroupItem value={provider} id={provider} className="peer sr-only" />
-                  <Label htmlFor={provider} className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary font-normal cursor-pointer">
-                    {provider}
-                  </Label>
-                </div>
-              ))}
-            </RadioGroup>
-          </CardContent></Card>
-      )}
 
       {step === 4 && twoFactorSessionId && (
         <TwoFactorAuthForm
