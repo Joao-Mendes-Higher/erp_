@@ -604,15 +604,15 @@ export default function FinanceDashboard() {
           title="Total de Taxas / Tarifas Pagas"
           value={isLoading ? "---" : metrics.totalTaxasPagas.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
           icon={Receipt}
-          backgroundColor="bg-gradient-to-br from-red-50 to-red-100/50"
-          iconColor="text-red-600"
+          backgroundColor="bg-gradient-to-br from-red-100 to-red-200"
+          iconColor="text-red-700"
         />
         <MetricCard
           title="Total de Receita Líquida"
           value={isLoading ? "---" : metrics.totalReceitaLiquida.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
           icon={Receipt}
-          backgroundColor="bg-gradient-to-br from-green-50 to-green-100/50"
-          iconColor="text-green-600"
+          backgroundColor="bg-gradient-to-br from-green-100 to-green-200"
+          iconColor="text-green-700"
         />
       </div>
 

@@ -26,14 +26,14 @@ export default function MetricCard({ title, value, change, icon: Icon, changeTyp
     
     if (iconColor.includes("green")) {
       return {
-        bg: "bg-green-600/10",
+        bg: "bg-green-600/20",
         text: iconColor
       };
     }
     
     if (iconColor.includes("red")) {
       return {
-        bg: "bg-red-600/10",
+        bg: "bg-red-600/20",
         text: iconColor
       };
     }
