@@ -70,7 +70,7 @@ export default function DashboardHeader({ sectorName }: DashboardHeaderProps) {
         </h1>
       </div>
       <div className="flex items-center gap-2">
-        <Link href="/admin/login">
+        <Link href={sector === 'comercial' ? '/comercial/carteira' : '/admin/spreads'}>
           <Button variant="ghost" size="icon" className="rounded-full">
               <UserCircle className="h-6 w-6" />
               <span className="sr-only">Perfil do usuário</span>

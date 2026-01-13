@@ -48,6 +48,8 @@ export default function CommercialDashboard() {
   const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>(null);
   const [clientEstimates, setClientEstimates] = useState<Record<string, string>>({});
+  const [clientSalespersons, setClientSalespersons] = useState<Record<string, string>>({});
+  const [editingSalesperson, setEditingSalesperson] = useState<string | null>(null);
   const [selectedClient, setSelectedClient] = useState<string | null>(null);
   const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   const [dateRange, setDateRange] = useState(() => {
@@ -267,6 +269,43 @@ export default function CommercialDashboard() {
     setEstimateMode("edit");
   };
 
+  // Carregar comerciais quando os clientes mudam
+  useEffect(() => {
+    const loadSalespersons = async () => {
+      const clients = clientAggregations.map((c) => c.client);
+      
+      const salespersonsMap: Record<string, string> = {};
+      
+      await Promise.all(
+        clients.map(async (clientName) => {
+          try {
+            const res = await fetch(`/api/client-salesperson?clientName=${encodeURIComponent(clientName)}`);
+            const data = await res.json();
+            if (data.ok && data.salesperson) {
+              salespersonsMap[clientName] = data.salesperson;
+            }
+          } catch (error) {
+            console.error(`Erro ao carregar comercial para ${clientName}:`, error);
+          }
+        })
+      );
+      
+      setClientSalespersons((prev) => {
+        const updated = { ...prev };
+        Object.keys(salespersonsMap).forEach((key) => {
+          if (salespersonsMap[key]) {
+            updated[key] = salespersonsMap[key];
+          }
+        });
+        return updated;
+      });
+    };
+
+    if (clientAggregations.length > 0) {
+      loadSalespersons();
+    }
+  }, [clientAggregations]);
+
   // Carregar estimativa salva quando o modal abre ou quando cliente muda
   useEffect(() => {
     if (!selectedClient || !isDetailDialogOpen) return;
@@ -295,6 +334,28 @@ export default function CommercialDashboard() {
 
     loadEstimate();
   }, [selectedClient, isDetailDialogOpen]);
+
+  const handleSalespersonSave = async (clientName: string, salesperson: string) => {
+    try {
+      await fetch("/api/client-salesperson", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientName, salesperson }),
+      });
+      setClientSalespersons((prev) => ({
+        ...prev,
+        [clientName]: salesperson,
+      }));
+      setEditingSalesperson(null);
+    } catch (error) {
+      console.error("Erro ao salvar comercial:", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao salvar comercial",
+        description: "Não foi possível salvar o comercial responsável.",
+      });
+    }
+  };
 
   const totalVolume = useMemo(() => {
     return filteredOperations.reduce((acc, op) => acc + computeVolume(op), 0);
@@ -499,6 +560,7 @@ export default function CommercialDashboard() {
                         {getSortIcon("count")}
                       </Button>
                     </TableHead>
+                    <TableHead>Comercial</TableHead>
                     <TableHead className="text-right">Detalhado</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -520,6 +582,39 @@ export default function CommercialDashboard() {
                           })}
                         </TableCell>
                         <TableCell className="text-right">{monthStats.monthCount}</TableCell>
+                        <TableCell>
+                          {editingSalesperson === client.client ? (
+                            <Input
+                              value={clientSalespersons[client.client] || ""}
+                              onChange={(e) =>
+                                setClientSalespersons((prev) => ({
+                                  ...prev,
+                                  [client.client]: e.target.value,
+                                }))
+                              }
+                              onBlur={() => handleSalespersonSave(client.client, clientSalespersons[client.client] || "")}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  handleSalespersonSave(client.client, clientSalespersons[client.client] || "");
+                                } else if (e.key === "Escape") {
+                                  setEditingSalesperson(null);
+                                }
+                              }}
+                              autoFocus
+                              className="h-8 w-full"
+                              placeholder="Digite o comercial..."
+                            />
+                          ) : (
+                            <div
+                              onDoubleClick={() => setEditingSalesperson(client.client)}
+                              className="cursor-pointer px-2 py-1 rounded hover:bg-muted min-h-[32px] flex items-center"
+                            >
+                              {clientSalespersons[client.client] || (
+                                <span className="text-muted-foreground text-sm">Clique duas vezes para editar</span>
+                              )}
+                            </div>
+                          )}
+                        </TableCell>
                         <TableCell className="text-right">
                           <Button
                             variant="outline"
