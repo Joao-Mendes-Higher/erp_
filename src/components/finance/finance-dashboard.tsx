@@ -591,7 +591,7 @@ export default function FinanceDashboard() {
       {/* Cards de Métricas */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
         <MetricCard
-          title="Total de Operações (Moeda Estrangeira e Cripto)"
+          title="Total de Operações"
           value={isLoading ? "---" : metrics.totalValorForeignCrypto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
           icon={Coins}
         />
@@ -601,14 +601,18 @@ export default function FinanceDashboard() {
           icon={TrendingUp}
         />
         <MetricCard
-          title="Total de Receita Líquida"
-          value={isLoading ? "---" : metrics.totalReceitaLiquida.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-          icon={Receipt}
-        />
-        <MetricCard
           title="Total de Taxas / Tarifas Pagas"
           value={isLoading ? "---" : metrics.totalTaxasPagas.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
           icon={Receipt}
+          backgroundColor="bg-gradient-to-br from-red-50 to-red-100/50"
+          iconColor="text-red-600"
+        />
+        <MetricCard
+          title="Total de Receita Líquida"
+          value={isLoading ? "---" : metrics.totalReceitaLiquida.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+          icon={Receipt}
+          backgroundColor="bg-gradient-to-br from-green-50 to-green-100/50"
+          iconColor="text-green-600"
         />
       </div>
 
