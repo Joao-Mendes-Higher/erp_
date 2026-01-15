@@ -103,17 +103,41 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
 
   useEffect(() => {
     if (watchReceitaBruta >= 0 && watchRepasse >= 0) {
-      const repasseValor = watchReceitaBruta * (watchRepasse / 100);
-      const iof = repasseValor * 0.0038;
-      const pisCofins = repasseValor * 0.0465;
-      const reportBc = repasseValor * 0.18;
+      // Para OTC Indicador: o repasse é a % do Indicador sobre Receita Líquida Total
+      // Para outros casos: o repasse é a % da Higher sobre Receita Bruta
+      const isOtcIndicador = operation?.modality === 'OTC' && operation?.otcType === 'Indicador';
+      
+      if (isOtcIndicador) {
+        // Repasse Higher % = 100% - % Indicador
+        const repasseHigherPercent = Math.max(0, 100 - watchRepasse);
+        const repasseValor = watchReceitaBruta * (repasseHigherPercent / 100);
+        const iof = repasseValor * 0.0038;
+        const pisCofins = repasseValor * 0.0465;
+        const reportBc = repasseValor * 0.18;
 
-      const newReceitaLiquida = repasseValor - (iof + pisCofins + reportBc + computedPixFeeBRL);
-      setReceitaLiquida(newReceitaLiquida);
+        // Receita Líquida Total (antes da divisão Indicador/Higher)
+        const receitaLiquidaTotal = repasseValor - (iof + pisCofins + reportBc + computedPixFeeBRL);
+        
+        // Repasse Indicador sobre Receita Líquida Total
+        const repasseIndicadorValor = receitaLiquidaTotal * (watchRepasse / 100);
+        
+        // Receita Líquida Final (Higher) = Receita Líquida Total - Repasse Indicador
+        const newReceitaLiquida = receitaLiquidaTotal - repasseIndicadorValor;
+        setReceitaLiquida(newReceitaLiquida);
+      } else {
+        // Para Câmbio e OTC Nativa: cálculo normal
+        const repasseValor = watchReceitaBruta * (watchRepasse / 100);
+        const iof = repasseValor * 0.0038;
+        const pisCofins = repasseValor * 0.0465;
+        const reportBc = repasseValor * 0.18;
+
+        const newReceitaLiquida = repasseValor - (iof + pisCofins + reportBc + computedPixFeeBRL);
+        setReceitaLiquida(newReceitaLiquida);
+      }
     } else {
       setReceitaLiquida(null);
     }
-  }, [watchReceitaBruta, watchRepasse, computedPixFeeBRL]);
+  }, [watchReceitaBruta, watchRepasse, computedPixFeeBRL, operation]);
 
   useEffect(() => {
   if (operation) {
