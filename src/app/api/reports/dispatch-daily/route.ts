@@ -72,14 +72,35 @@ export async function POST(request?: Request) {
       const lucroBruto = op.receitaBruta ?? (spreadBRL !== undefined ? spreadBRL : (operationValue * spreadPercent));
 
       const repasse = op.repasse ?? 0;
-      const repasseHigherPercent = op.modality === 'Câmbio' ? (repasse <= 40 ? Math.max(0, 100 - repasse) : repasse) : repasse;
+      // Para OTC Indicador: o repasse salvo é a % do Indicador, então Higher = 100 - repasse
+      let repasseHigherPercent = 0;
+      if (op.modality === 'Câmbio') {
+        repasseHigherPercent = repasse <= 40 ? Math.max(0, 100 - repasse) : repasse;
+      } else if (op.modality === 'OTC' && op.otcType === 'Indicador') {
+        repasseHigherPercent = Math.max(0, 100 - repasse);
+      } else {
+        repasseHigherPercent = repasse;
+      }
       const repasseValor = (lucroBruto || 0) * (repasseHigherPercent / 100);
       const impostosIOF = repasseValor * 0.0038;
       const corretoraPercent = Math.max(0, 100 - repasseHigherPercent);
       const corretoraValor = (lucroBruto || 0) * (corretoraPercent / 100);
       const pisCofins = repasseValor * 0.0465;
       const reportBc = repasseValor * 0.18;
-      const receitaLiquida = op.receitaLiquida ?? (repasseValor - (impostosIOF + pisCofins + reportBc));
+      
+      // Receita Líquida Total (antes da divisão Indicador/Higher)
+      const receitaLiquidaTotal = op.receitaLiquida ?? (repasseValor - (impostosIOF + pisCofins + reportBc));
+      
+      // Para OTC Indicador: calcular repasse do Indicador sobre Receita Líquida Total
+      let repasseIndicadorPercent = 0;
+      let repasseIndicadorValor = 0;
+      let receitaLiquidaFinal = receitaLiquidaTotal;
+      
+      if (op.modality === 'OTC' && op.otcType === 'Indicador') {
+        repasseIndicadorPercent = repasse;
+        repasseIndicadorValor = receitaLiquidaTotal * (repasseIndicadorPercent / 100);
+        receitaLiquidaFinal = receitaLiquidaTotal - repasseIndicadorValor; // Restante para Higher
+      }
 
       const provider = op.modality === 'Câmbio' ? (op.cambioProvider || '') : (op.otcType === 'Indicador' ? (op.otcIndicator || '') : 'Higher');
 
@@ -97,6 +118,8 @@ export async function POST(request?: Request) {
         spreadBRL: Number(op.spreadBRL) || 0,
         provider,
         operationValue: Number(operationValue) || 0,
+        repasseIndicadorPercent: Number(repasseIndicadorPercent) || 0,
+        repasseIndicadorValor: Number(repasseIndicadorValor) || 0,
         lucroBruto: Number(lucroBruto) || 0,
         corretoraPercent: Number(corretoraPercent) || 0,
         corretoraValor: Number(corretoraValor) || 0,
@@ -106,7 +129,7 @@ export async function POST(request?: Request) {
         pisCofins: Number(pisCofins) || 0,
         repasseValor: Number(repasseValor) || 0,
         reportBc: Number(reportBc) || 0,
-        receitaLiquida: Number(receitaLiquida) || 0,
+        receitaLiquida: Number(receitaLiquidaFinal) || 0,
       };
     });
 
