@@ -783,18 +783,12 @@ export default function FinanceDashboard() {
                             </div>
                             <div>
                               <p className="text-sm text-muted-foreground">Receita Líquida {op.modality === 'OTC' && op.otcType === 'Indicador' ? '(Higher)' : ''}</p>
-                              <p className="font-semibold text-lg text-green-600">{(receitaLiquidaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                              <p className="font-semibold text-lg text-green-600">{(receitaLiquidaTotalCalc ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                               <div className="mt-3 pt-3 border-t">
                                 <p className="text-xs text-muted-foreground">Total de Impostos:</p>
                                 <p className="text-xs font-semibold">{((impostosIOF ?? 0) + (pisCofins ?? 0) + (reportBc ?? 0) + (pixFeeBRL ?? 0)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                                 <p className="text-xs text-muted-foreground mt-2">Cálculo:</p>
                                 <p className="text-xs">Repasse - (IOF + PIS/COFINS + Report BC + PIX)</p>
-                                {op.modality === 'OTC' && op.otcType === 'Indicador' && (
-                                  <>
-                                    <p className="text-xs text-muted-foreground mt-2">Receita Líquida Total:</p>
-                                    <p className="text-xs font-semibold">{(receitaLiquidaTotalCalc ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
-                                  </>
-                                )}
                               </div>
                             </div>
                           </div>
