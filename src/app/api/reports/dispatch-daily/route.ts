@@ -188,7 +188,7 @@ export async function POST(request?: Request) {
 
     const filename = `relatorio-${start.toISOString().slice(0,10)}.csv`;
     const base64 = Buffer.from(csv, 'utf-8').toString('base64');
-    const subject = `Relatório CSV - Diário (${start.toLocaleDateString('pt-BR')})`;
+    const subject = `Relatório Higher CSV - Diário (${start.toLocaleDateString('pt-BR')})`;
 
     console.log(`[DispatchDaily] Enviando e-mail para ${toEmail} com ${rows.length} operações`);
     

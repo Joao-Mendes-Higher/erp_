@@ -104,14 +104,14 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
           date: { $gte: twoMinutesAgo }
         });
 
-        if (existingProcessed) {
-          console.log(`⚠️ Operação similar já foi processada com saque Binance. Cancelando processamento para ${id}:`, {
-            existingId: existingProcessed._id.toString(),
-            existingBinanceId: existingProcessed.binanceWithdrawalId
-          });
+        //if (existingProcessed) {
+          //console.log(`⚠️ Operação similar já foi processada com saque Binance. Cancelando processamento para ${id}:`, {
+            //existingId: existingProcessed._id.toString(),
+            //existingBinanceId: existingProcessed.binanceWithdrawalId
+          //});
           // Não processa o saque, mas mantém a atualização da operação
-          return NextResponse.json({ ok: true });
-        }
+          //return NextResponse.json({ ok: true });
+        //}
 
         // LOCK ATÔMICO: Usar findOneAndUpdate para garantir que apenas uma operação processe o saque
         // Isso previne race conditions onde duas atualizações tentam processar simultaneamente
@@ -130,10 +130,10 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
         );
 
         // Se não conseguiu fazer o lock (já foi processado por outra thread), não processa
-        if (!lockResult) {
-          console.log(`⚠️ Operação ${id} já está sendo processada ou já foi processada. Pulando saque Binance.`);
-          return NextResponse.json({ ok: true });
-        }
+        //if (!lockResult) {
+          //console.log(`⚠️ Operação ${id} já está sendo processada ou já foi processada. Pulando saque Binance.`);
+          //return NextResponse.json({ ok: true });
+        //}
 
         console.log(`✅ TODAS as condições atendidas para saque Binance na operação ${id}`);
         
