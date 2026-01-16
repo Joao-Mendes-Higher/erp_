@@ -130,10 +130,10 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
         );
 
         // Se não conseguiu fazer o lock (já foi processado por outra thread), não processa
-        //if (!lockResult) {
-          //console.log(`⚠️ Operação ${id} já está sendo processada ou já foi processada. Pulando saque Binance.`);
-          //return NextResponse.json({ ok: true });
-        //}
+        if (!lockResult) {
+          console.log(`⚠️ Operação ${id} já está sendo processada ou já foi processada. Pulando saque Binance.`);
+          return NextResponse.json({ ok: true });
+        }
 
         console.log(`✅ TODAS as condições atendidas para saque Binance na operação ${id}`);
         
