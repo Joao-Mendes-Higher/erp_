@@ -331,8 +331,9 @@ export default function FinanceDashboard() {
 
     return {
       id: op.id,
-      date: op.date instanceof Date ? op.date.toISOString() : new Date(op.date).toISOString(),
+      date: formatDate(op.date instanceof Date ? op.date : new Date(op.date), 'dd/MM/yyyy'),
       companyName: op.companyName,
+      cnpj: op.cnpj || '',
       modality: op.modality,
       operationType: op.operationType,
       currency: op.currency,
@@ -423,6 +424,7 @@ export default function FinanceDashboard() {
       // id: 'ID', // removido
       date: 'Data',
       companyName: 'Empresa',
+      cnpj: 'CNPJ/CPF',
       modality: 'Modalidade',
       operationType: 'Tipo de Operação',
       currency: 'Moeda',
@@ -447,11 +449,11 @@ export default function FinanceDashboard() {
       repasseValor: 'Repasse (R$)',
       reportBc: 'Report BC',
       pixProviderFeeBRL: 'Tarifa PIX Provedora (R$)',
-      receitaLiquida: 'Receita Líquida',
+      receitaLiquidaTotal: 'Receita Líquida',
     };
     const allKeys = Object.keys(rows[0] as Record<string, any>);
     // Remove campos indesejados e coluna duplicada repassePercent
-    const keys = allKeys.filter(k => !['id', 'cambioProvider', 'repassePercent', 'corretoraPercentSource'].includes(k));
+    const keys = allKeys.filter(k => !['id', 'cambioProvider', 'repassePercent', 'corretoraPercentSource', 'receitaLiquida'].includes(k));
     const sep = ';';
     const formatValue = (v: any) => {
       if (v === null || v === undefined) return '';
@@ -467,14 +469,14 @@ export default function FinanceDashboard() {
     const order = (ks: string[]) => {
       const kSet = new Set(ks);
       const desired = [
-        'date','companyName','modality','operationType','currency','currencyValue','brlValue',
+        'date','companyName','cnpj','modality','operationType','currency','currencyValue','brlValue',
         'clientRate','levelingRate','spreadAbsolute','spreadBRL',
         'provider','bank','operationValue','repasseIndicadorPercent','repasseIndicadorValor','lucroBruto',
         'corretoraPercent','corretoraValor',
         'repasseHigherPercent','repasseHigherValor',
         'impostosIOF','pisCofins','reportBc',
         'pixProviderFeeBRL',
-        'receitaLiquida'
+        'receitaLiquidaTotal'
       ];
       return desired.filter(k => kSet.has(k));
     };
@@ -512,6 +514,7 @@ export default function FinanceDashboard() {
       <tr>
         <th>Data</th>
         <th>Empresa</th>
+        <th>CNPJ/CPF</th>
         <th>Moeda</th>
         <th>Valor (Moeda)</th>
         <th>Valor (BRL)</th>
@@ -536,8 +539,9 @@ export default function FinanceDashboard() {
     `;
     const tableRows = rows.map(r => `
       <tr>
-        <td>${new Date(r.date).toLocaleString('pt-BR')}</td>
+        <td>${r.date}</td>
         <td>${toStr(r.companyName)}</td>
+        <td>${toStr(r.cnpj)}</td>
         <td>${toStr(r.currency)}</td>
         <td>${toStr(r.currencyValue)}</td>
         <td>${toBRL(r.brlValue)}</td>
