@@ -8,7 +8,7 @@ function hashPassword(plain: string): string {
   const iterations = 100_000;
   const salt = randomBytes(16).toString("hex");
   const hash = pbkdf2Sync(plain, salt, iterations, 32, "sha256").toString(
-    "hex"
+    "hex",
   );
   return `pbkdf2:${iterations}:${salt}:${hash}`;
 }
@@ -25,7 +25,7 @@ export async function POST() {
       },
       {
         email: "financeiro@higherglobal.com.br",
-        password: "higher@financeiro#2620_",
+        password: "higherGlobal@fnncr#2620_",
         roles: ["financeiro"],
       },
       {
@@ -56,7 +56,7 @@ export async function POST() {
         .updateOne(
           { email: doc.email },
           { $setOnInsert: doc },
-          { upsert: true }
+          { upsert: true },
         );
     }
     return NextResponse.json({ ok: true, created: users.length });
@@ -64,7 +64,7 @@ export async function POST() {
     console.error("POST /api/auth/seed error", error);
     return NextResponse.json(
       { message: "Erro ao criar usuários" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
