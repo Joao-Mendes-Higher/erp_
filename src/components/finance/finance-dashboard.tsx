@@ -557,7 +557,7 @@ export default function FinanceDashboard() {
         <td>${toBRL(r.pisCofins)}</td>
         <td>${toBRL(r.reportBc)}</td>
         <td>${toBRL((r as any).pixProviderFeeBRL ?? 0)}</td>
-        <td>${toBRL(r.receitaLiquida)}</td>
+        <td>${toBRL(r.receitaLiquidaTotal)}</td>
       </tr>
     `).join('');
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"/>${style}</head><body>${header}<table><thead>${tableHead}</thead><tbody>${tableRows}</tbody></table></body></html>`);
