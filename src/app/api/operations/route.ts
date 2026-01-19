@@ -58,24 +58,39 @@ export async function POST(request: Request) {
       const normalizedCnpj = body.cnpj.replace(/\D/g, '');
       body.clientId = `CLI-${normalizedCnpj}`;
     }
+
+    // Verificar se transactionId foi fornecido (para deduplicação precisa)
+    const wasTransactionIdProvided = !!body.transactionId;
+
     if (!body.transactionId) {
       body.transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
     }
 
     const db = await getDb();
     
-    // Proteção contra duplicação: verificar se existe operação similar nos últimos 2 minutos
+    // Proteção contra duplicação: verificar se existe operação similar
     // IMPORTANTE: Só bloqueia se a operação anterior foi processada com sucesso (tem binanceWithdrawalId)
-    // Se a operação anterior não tem binanceWithdrawalId, significa que falhou no registro e pode ser substituída
-    const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
-    const duplicateCheck = await db.collection('operations').findOne({
-      companyName: body.companyName,
-      currency: body.currency,
-      currencyValue: body.currencyValue,
-      customerWalletAddress: body.customerWalletAddress,
-      binanceWithdrawalId: { $exists: true, $ne: '' }, // Só considera duplicação se já foi processada
-      date: { $gte: twoMinutesAgo }
-    });
+    
+    let duplicateCheck;
+    const duplicateWindow = new Date(Date.now() - 30 * 1000); // Janela de 30 segundos para evitar double-clicks
+
+    if (wasTransactionIdProvided) {
+      // Se o cliente enviou um ID, confiamos nele para deduplicação
+      duplicateCheck = await db.collection('operations').findOne({
+        transactionId: body.transactionId,
+        binanceWithdrawalId: { $exists: true, $ne: '' }
+      });
+    } else {
+      // Se não enviou ID, usamos heurística baseada no conteúdo, mas com janela curta (30s)
+      duplicateCheck = await db.collection('operations').findOne({
+        companyName: body.companyName,
+        currency: body.currency,
+        currencyValue: body.currencyValue,
+        customerWalletAddress: body.customerWalletAddress,
+        binanceWithdrawalId: { $exists: true, $ne: '' },
+        date: { $gte: duplicateWindow }
+      });
+    }
     
     if (duplicateCheck) {
       console.log(`⚠️ Tentativa de duplicação detectada para operação:`, {
@@ -123,15 +138,25 @@ export async function POST(request: Request) {
       if (coin && body.currencyValue && body.customerWalletAddress) {
         // PROTEÇÃO CRÍTICA: Verificar se já existe uma operação similar que já foi processada
         // Isso previne que duas operações idênticas sejam criadas e ambas tentem fazer saque
-        const existingProcessed = await db.collection('operations').findOne({
-          _id: { $ne: result.insertedId },
-          companyName: body.companyName,
-          currency: body.currency,
-          currencyValue: body.currencyValue,
-          customerWalletAddress: body.customerWalletAddress,
-          binanceWithdrawalId: { $exists: true, $ne: '' },
-          date: { $gte: twoMinutesAgo }
-        });
+        let existingProcessed;
+        
+        if (wasTransactionIdProvided) {
+          existingProcessed = await db.collection('operations').findOne({
+            _id: { $ne: result.insertedId },
+            transactionId: body.transactionId,
+            binanceWithdrawalId: { $exists: true, $ne: '' }
+          });
+        } else {
+          existingProcessed = await db.collection('operations').findOne({
+            _id: { $ne: result.insertedId },
+            companyName: body.companyName,
+            currency: body.currency,
+            currencyValue: body.currencyValue,
+            customerWalletAddress: body.customerWalletAddress,
+            binanceWithdrawalId: { $exists: true, $ne: '' },
+            date: { $gte: duplicateWindow }
+          });
+        }
 
         if (existingProcessed) {
           console.log(`⚠️ Operação similar já foi processada com saque Binance. Cancelando processamento para ${result.insertedId}:`, {
