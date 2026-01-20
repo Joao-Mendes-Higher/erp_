@@ -570,25 +570,54 @@ export default function FinanceDashboard() {
   };
 
   const handleExportIN1888 = () => {
-    const rows = buildAllModalData();
-    if (rows.length === 0) return;
+    // Filtrar apenas operações OTC
+    const rows = buildAllModalData().filter(r => r.modality === 'OTC');
+    if (rows.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "Nenhuma operação OTC encontrada",
+        description: "Não há operações OTC concluídas para exportar.",
+      });
+      return;
+    }
 
-    const data = rows.map(r => ({
-      'Data': r.date,
-      'Empresa': r.companyName,
-      'CNPJ/CPF': r.cnpj,
-      'Tipo de Operação': r.operationType,
-      'Banco/Corretora': r.bank,
-      'Fluxo': r.flow,
-      'Moeda': r.currency,
-      'Taxa Cliente': r.clientRate,
-      'Taxa Nivela': r.levelingRate,
-      'Spread (BRL)': r.spreadBRL,
-      'Valor (Moeda)': r.currencyValue,
-      'Valor (BRL)': r.brlValue,
-      'Saida': (r.brlValue || 0) - (r.spreadBRL || 0),
-      'Receita Liquida': r.receitaLiquidaTotal
-    }));
+    const getTipoNI = (doc: string): number => {
+      const cleanDoc = doc.replace(/\D/g, '');
+      if (cleanDoc.length === 11) return 1; // CPF
+      if (cleanDoc.length === 14) return 2; // CNPJ
+      return 3; // Estrangeiro
+    };
+
+    const getOperationCode = (type: string): string => 'I';
+
+    const getRegistro = (type: string): string => {
+      // entrada = compra = 0110
+      // saida = venda = 0120
+      return type === 'entrada' ? '0110' : '0120';
+    };
+
+    const data = rows.map(r => {
+      const doc = r.cnpj || '';
+      return {
+        'Data': r.date,
+        'Empresa': r.companyName,
+        'CNPJ/CPF': doc,
+        'Tipo de NI': getTipoNI(doc),
+        'Registro': getRegistro(r.operationType),
+        'Código da Operação': getOperationCode(r.operationType),
+        'País': 'BR',
+        'Tipo de Operação Original': r.operationType,
+        'Banco/Corretora': r.bank,
+        'Fluxo': r.flow,
+        'Moeda': r.currency,
+        'Taxa Cliente': r.clientRate,
+        'Taxa Nivela': r.levelingRate,
+        'Spread (BRL)': r.spreadBRL,
+        'Valor (Moeda)': r.currencyValue,
+        'Saida': (r.brlValue || 0) - (r.spreadBRL || 0),
+        'Receita Liquida': r.receitaLiquidaTotal
+      };
+    });
 
     const worksheet = XLSX.utils.json_to_sheet(data);
     const workbook = XLSX.utils.book_new();
