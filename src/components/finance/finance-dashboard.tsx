@@ -22,6 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getOperations, updateOperation } from '@/services/operationService';
 import MetricCard from '@/components/metric-card';
 import { ModalCalculator } from '@/components/finance/modal-calculator';
+import * as XLSX from 'xlsx';
 
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
@@ -336,6 +337,7 @@ export default function FinanceDashboard() {
       cnpj: op.cnpj || '',
       modality: op.modality,
       operationType: op.operationType,
+      flow: op.flow,
       currency: op.currency,
       currencyValue: round(op.currencyValue, 6),
       brlValue: round(op.brlValue, 2),
@@ -440,7 +442,6 @@ export default function FinanceDashboard() {
       repasseHigherValor: 'Repasse Higher (R$)',
       corretoraPercent: '% Taxa Corretora',
       corretoraValor: 'Taxa Corretora (R$)',
-      operationValue: 'Valor da Operação',
       repasseIndicadorPercent: '% Repasse Indicador',
       repasseIndicadorValor: 'Repasse Indicador (R$)',
       lucroBruto: 'Receita Bruta',
@@ -471,8 +472,8 @@ export default function FinanceDashboard() {
       const desired = [
         'date','companyName','cnpj','modality','operationType','currency','currencyValue','brlValue',
         'clientRate','levelingRate','spreadAbsolute','spreadBRL',
-        'provider','bank','operationValue','repasseIndicadorPercent','repasseIndicadorValor','lucroBruto',
-        'corretoraPercent','corretoraValor',
+          'provider','bank','repasseIndicadorPercent','repasseIndicadorValor','lucroBruto',
+          'corretoraPercent','corretoraValor',
         'repasseHigherPercent','repasseHigherValor',
         'impostosIOF','pisCofins','reportBc',
         'pixProviderFeeBRL',
@@ -522,7 +523,6 @@ export default function FinanceDashboard() {
         <th>Spread (BRL)</th>
         <th>Provedor</th>
         <th>Banco/Corretora</th>
-        <th>Valor da Operação</th>
         <th>% Repasse Indicador</th>
         <th>Repasse Indicador (R$)</th>
         <th>Receita Bruta</th>
@@ -549,9 +549,8 @@ export default function FinanceDashboard() {
         <td>${toBRL(r.spreadBRL)}</td>
         <td>${toStr(r.provider)}</td>
         <td>${toStr(r.bank)}</td>
-        <td>${toBRL(r.operationValue)}</td>
-        <td>${toStr((r as any).repasseIndicadorPercent ?? '')}${(r as any).repasseIndicadorPercent != null ? '%' : ''}</td>
-        <td>${toBRL((r as any).repasseIndicadorValor ?? 0)}</td>
+        <td>${toStr(r.repasseIndicadorPercent)}%</td>
+        <td>${toBRL(r.repasseIndicadorValor)}</td>
         <td>${toBRL(r.lucroBruto)}</td>
         <td>${toStr(r.corretoraPercent ?? (r.repasseHigherPercent != null ? (100 - r.repasseHigherPercent) : ''))}%</td>
         <td>${toBRL(r.corretoraValor ?? 0)}</td>
@@ -568,6 +567,34 @@ export default function FinanceDashboard() {
     w.document.close();
     w.focus();
     w.print();
+  };
+
+  const handleExportIN1888 = () => {
+    const rows = buildAllModalData();
+    if (rows.length === 0) return;
+
+    const data = rows.map(r => ({
+      'Data': r.date,
+      'Empresa': r.companyName,
+      'CNPJ/CPF': r.cnpj,
+      'Tipo de Operação': r.operationType,
+      'Banco/Corretora': r.bank,
+      'Fluxo': r.flow,
+      'Moeda': r.currency,
+      'Taxa Cliente': r.clientRate,
+      'Taxa Nivela': r.levelingRate,
+      'Spread (BRL)': r.spreadBRL,
+      'Valor (Moeda)': r.currencyValue,
+      'Valor (BRL)': r.brlValue,
+      'Saida': (r.brlValue || 0) - (r.spreadBRL || 0),
+      'Receita Liquida': r.receitaLiquidaTotal
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "IN1888");
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+    XLSX.writeFile(workbook, `in1888-export-${ts}.xlsx`);
   };
 
   const pendingOperations = filteredOperations.filter(op => op.status === 'Concluída');
@@ -640,6 +667,7 @@ export default function FinanceDashboard() {
               <CardDescription>Operações recebidas do setor Operacional aguardando processamento.</CardDescription>
             </div>
             <div className="flex gap-2">
+              <Button variant="secondary" size="sm" onClick={handleExportIN1888}>Exportar IN1888</Button>
               <Button variant="secondary" size="sm" onClick={handleExportAllJson}>Exportar JSON</Button>
               <Button variant="secondary" size="sm" onClick={handleExportAllCsv}>Exportar CSV</Button>
               <Button variant="secondary" size="sm" onClick={handleExportAllPdf}>Exportar PDF</Button>
