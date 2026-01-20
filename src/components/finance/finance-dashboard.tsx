@@ -584,7 +584,7 @@ export default function FinanceDashboard() {
     const getTipoNI = (doc: string): number => {
       const cleanDoc = doc.replace(/\D/g, '');
       if (cleanDoc.length === 11) return 1; // CPF
-      if (cleanDoc.length === 14) return 2; // CNPJ
+      if (cleanDoc.length === 14 || cleanDoc.length === 13) return 2; // CNPJ
       return 3; // Estrangeiro
     };
 
@@ -606,7 +606,6 @@ export default function FinanceDashboard() {
         'Registro': getRegistro(r.operationType),
         'Código da Operação': getOperationCode(r.operationType),
         'País': 'BR',
-        'Tipo de Operação Original': r.operationType,
         'Banco/Corretora': r.bank,
         'Fluxo': r.flow,
         'Moeda': r.currency,
@@ -614,7 +613,7 @@ export default function FinanceDashboard() {
         'Taxa Nivela': r.levelingRate,
         'Spread (BRL)': r.spreadBRL,
         'Valor (Moeda)': r.currencyValue,
-        'Saida': (r.brlValue || 0) - (r.spreadBRL || 0),
+        'Valor Operação': (r.brlValue || 0) - (r.spreadBRL || 0),
         'Receita Liquida': r.receitaLiquidaTotal
       };
     });
