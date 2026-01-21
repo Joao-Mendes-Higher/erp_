@@ -570,13 +570,18 @@ export default function FinanceDashboard() {
   };
 
   const handleExportIN1888 = () => {
-    // Filtrar apenas operações OTC
-    const rows = buildAllModalData().filter(r => r.modality === 'OTC');
+    // Filtrar apenas operações com criptomoedas (excluindo BRL, USD, EUR, etc.)
+    // Assumindo que tudo que NÃO for BRL, USD, EUR é cripto.
+    // Ou verificando explicitamente se currency !== 'BRL' e !== 'USD' e !== 'EUR' ...
+    // Ajuste conforme as moedas fiduciárias que o sistema suporta.
+    const fiatCurrencies = ['BRL', 'USD', 'EUR', 'GBP']; 
+    const rows = buildAllModalData().filter(r => !fiatCurrencies.includes(r.currency));
+    
     if (rows.length === 0) {
       toast({
         variant: "destructive",
-        title: "Nenhuma operação OTC encontrada",
-        description: "Não há operações OTC concluídas para exportar.",
+        title: "Nenhuma operação com criptoativos encontrada",
+        description: "Não há operações com criptoativos concluídas para exportar.",
       });
       return;
     }
