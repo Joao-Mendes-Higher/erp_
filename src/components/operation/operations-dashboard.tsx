@@ -272,10 +272,10 @@ export default function OperationsDashboard() {
                   </div>
                   <Dialog open={isFormOpen} onOpenChange={(open) => {
                       if (open === false) {
-                          // Ao tentar fechar, mostrar confirmação
+                          onDialogChange(false);
                           setIsConfirmCloseOpen(true);
                       } else {
-                          onDialogChange(open);
+                          onDialogChange(true);
                       }
                   }}>
                       <DialogTrigger asChild>
@@ -295,7 +295,9 @@ export default function OperationsDashboard() {
                       </DialogContent>
                   </Dialog>
                   
-                  <AlertDialog open={isConfirmCloseOpen} onOpenChange={setIsConfirmCloseOpen}>
+                  <AlertDialog open={isConfirmCloseOpen} onOpenChange={(isOpen) => {
+                      setIsConfirmCloseOpen(isOpen);
+                  }}>
                       <AlertDialogContent>
                           <AlertDialogHeader>
                               <AlertDialogTitle>Tem certeza que deseja sair?</AlertDialogTitle>
@@ -304,7 +306,10 @@ export default function OperationsDashboard() {
                               </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
-                              <AlertDialogCancel onClick={() => setIsConfirmCloseOpen(false)}>Cancelar</AlertDialogCancel>
+                              <AlertDialogCancel onClick={() => {
+                                  setIsConfirmCloseOpen(false);
+                                  onDialogChange(true);
+                              }}>Cancelar</AlertDialogCancel>
                               <AlertDialogAction onClick={() => {
                                   setIsConfirmCloseOpen(false);
                                   onDialogChange(false);

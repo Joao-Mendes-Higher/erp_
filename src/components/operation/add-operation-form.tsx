@@ -98,7 +98,7 @@ const USD_MINIMUM = 1;
 const defaultFormValues = {
   date: new Date(),
   flow: undefined as 'D0' | 'D1' | 'D2' | undefined,
-  time: '',
+  time: format(new Date(), 'HH:mm'),
   companyName: '',
   cnpj: '',
   compliceConfirmed: true,
@@ -138,6 +138,8 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [isLoadingRates, setIsLoadingRates] = useState(false);
   const [lastRateUpdate, setLastRateUpdate] = useState<Date | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [allClients, setAllClients] = useState<any[]>([]);
+  const [clientWallets, setClientWallets] = useState<{ address: string; network: string }[]>([]);
 
   const { toast } = useToast();
 
@@ -249,6 +251,70 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const watchCustomerWalletNetwork = form.watch("customerWalletNetwork");
   const watchCompliceConfirmed = form.watch("compliceConfirmed");
   const watchOperationType = form.watch("operationType");
+  
+  const watchCompanyName = form.watch("companyName");
+  const watchCnpj = form.watch("cnpj");
+
+  useEffect(() => {
+    const fetchClients = async () => {
+      try {
+        const ops = await getOperations();
+        const clientMap = new Map<string, any>();
+        ops.forEach(op => {
+          const name = (op.companyName || op.customer || '').trim();
+          const doc = (op.cnpj || '').trim();
+          const clientId = op.clientId || (doc ? `CLI-${doc.replace(/\D/g, '')}` : '');
+          
+          if (!name) return;
+          
+          const key = clientId || name;
+          
+          if (!clientMap.has(key)) {
+            clientMap.set(key, {
+              userId: key,
+              name: name,
+              doc: doc,
+              tradingName: name,
+              businessName: name
+            });
+          }
+        });
+        setAllClients(Array.from(clientMap.values()));
+      } catch (e) {
+        console.error("Error loading clients", e);
+      }
+    };
+    fetchClients();
+  }, []);
+
+  useEffect(() => {
+    const match = allClients.find(c => {
+       const nameMatch = c.name?.toLowerCase() === (watchCompanyName || '').toLowerCase() || 
+                         c.businessName?.toLowerCase() === (watchCompanyName || '').toLowerCase() ||
+                         c.tradingName?.toLowerCase() === (watchCompanyName || '').toLowerCase();
+       const docMatch = watchCnpj && c.doc ? c.doc.replace(/\D/g, '') === watchCnpj.replace(/\D/g, '') : false;
+       return nameMatch || docMatch;
+    });
+
+    if (match && match.userId) {
+       fetch(`/api/operacional/wallets?clientId=${match.userId}`)
+         .then(res => res.json())
+         .then(data => {
+            setClientWallets(data.wallets || []);
+         })
+         .catch(() => setClientWallets([]));
+    } else {
+       setClientWallets([]);
+    }
+  }, [watchCompanyName, watchCnpj, allClients]);
+
+  useEffect(() => {
+    if (clientWallets.length === 1) {
+        const w = clientWallets[0];
+        form.setValue("customerWalletAddress", w.address);
+        form.setValue("customerWalletNetwork", w.network);
+    }
+  }, [clientWallets, form]);
 
   useEffect(() => {
     if (!isInitialized) {
@@ -998,11 +1064,45 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
             {/* Campos de carteira para operações cripto */}
             {(watchCurrency && ['USDC', 'USDT', 'TRX', 'BTC', 'ETH'].includes(watchCurrency.toUpperCase())) && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 p-4 border rounded-lg bg-muted/30">
+                {clientWallets.length > 1 && (
+                  <div className="col-span-1 md:col-span-2">
+                      <Label>Selecione a Carteira ({clientWallets.length} disponíveis)</Label>
+                      <Select onValueChange={(val) => {
+                          const w = clientWallets.find(w => w.address === val);
+                          if (w) {
+                              form.setValue("customerWalletAddress", w.address);
+                              form.setValue("customerWalletNetwork", w.network);
+                          }
+                      }}>
+                          <SelectTrigger>
+                              <SelectValue placeholder="Selecione a carteira para preencher..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                              {clientWallets.map((w, idx) => (
+                                  <SelectItem key={idx} value={w.address}>
+                                      {w.network} - {w.address}
+                                  </SelectItem>
+                              ))}
+                          </SelectContent>
+                      </Select>
+                  </div>
+                )}
+                
+                {clientWallets.length === 0 && (
+                   <div className="col-span-1 md:col-span-2 text-amber-600 text-sm flex items-center gap-2">
+                      <Info className="h-4 w-4" />
+                      <span>
+                        Nenhuma carteira cadastrada para este cliente. 
+                        Acesse a aba "Carteiras e Redes" para adicionar.
+                      </span>
+                   </div>
+                )}
+
                 <FormField control={form.control} name="customerWalletAddress" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Endereço da Carteira do Cliente</FormLabel>
                     <FormControl>
-                      <Input placeholder="Ex: Txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" {...field} />
+                      <Input placeholder="Carteira deve ser selecionada" {...field} readOnly className="bg-muted text-muted-foreground cursor-not-allowed" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1010,20 +1110,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 <FormField control={form.control} name="customerWalletNetwork" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Rede da Carteira</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione a rede" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="TRX">TRX (TRON)</SelectItem>
-                        <SelectItem value="BSC">BSC (Binance Smart Chain)</SelectItem>
-                        <SelectItem value="ETH">ETH (Ethereum)</SelectItem>
-                        <SelectItem value="BTC">BTC (Bitcoin)</SelectItem>
-                        <SelectItem value="ERC20">ERC20</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                       <Input value={field.value} placeholder="Rede" readOnly className="bg-muted text-muted-foreground cursor-not-allowed" />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />

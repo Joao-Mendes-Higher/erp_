@@ -1,10 +1,16 @@
 "use client";
-import { UserCircle, LogOut } from 'lucide-react';
+import { UserCircle, LogOut, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useCallback, useState, useEffect } from 'react';
 import { Logo } from './logo';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface DashboardHeaderProps {
   sectorName: string;
@@ -70,12 +76,40 @@ export default function DashboardHeader({ sectorName }: DashboardHeaderProps) {
         </h1>
       </div>
       <div className="flex items-center gap-2">
-        <Link href={sector === 'comercial' ? '/comercial/carteira' : '/admin/spreads'}>
-          <Button variant="ghost" size="icon" className="rounded-full">
-              <UserCircle className="h-6 w-6" />
-              <span className="sr-only">Perfil do usuário</span>
-          </Button>
-        </Link>
+        <TooltipProvider>
+          {sector === 'operacional' && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link href="/operacional/wallets">
+                  <Button variant="ghost" size="icon" className="rounded-full">
+                    <Wallet className="h-6 w-6" />
+                    <span className="sr-only">Carteiras e Redes</span>
+                  </Button>
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Carteiras e Redes</p>
+              </TooltipContent>
+            </Tooltip>
+          )}
+
+          {sector !== 'financeiro' && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link href={sector === 'comercial' ? '/comercial/carteira' : '/admin/spreads'}>
+                  <Button variant="ghost" size="icon" className="rounded-full">
+                      <UserCircle className="h-6 w-6" />
+                      <span className="sr-only">{sector === 'comercial' ? 'Carteira' : 'Taxas Banco/Corretoras'}</span>
+                  </Button>
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{sector === 'comercial' ? 'Carteira' : 'Taxas Banco/Corretoras'}</p>
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </TooltipProvider>
+
         <Button variant="outline" onClick={handleLogout}>
             <LogOut className="mr-2 h-4 w-4"/>
             Sair
