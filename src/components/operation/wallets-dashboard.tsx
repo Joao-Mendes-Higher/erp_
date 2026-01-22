@@ -29,6 +29,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Plus, Trash2, Wallet } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 
 type WalletType = {
   address: string;
@@ -204,9 +206,18 @@ export default function WalletsDashboard() {
       c.doc?.includes(term)
     );
   });
+    
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center gap-2">
+        <Link href="/operacional/dashboard">
+          <Button variant="ghost" size="sm">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Voltar
+          </Button>
+        </Link>
+      </div>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Carteiras e Redes</h1>
         <p className="text-sm text-muted-foreground">

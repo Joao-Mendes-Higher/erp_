@@ -11,6 +11,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getOperations } from "@/services/operationService";
 import type { Operation } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+
 
 function getLast12Months(): Array<{ value: string; label: string }> {
   const months: Array<{ value: string; label: string }> = [];
@@ -212,6 +217,14 @@ export default function CommercialWallet() {
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center gap-2">
+        <Link href="/comercial/dashboard">
+          <Button variant="ghost" size="sm">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Voltar
+          </Button>
+        </Link>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Carteira Comercial</h2>
