@@ -63,8 +63,9 @@ class BinanceRateService {
       const ethUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.ETH_USDT);
       const usdcUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.USDC_USDT);
       const usdtBrl = apiData.find(item => item.symbol === BINANCE_SYMBOLS.USDT_BRL);
+      const maticUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.MATIC_USDT);
       
-      const rates = this.convertToStandardFormat(btcUsdt, trxUsdt, ethUsdt, usdcUsdt, usdtBrl);
+      const rates = this.convertToStandardFormat(btcUsdt, trxUsdt, ethUsdt, usdcUsdt, usdtBrl, maticUsdt);
       
       // Cachear resultado
       this.cache.set('all_rates', {
@@ -87,7 +88,8 @@ class BinanceRateService {
     trxUsdt?: BinanceTickerResponse,
     ethUsdt?: BinanceTickerResponse,
     usdcUsdt?: BinanceTickerResponse,
-    usdtBrl?: BinanceTickerResponse
+    usdtBrl?: BinanceTickerResponse,
+    maticUsdt?: BinanceTickerResponse
   ): ExchangeRate[] {
     const rates: ExchangeRate[] = [];
     const now = new Date();
@@ -161,6 +163,19 @@ class BinanceRateService {
       this.log('info', `USDC: $${usdcPrice}`);
     }
     
+    // MATIC
+    if (maticUsdt) {
+      const maticPrice = parseFloat(maticUsdt.price);
+      rates.push({
+        currency: 'MATIC',
+        rateToUSD: maticPrice,
+        rateToBRL: maticPrice * usdToBrlRate,
+        lastUpdated: now,
+        source: 'binance'
+      });
+      this.log('info', `MATIC: $${maticPrice}`);
+    }
+    
     return rates;
   }
 
@@ -197,7 +212,7 @@ class BinanceRateService {
 
   // Verificar se uma moeda é suportada
   isCurrencySupported(currency: string): boolean {
-    const supportedCurrencies = ['BTC', 'TRX', 'USDT'];
+    const supportedCurrencies = ['BTC', 'TRX', 'USDT', 'USDC'];
     return supportedCurrencies.includes(currency.toUpperCase());
   }
 

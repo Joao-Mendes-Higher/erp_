@@ -388,6 +388,7 @@ export default function OperationsDashboard() {
                                     if (network === 'BTC') return `https://mempool.space/tx/${txId}`;
                                     if (network === 'ETH') return `https://etherscan.io/tx/${txId}`;
                                     if (network === 'BSC') return `https://bscscan.com/tx/${txId}`;
+                                    if (network === 'MATIC') return `https://polygonscan.com/tx/${txId}`;
                                     return '';
                                   })();
                                   return url ? (<a className="text-primary underline" href={url} target="_blank" rel="noreferrer">{txId.slice(0, 10)}...</a>) : txId;

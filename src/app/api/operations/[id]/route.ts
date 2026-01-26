@@ -79,7 +79,7 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
     if (updated?.status === 'Concluída' && IS_WITHDRAW_ENABLED) {
       console.log(`✅ Status "Concluída" detectado para operação ${id}`);
       
-      const coin: 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH' | undefined =
+      const coin: 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH' |  undefined =
         updated?.currency && ['USDT', 'BTC', 'TRX', 'USDC', 'ETH'].includes(updated.currency)
           ? (updated.currency as 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH')
           : undefined;

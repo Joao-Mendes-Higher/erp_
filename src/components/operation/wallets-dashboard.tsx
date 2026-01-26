@@ -47,7 +47,8 @@ type Client = {
   wallets?: WalletType[];
 };
 
-const NETWORKS = ["TRX", "BSC", "ETH", "BTC"];
+const NETWORKS = ["TRX", "BSC", "ETH", "BTC", "MATIC"];
+ 
 
 import { getOperations } from "@/services/operationService";
 
