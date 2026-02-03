@@ -409,7 +409,7 @@ export default function FinanceDashboard() {
 
   // Exportações em lote (somente operações concluídas)
   const buildAllModalData = (): ReturnType<typeof buildModalCalcData>[] => {
-    const modalOps = operations.filter(o => o.status === 'Concluída');
+    const modalOps = filteredOperations.filter(o => o.status === 'Concluída');
     return modalOps.map(buildModalCalcData);
   };
 
