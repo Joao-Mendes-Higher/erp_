@@ -91,6 +91,7 @@ interface AddOperationFormProps {
 }
 
 const otcIndicators = ["IZI PAY", "PERSONAL", "NTX"];
+const NETWORKS = ["TRX", "BSC", "ETH", "BTC", "MATIC"];
 
 // Valor mínimo base em USD
 const USD_MINIMUM = 1;
@@ -1092,8 +1093,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                    <div className="col-span-1 md:col-span-2 text-amber-600 text-sm flex items-center gap-2">
                       <Info className="h-4 w-4" />
                       <span>
-                        Nenhuma carteira cadastrada para este cliente. 
-                        Acesse a aba "Carteiras e Redes" para adicionar.
+                        Nenhuma carteira cadastrada. Digite abaixo para registrar nesta operação:
                       </span>
                    </div>
                 )}
@@ -1102,7 +1102,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                   <FormItem>
                     <FormLabel>Endereço da Carteira do Cliente</FormLabel>
                     <FormControl>
-                      <Input placeholder="Carteira deve ser selecionada" {...field} readOnly className="bg-muted text-muted-foreground cursor-not-allowed" />
+                      <Input placeholder="Cole o endereço da carteira aqui" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1110,9 +1110,18 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 <FormField control={form.control} name="customerWalletNetwork" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Rede da Carteira</FormLabel>
-                    <FormControl>
-                       <Input value={field.value} placeholder="Rede" readOnly className="bg-muted text-muted-foreground cursor-not-allowed" />
-                    </FormControl>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Selecione a rede" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {NETWORKS.map((net) => (
+                          <SelectItem key={net} value={net}>{net}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )} />

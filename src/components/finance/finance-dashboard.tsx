@@ -608,7 +608,7 @@ export default function FinanceDashboard() {
         'Data': r.date,
         'Empresa': r.companyName,
         'CNPJ/CPF': doc,
-        'Hash': r.walletAddress,
+        'Carteira': r.walletAddress,
         'Tipo de NI': getTipoNI(doc),
         'Registro': getRegistro(r.operationType),
         'Código da Operação': getOperationCode(r.operationType),

@@ -165,6 +165,7 @@ export async function POST(request?: Request) {
           'Valor (Moeda)': op.currencyValue,
           'Valor Operação': (op.brlValue || 0) - (op.spreadBRL || 0),
           'Receita Liquida': receitaLiquidaTotal,
+          'Carteira': op.customerWalletAddress,
         };
       });
 
