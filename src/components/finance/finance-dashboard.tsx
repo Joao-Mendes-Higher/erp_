@@ -364,6 +364,7 @@ export default function FinanceDashboard() {
       pixProviderFeeBRL: round(pixProviderFeeBRL, 2),
       receitaLiquida: round(receitaLiquidaFinal, 2),
       receitaLiquidaTotal: round(receitaLiquidaTotal, 2),
+      walletAddress: op.customerWalletAddress,
     };
   };
 
@@ -607,6 +608,7 @@ export default function FinanceDashboard() {
         'Data': r.date,
         'Empresa': r.companyName,
         'CNPJ/CPF': doc,
+        'Hash': r.walletAddress,
         'Tipo de NI': getTipoNI(doc),
         'Registro': getRegistro(r.operationType),
         'Código da Operação': getOperationCode(r.operationType),
