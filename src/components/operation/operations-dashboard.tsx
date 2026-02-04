@@ -389,6 +389,7 @@ export default function OperationsDashboard() {
                                     if (network === 'ETH') return `https://etherscan.io/tx/${txId}`;
                                     if (network === 'BSC') return `https://bscscan.com/tx/${txId}`;
                                     if (network === 'MATIC') return `https://polygonscan.com/tx/${txId}`;
+                                    if (network === 'SOL') return `https://solscan.io/tx/${txId}`;
                                     return '';
                                   })();
                                   return url ? (<a className="text-primary underline" href={url} target="_blank" rel="noreferrer">{txId.slice(0, 10)}...</a>) : txId;

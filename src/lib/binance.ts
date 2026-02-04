@@ -14,10 +14,10 @@ type BinanceWithdrawParams = {
 type BinanceCoin = BinanceWithdrawParams['coin'];
 
 const COIN_NETWORKS: Record<BinanceCoin, string[]> = {
-  USDT: ['TRX', 'BSC', 'ETH', 'MATIC', 'ARBITRUM'],
+  USDT: ['TRX', 'BSC', 'ETH', 'MATIC', 'ARBITRUM', 'SOL'],
   BTC: ['BTC'],
   TRX: ['TRX'],
-  USDC: ['TRX', 'BSC', 'ETH', 'ARBITRUM'],
+  USDC: ['TRX', 'BSC', 'ETH', 'ARBITRUM', 'SOL'],
   ETH: ['ETH', 'ARBITRUM', 'OP'],
 };
 

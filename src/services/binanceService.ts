@@ -64,8 +64,10 @@ class BinanceRateService {
       const usdcUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.USDC_USDT);
       const usdtBrl = apiData.find(item => item.symbol === BINANCE_SYMBOLS.USDT_BRL);
       const maticUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.MATIC_USDT);
+      const solUsdc = apiData.find(item => item.symbol === BINANCE_SYMBOLS.SOL_USDC);
+      const solUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.SOL_USDT);
       
-      const rates = this.convertToStandardFormat(btcUsdt, trxUsdt, ethUsdt, usdcUsdt, usdtBrl, maticUsdt);
+      const rates = this.convertToStandardFormat(btcUsdt, trxUsdt, ethUsdt, usdcUsdt, usdtBrl, maticUsdt, solUsdc, solUsdt);
       
       // Cachear resultado
       this.cache.set('all_rates', {
@@ -89,7 +91,9 @@ class BinanceRateService {
     ethUsdt?: BinanceTickerResponse,
     usdcUsdt?: BinanceTickerResponse,
     usdtBrl?: BinanceTickerResponse,
-    maticUsdt?: BinanceTickerResponse
+    maticUsdt?: BinanceTickerResponse,
+    solUsdc?: BinanceTickerResponse,
+    solUsdt?: BinanceTickerResponse
   ): ExchangeRate[] {
     const rates: ExchangeRate[] = [];
     const now = new Date();
@@ -174,6 +178,32 @@ class BinanceRateService {
         source: 'binance'
       });
       this.log('info', `MATIC: $${maticPrice}`);
+    }
+    
+    // SOL
+    if (solUsdc) {
+      const solPrice = parseFloat(solUsdc.price);
+      rates.push({
+        currency: 'SOL',
+        rateToUSD: solPrice,
+        rateToBRL: solPrice * usdToBrlRate,
+        lastUpdated: now,
+        source: 'binance'
+      });
+      this.log('info', `SOL: $${solPrice}`);
+    }
+    
+    // SOL-USDT
+    if (solUsdt) {
+      const solPrice = parseFloat(solUsdt.price);
+      rates.push({
+        currency: 'SOL-USDT',
+        rateToUSD: solPrice,
+        rateToBRL: solPrice * usdToBrlRate,
+        lastUpdated: now,
+        source: 'binance'
+      });
+      this.log('info', `SOL-USDT: $${solPrice}`);
     }
     
     return rates;

@@ -91,7 +91,7 @@ interface AddOperationFormProps {
 }
 
 const otcIndicators = ["IZI PAY", "PERSONAL", "NTX"];
-const NETWORKS = ["TRX", "BSC", "ETH", "BTC", "MATIC"];
+const NETWORKS = ["TRX", "BSC", "ETH", "BTC", "MATIC", "SOL"];
 
 // Valor mínimo base em USD
 const USD_MINIMUM = 1;
