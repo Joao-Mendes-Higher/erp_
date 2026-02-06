@@ -19,10 +19,10 @@ export default function AdminLoginPage() {
     try {
       const res = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
       if (!res.ok) throw new Error('Falha no login');
-      router.push('/admin/spreads');
+      // Usar window.location para garantir que o cookie seja enviado corretamente
+      window.location.href = '/admin/spreads';
     } catch (e) {
       alert('Email ou senha inválidos');
-    } finally {
       setLoading(false);
     }
   };

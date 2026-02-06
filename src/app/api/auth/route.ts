@@ -59,8 +59,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Email ou senha incorretos' }, { status: 401 });
     }
     const exp = TOKEN_TTL_MS > 0 ? Date.now() + TOKEN_TTL_MS : undefined;
-    const token = sign({ sub: user._id.toString(), email: user.email, roles: user.roles, ...(exp ? { exp } : {}) });
-    const res = NextResponse.json({ ok: true, email: user.email, roles: user.roles });
+    // Garantir que roles seja sempre um array (suporta tanto 'roles' quanto 'role' do banco)
+    const userRoles = Array.isArray(user.roles) ? user.roles : (Array.isArray((user as any).role) ? (user as any).role : []);
+    const token = sign({ sub: user._id.toString(), email: user.email, roles: userRoles, ...(exp ? { exp } : {}) });
+    const res = NextResponse.json({ ok: true, email: user.email, roles: userRoles });
     res.cookies.set({ name: AUTH_COOKIE, value: token, httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', ...(TOKEN_TTL_MS > 0 ? { maxAge: TOKEN_TTL_MS / 1000 } : {}) });
     return res;
   } catch (error) {

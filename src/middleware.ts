@@ -3,16 +3,19 @@ import { NextResponse, NextRequest } from 'next/server';
 function decodeToken(token: string): { email: string; roles: string[] } | null {
   try {
     const parts = token.split('.');
-    if (parts.length < 2) return null;
+    if (parts.length !== 3) return null;
+    
     const bodyB64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
     const padded = bodyB64 + '='.repeat((4 - (bodyB64.length % 4)) % 4);
     const json = typeof atob !== 'undefined' ? atob(padded) : Buffer.from(padded, 'base64').toString('utf8');
     const payload = JSON.parse(json);
-    // Valida expiração se presente
+    // Valida expiração se presente (exp está em milissegundos)
     if (payload.exp && typeof payload.exp === 'number' && Date.now() > payload.exp) {
       return null;
     }
-    return { email: payload.email, roles: payload.roles };
+    // Garantir que roles seja sempre um array
+    const roles = Array.isArray(payload.roles) ? payload.roles : (payload.roles ? [payload.roles] : []);
+    return { email: payload.email, roles };
   } catch {
     return null;
   }
@@ -73,7 +76,7 @@ export async function middleware(req: NextRequest) {
     if (pathname === `/admin/login` || pathname.startsWith(`/admin/login`)) {
       const token = req.cookies.get('auth_token')?.value;
       const user = token ? decodeToken(token) : null;
-      if (user && (user.roles || []).includes('admin')) {
+      if (user && Array.isArray(user.roles) && user.roles.includes('admin')) {
         const url = req.nextUrl.clone();
         url.pathname = `/admin/spreads`;
         return NextResponse.redirect(url);
@@ -83,7 +86,12 @@ export async function middleware(req: NextRequest) {
 
     const token = req.cookies.get('auth_token')?.value;
     const user = token ? decodeToken(token) : null;
-    if (!user || !((user.roles || []).includes('admin') || (pathname === '/admin/spreads' && (user.roles || []).includes('operacional')))) {
+    const roles = user?.roles || [];
+    const hasAdminRole = Array.isArray(roles) && roles.includes('admin');
+    const hasOperacionalRole = Array.isArray(roles) && roles.includes('operacional');
+    const canAccessAdmin = hasAdminRole || (pathname === '/admin/spreads' && hasOperacionalRole);
+    
+    if (!user || !canAccessAdmin) {
       const url = req.nextUrl.clone();
       url.pathname = `/admin/login`;
       return NextResponse.redirect(url);
@@ -105,7 +113,7 @@ export async function middleware(req: NextRequest) {
       return NextResponse.redirect(url);
     }
     // Apenas admin e viewer podem acessar a seleção de setores
-    const roles = user.roles || [];
+    const roles = Array.isArray(user.roles) ? user.roles : [];
     if (!roles.includes('admin') && !roles.includes('viewer')) {
       // Se tiver role de setor específico, redireciona para o dashboard do setor
       if (roles.includes('financeiro')) {
