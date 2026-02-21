@@ -9,7 +9,7 @@ declare global {
 
 const uri =
   process.env.MONGODB_URI ||
-  "mongodb://erp:si1Z889Bxxmsoyio@mongodb.databases-production.svc.cluster.local/erp?tls=false&authMechanism=SCRAM-SHA-256&retrywrites=false&maxIdleTimeMS=120000";
+  "mongodb://localhost:27017/";
 const dbName = process.env.MONGODB_DB || "erp";
 
 console.log(uri);
