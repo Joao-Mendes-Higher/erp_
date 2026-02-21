@@ -39,6 +39,8 @@ export type Operation = {
   customerWalletAddress?: string;
   // Rede da carteira do cliente (TRX, BSC, ETH, BTC)
   customerWalletNetwork?: string;
+  // Taxa de saque em USD
+  withdrawalFee?: number;
   // Identificador de saque retornado pela Binance, se houver
   binanceWithdrawalId?: string;
   // Hash/txId on-chain do saque da Binance, se houver

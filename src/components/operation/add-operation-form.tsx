@@ -74,6 +74,7 @@ const detailsSchema = z.object({
   salesperson: z.string().min(1, "O nome do comercial é obrigatório."),
   customerWalletAddress: z.string().optional(),
   customerWalletNetwork: z.string().optional(),
+  withdrawalFee: z.coerce.number().min(0, "A taxa de saque não pode ser negativa.").optional().default(0),
   paymentReceipts: z
   .any()
   .transform(val =>
@@ -114,6 +115,7 @@ const defaultFormValues = {
   fee: 0,
   customerWalletAddress: '',
   customerWalletNetwork: '',
+  withdrawalFee: 0,
   paymentReceipts: [],
 };
 
@@ -237,6 +239,25 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     if (!rate || amount <= 0) return 0;
 
     return Math.round((amount * rate.rateToBRL) * 100) / 100;
+  }, [exchangeRates]);
+
+  // Converte valor de USD para a moeda da operação
+  const getCurrencyValueFromUSD = useCallback((currency: string, usdAmount: number): number => {
+    if (currency === 'USD' || currency === 'USDT') return usdAmount;
+    
+    const rate = exchangeRates.get(currency);
+    if (!rate || usdAmount <= 0 || rate.rateToUSD <= 0) return 0;
+
+    const converted = usdAmount / rate.rateToUSD;
+    
+    // Arredonda conforme a moeda
+    if (currency === 'BTC') {
+      return Math.round(converted * 100000000) / 100000000;
+    } else if (currency === 'TRX') {
+      return Math.round(converted);
+    } else {
+      return Math.round(converted * 100) / 100;
+    }
   }, [exchangeRates]);
 
   const form = useForm<DetailsFormData>({
@@ -365,6 +386,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         operationType: (normalizedOperationType === 'entrada' || normalizedOperationType === 'saida') ? (normalizedOperationType as 'entrada' | 'saida') : 'entrada',
         compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
         brlValue: operationToEdit.brlValue,
+        withdrawalFee: operationToEdit.withdrawalFee ?? 0,
       });
       setModality(operationToEdit.modality);
       setOtcType(operationToEdit.otcType || null);
@@ -380,6 +402,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         operationType: (normalizedOperationType === 'entrada' || normalizedOperationType === 'saida') ? (normalizedOperationType as 'entrada' | 'saida') : 'entrada',
         compliceConfirmed: operationToEdit.compliceConfirmed ?? true,
         brlValue: operationToEdit.brlValue,
+        withdrawalFee: operationToEdit.withdrawalFee ?? 0,
         paymentReceipts: operationToEdit.paymentReceipts || [],
       });
       setStep(1);
@@ -1225,7 +1248,33 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 <input type="hidden" {...field} />
               )} />
             </div>
-
+            
+            {/* Campo de taxa de saque apenas para criptomoedas */}
+            {watchCurrency && ['USDT', 'USDC', 'BTC', 'ETH', 'TRX'].includes(watchCurrency.toUpperCase()) && (
+              <div>
+                <FormField control={form.control} name="withdrawalFee" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Taxa de Saque em USD ({watchCustomerWalletNetwork || 'TRX'})</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        step="0.001" 
+                        placeholder="5.6000" 
+                        {...field}
+                        value={field.value ?? 0}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                    {watchCurrency && field.value > 0 && (
+                      <p className="text-sm text-muted-foreground">
+                        Taxa convertida para {watchCurrency}: {getCurrencyValueFromUSD(watchCurrency, field.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}
+                      </p>
+                    )}
+                  </FormItem>
+                )} />
+              </div>
+            )}
+            
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
               <FormField control={form.control} name="bank" render={({ field }) => (
                 <FormItem>

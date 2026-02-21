@@ -72,7 +72,7 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
       faturamento: 0,
       receitaBruta: 0,
       repasse: 0,
-      outputReceipts: [{url: '', name: ''}],
+      outputReceipts: [{ url: '', name: '' }],
       pixProviderFeeType: "fixed",
       pixProviderFeeValue: 0,
     },
@@ -103,35 +103,51 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
 
   useEffect(() => {
     if (watchReceitaBruta >= 0 && watchRepasse >= 0) {
+      // Alíquotas individuais de impostos
+      const irpjRate = 0.048;
+      const csllRate = 0.0288;
+      const issRate = 0.05;
+      const pisRate = 0.0065;
+      const cofinsRate = 0.03;
+      const iofRate = 0.0038;
+
+      const modality = operation?.modality ?? '';
+
+      const calcImpostos = (base: number) => {
+        const irpj = base * irpjRate;
+        const csll = base * csllRate;
+        const iss = base * issRate;
+        const pis = base * pisRate;
+        const cofins = base * cofinsRate;
+        const iof = modality === 'Câmbio' ? base * iofRate : 0;
+        return irpj + csll + iss + pis + cofins + iof;
+      };
+
       // Para OTC Indicador: o repasse é a % do Indicador sobre Receita Líquida Total
       // Para outros casos: o repasse é a % da Higher sobre Receita Bruta
       const isOtcIndicador = operation?.modality === 'OTC' && operation?.otcType === 'Indicador';
-      
+
       if (isOtcIndicador) {
         // Repasse Higher % = 100% - % Indicador
         const repasseHigherPercent = Math.max(0, 100 - watchRepasse);
         const repasseValor = watchReceitaBruta * (repasseHigherPercent / 100);
-        const iof = repasseValor * 0.0038;
-        const pisCofins = repasseValor * 0.0465;
-        const reportBc = repasseValor * 0.18;
+        const totalImpostos = calcImpostos(repasseValor);
 
         // Receita Líquida Total (antes da divisão Indicador/Higher)
-        const receitaLiquidaTotal = repasseValor - (iof + pisCofins + reportBc + computedPixFeeBRL);
-        
+        const receitaLiquidaTotal = repasseValor - (totalImpostos + computedPixFeeBRL);
+
         // Repasse Indicador sobre Receita Líquida Total
         const repasseIndicadorValor = receitaLiquidaTotal * (watchRepasse / 100);
-        
+
         // Receita Líquida Final (Higher) = Receita Líquida Total - Repasse Indicador
         const newReceitaLiquida = receitaLiquidaTotal - repasseIndicadorValor;
         setReceitaLiquida(newReceitaLiquida);
       } else {
         // Para Câmbio e OTC Nativa: cálculo normal
         const repasseValor = watchReceitaBruta * (watchRepasse / 100);
-        const iof = repasseValor * 0.0038;
-        const pisCofins = repasseValor * 0.0465;
-        const reportBc = repasseValor * 0.18;
+        const totalImpostos = calcImpostos(repasseValor);
 
-        const newReceitaLiquida = repasseValor - (iof + pisCofins + reportBc + computedPixFeeBRL);
+        const newReceitaLiquida = repasseValor - (totalImpostos + computedPixFeeBRL);
         setReceitaLiquida(newReceitaLiquida);
       }
     } else {
@@ -140,27 +156,27 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
   }, [watchReceitaBruta, watchRepasse, computedPixFeeBRL, operation]);
 
   useEffect(() => {
-  if (operation) {
-    const operationValue =
-      (operation.operationValue ?? operation.brlValue ?? 0) as number;
+    if (operation) {
+      const operationValue =
+        (operation.operationValue ?? operation.brlValue ?? 0) as number;
 
-    form.reset({
-      faturamento: operationValue,
-      receitaBruta:
-        (operation.receitaBruta ?? operation.spreadBRL ?? 0) as number,
-      repasse: (operation.repasse ?? 0) as number,
+      form.reset({
+        faturamento: operationValue,
+        receitaBruta:
+          (operation.receitaBruta ?? operation.spreadBRL ?? 0) as number,
+        repasse: (operation.repasse ?? 0) as number,
 
-      outputReceipts:
-        operation.outputReceipts ?? [{ url: "", name: "" }],
+        outputReceipts:
+          operation.outputReceipts ?? [{ url: "", name: "" }],
 
-      pixProviderFeeType:
-        ((operation as any).pixProviderFeeType ?? "fixed") as PixProviderFeeType,
-      pixProviderFeeValue: Number(
-        (operation as any).pixProviderFeeValue ?? 0
-      ),
-    });
-  }
-}, [operation, form]);
+        pixProviderFeeType:
+          ((operation as any).pixProviderFeeType ?? "fixed") as PixProviderFeeType,
+        pixProviderFeeValue: Number(
+          (operation as any).pixProviderFeeValue ?? 0
+        ),
+      });
+    }
+  }, [operation, form]);
 
   const handleSave = (data: CalculatorFormData) => {
     if (operation) {
@@ -188,30 +204,30 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSave)} className="space-y-4">
-                <FormField control={form.control} name="faturamento" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Valor da Operação(BRL)</FormLabel>
-                        <FormControl><Input type="number" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}/>
-                 <FormField control={form.control} name="receitaBruta" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Receita Bruta (Spread BRL)</FormLabel>
-                        <FormControl><Input type="number" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}/>
-                 <FormField control={form.control} name="repasse" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>% Repasse</FormLabel>
-                        <FormControl><Input type="number" placeholder="Ex: 10" {...field} readOnly /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}/>
+          <form onSubmit={form.handleSubmit(handleSave)} className="space-y-4">
+            <FormField control={form.control} name="faturamento" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Valor da Operação(BRL)</FormLabel>
+                <FormControl><Input type="number" {...field} /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="receitaBruta" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Receita Bruta (Spread BRL)</FormLabel>
+                <FormControl><Input type="number" {...field} /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="repasse" render={({ field }) => (
+              <FormItem>
+                <FormLabel>% Repasse</FormLabel>
+                <FormControl><Input type="number" placeholder="Ex: 10" {...field} readOnly /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
 
-                <div className="p-4 bg-muted/50 rounded-lg space-y-3">
+            <div className="p-4 bg-muted/50 rounded-lg space-y-3">
               <p className="text-sm font-medium">Taxa PIX da Provedora (por operação)</p>
 
               <FormField
@@ -262,104 +278,104 @@ export function ModalCalculator({ operation, isOpen, onOpenChange, onSaveModal }
               <p className="text-lg font-bold">
                 {receitaLiquida !== null
                   ? `R$ ${receitaLiquida.toLocaleString("pt-BR", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}`
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}`
                   : "..."}
               </p>
             </div>
 
-                {operation?.paymentReceipts && operation.paymentReceipts.length > 0 && (
-                  <div className="p-4 bg-blue-50 rounded-lg">
-                    <p className="text-sm font-medium mb-2">Comprovantes de Entrada (Operacional)</p>
-                    <div className="space-y-1">
-                      {operation.paymentReceipts.map((file, index) => (
-                        <a
-                          key={index}
-                          href={file.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download={file.name}
-                          className="text-sm text-blue-600 hover:underline block"
-                        >
-                          {file.name}
-                        </a>
-                      ))}
-                    </div>
+            {operation?.paymentReceipts && operation.paymentReceipts.length > 0 && (
+              <div className="p-4 bg-blue-50 rounded-lg">
+                <p className="text-sm font-medium mb-2">Comprovantes de Entrada (Operacional)</p>
+                <div className="space-y-1">
+                  {operation.paymentReceipts.map((file, index) => (
+                    <a
+                      key={index}
+                      href={file.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download={file.name}
+                      className="text-sm text-blue-600 hover:underline block"
+                    >
+                      {file.name}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <FormField control={form.control} name="outputReceipts" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Adicionar Comprovantes de Saída</FormLabel>
+                <FormControl>
+                  <Input
+                    type="file"
+                    multiple
+                    accept="image/*,.pdf"
+                    onChange={async (e) => {
+                      const files = Array.from(e.target.files || []);
+                      if (files.length > 0) {
+                        try {
+                          const formData = new FormData();
+                          files.forEach(file => formData.append('files', file));
+
+                          const response = await fetch('/api/upload', {
+                            method: 'POST',
+                            body: formData,
+                          });
+
+                          if (response.ok) {
+                            const data = await response.json();
+                            const currentFiles = field.value || [];
+                            field.onChange([...currentFiles, ...data.files]);
+                          } else {
+                            toast({
+                              variant: 'destructive',
+                              title: 'Erro no upload',
+                              description: 'Não foi possível fazer upload dos arquivos.',
+                            });
+                          }
+                        } catch (error) {
+                          console.error('Erro no upload:', error);
+                          toast({
+                            variant: 'destructive',
+                            title: 'Erro no upload',
+                            description: 'Erro ao enviar arquivos.',
+                          });
+                        }
+                      }
+                    }}
+                  />
+                </FormControl>
+                <FormMessage />
+                <p className="text-sm text-muted-foreground">
+                  Selecione comprovantes de saída (imagens ou PDF) para adicionar.
+                </p>
+                {field.value && field.value.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    <p className="text-sm font-medium">Comprovantes adicionados:</p>
+                    {field.value.map((file, index) => (
+                      <a
+                        key={index}
+                        href={file.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={file.name}
+                        className="text-sm text-green-600 hover:underline block"
+                      >
+                        {file.name}
+                      </a>
+                    ))}
                   </div>
                 )}
+              </FormItem>
+            )} />
 
-                <FormField control={form.control} name="outputReceipts" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Adicionar Comprovantes de Saída</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="file"
-                        multiple
-                        accept="image/*,.pdf"
-                        onChange={async (e) => {
-                          const files = Array.from(e.target.files || []);
-                          if (files.length > 0) {
-                            try {
-                              const formData = new FormData();
-                              files.forEach(file => formData.append('files', file));
-
-                              const response = await fetch('/api/upload', {
-                                method: 'POST',
-                                body: formData,
-                              });
-
-                              if (response.ok) {
-                                const data = await response.json();
-                                const currentFiles = field.value || [];
-                                field.onChange([...currentFiles, ...data.files]);
-                              } else {
-                                toast({
-                                  variant: 'destructive',
-                                  title: 'Erro no upload',
-                                  description: 'Não foi possível fazer upload dos arquivos.',
-                                });
-                              }
-                            } catch (error) {
-                              console.error('Erro no upload:', error);
-                              toast({
-                                variant: 'destructive',
-                                title: 'Erro no upload',
-                                description: 'Erro ao enviar arquivos.',
-                              });
-                            }
-                          }
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                    <p className="text-sm text-muted-foreground">
-                      Selecione comprovantes de saída (imagens ou PDF) para adicionar.
-                    </p>
-                    {field.value && field.value.length > 0 && (
-                      <div className="mt-2 space-y-1">
-                        <p className="text-sm font-medium">Comprovantes adicionados:</p>
-                        {field.value.map((file, index) => (
-                          <a
-                            key={index}
-                            href={file.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            download={file.name}
-                            className="text-sm text-green-600 hover:underline block"
-                          >
-                            {file.name}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </FormItem>
-                )} />
-
-                <DialogFooter>
-                    <Button type="submit">Salvar Modal da Operação</Button>
-                </DialogFooter>
-            </form>
+            <DialogFooter>
+              <Button type="submit">Salvar Modal da Operação</Button>
+            </DialogFooter>
+          </form>
         </Form>
       </DialogContent>
     </Dialog>

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/mongodb';
 import { binanceWithdraw, getDefaultNetworkForCoin, getWithdrawTxIdById } from '@/lib/binance';
+import { calculateTotalWithdrawalAmount } from '@/lib/binanceUtils';
 import { getBooleanEnv, getEnv } from '@/lib/envHelper';
 
 export const runtime = 'nodejs';
@@ -38,16 +39,24 @@ export async function POST() {
 
     for (const operation of pendingOperations) {
       try {
-        console.log(`🔄 Processando operação ${operation._id}:`, {
-          coin: operation.currency,
-          amount: operation.currencyValue,
-          address: operation.customerWalletAddress,
-          network: operation.customerWalletNetwork || 'padrão'
-        });
-
         const coin = operation.currency as 'USDT' | 'BTC' | 'TRX' | 'USDC' | 'ETH';
         const network = operation.customerWalletNetwork || getDefaultNetworkForCoin(coin);
-        const amountStr = String(operation.currencyValue);
+        // Calcula o valor total incluindo a taxa de saque
+        const totalAmount = await calculateTotalWithdrawalAmount(
+          operation.currency,
+          operation.currencyValue,
+          operation.withdrawalFee || 0
+        );
+        const amountStr = String(totalAmount);
+        
+        console.log(`🔄 Processando operação ${operation._id}:`, {
+          coin: operation.currency,
+          originalAmount: operation.currencyValue,
+          withdrawalFeeUSD: operation.withdrawalFee || 0,
+          totalAmount,
+          address: operation.customerWalletAddress,
+          network: network || 'padrão'
+        });
 
         const result = await binanceWithdraw({
           coin,

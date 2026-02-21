@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { getDb } from '@/lib/mongodb';
 import { getBooleanEnv, getEnv } from '@/lib/envHelper';
 import { binanceWithdraw, getDefaultNetworkForCoin } from '@/lib/binance';
+import { calculateTotalWithdrawalAmount } from '@/lib/binanceUtils';
 import { createHmac } from 'crypto';
 
 export const runtime = 'nodejs';
@@ -197,16 +198,30 @@ export async function POST(request: Request) {
         console.log(`✅ TODAS as condições atendidas para saque Binance na operação criada ${result.insertedId}`);
         
         try {
+          // Calcula o valor total incluindo a taxa de saque para logging
+          const totalAmountForLog = await calculateTotalWithdrawalAmount(
+            body.currency,
+            body.currencyValue,
+            body.withdrawalFee || 0
+          );
           console.log(`🔄 Iniciando saque Binance para operação criada ${result.insertedId}:`, {
             coin,
-            amount: body.currencyValue,
+            originalAmount: body.currencyValue,
+            withdrawalFeeUSD: body.withdrawalFee || 0,
+            totalAmount: totalAmountForLog,
             address: body.customerWalletAddress,
             network: body.customerWalletNetwork || 'padrão'
           });
 
           // Usa a rede selecionada pelo usuário ou fallback para rede padrão
           const network = body.customerWalletNetwork || getDefaultNetworkForCoin(coin);
-          const amountStr = String(body.currencyValue);
+          // Calcula o valor total incluindo a taxa de saque
+          const totalAmount = await calculateTotalWithdrawalAmount(
+            body.currency,
+            body.currencyValue,
+            body.withdrawalFee || 0
+          );
+          const amountStr = String(totalAmount);
           const withdrawResult = await binanceWithdraw({
             coin,
             amount: amountStr,
