@@ -271,7 +271,20 @@ export default function FinanceDashboard() {
 
         // Calcular receita líquida usando a mesma lógica do buildModalCalcData
         if (lucroBruto !== undefined && lucroBruto > 0) {
-          const repassePercent = inferRepasseHigherPercent(op);
+          // Repasse Higher (%) considerando, quando houver, taxa de banco/corretora
+          const configuredFeePercent = feesMap.get((op.bank || '').toLowerCase());
+
+          let repassePercent: number;
+
+          if (configuredFeePercent !== undefined) {
+            const isOtcIndicador = op.modality === 'OTC' && op.otcType === 'Indicador';
+            const indicadorPercent = isOtcIndicador ? (op.repasse ?? 0) : 0;
+            const totalDeductionPercent = indicadorPercent + configuredFeePercent;
+            repassePercent = Math.max(0, 100 - totalDeductionPercent);
+          } else {
+            repassePercent = inferRepasseHigherPercent(op);
+          }
+
           const repasseValor = lucroBruto * (repassePercent / 100);
           const taxes = calcTaxes(repasseValor, op.modality);
 
@@ -336,9 +349,14 @@ export default function FinanceDashboard() {
     let corretoraPercent: number;
 
     if (configuredFeePercent !== undefined) {
+      const isOtcIndicador = op.modality === 'OTC' && op.otcType === 'Indicador';
+      const indicadorPercent = isOtcIndicador ? (op.repasse ?? 0) : 0;
+
       corretoraPercent = configuredFeePercent;
-      repassePercent = Math.max(0, 100 - corretoraPercent);
+      const totalDeductionPercent = indicadorPercent + corretoraPercent;
+      repassePercent = Math.max(0, 100 - totalDeductionPercent);
     } else {
+      // Sem taxa configurada, usa a inferência padrão
       repassePercent = inferRepasseHigherPercent(op);
       corretoraPercent = Math.max(0, 100 - repassePercent);
     }
@@ -849,8 +867,12 @@ export default function FinanceDashboard() {
                       let corretoraPercent = 0;
 
                       if (configuredFeePercent !== undefined) {
+                        const isOtcIndicador = op.modality === 'OTC' && op.otcType === 'Indicador';
+                        const indicadorPercent = isOtcIndicador ? (op.repasse ?? 0) : 0;
+
                         corretoraPercent = configuredFeePercent;
-                        repassePercent = Math.max(0, 100 - corretoraPercent);
+                        const totalDeductionPercent = indicadorPercent + corretoraPercent;
+                        repassePercent = Math.max(0, 100 - totalDeductionPercent);
                       } else {
                         repassePercent = inferRepasseHigherPercent(op); // Repasse Higher (%)
                         corretoraPercent = repassePercent !== undefined
