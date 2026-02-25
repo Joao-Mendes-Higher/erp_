@@ -1,34 +1,34 @@
-import { 
-  BacenApiResponse, 
-  BacenRateData, 
-  BACEN_CONFIG, 
-  BACEN_CURRENCIES 
+import {
+  BacenApiResponse,
+  BacenRateData,
+  BACEN_CONFIG,
+  BACEN_CURRENCIES
 } from '../types/bacen.types';
 import { ExchangeRate, CacheEntry, LogLevel } from '../types/common.types';
 
 class BacenRateService {
   private cache = new Map<string, CacheEntry<BacenRateData>>();
-  
-  // Log com níveis
+
+  // Log com níveis — apenas erros
   private log(level: LogLevel, message: string, data?: any) {
-    const timestamp = new Date().toISOString();
-    console.log(`[${timestamp}] [BacenRateService] [${level.toUpperCase()}] ${message}`, 
-                data ? JSON.stringify(data, null, 2) : '');
+    if (level === 'error') {
+      console.error(`[BacenRateService] [ERROR] ${message}`, data ? JSON.stringify(data) : '');
+    }
   }
 
   // Fetch com timeout personalizado
   private async fetchWithTimeout(url: string): Promise<Response> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), BACEN_CONFIG.timeout);
-    
+
     try {
-      const response = await fetch(url, { 
+      const response = await fetch(url, {
         signal: controller.signal,
         headers: {
           'Accept': 'application/json'
         }
       });
-      
+
       clearTimeout(timeoutId);
       return response;
     } catch (error) {
@@ -48,7 +48,7 @@ class BacenRateService {
   // Buscar cotação do Bacen
   async getBacenRate(currency: 'USD' | 'EUR' | 'AED' | 'GBP' | 'CHF' | 'CAD'): Promise<BacenRateData | null> {
     const cacheKey = `bacen_${currency}`;
-    
+
     // Verificar cache
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
@@ -58,24 +58,24 @@ class BacenRateService {
 
     try {
       this.log('info', `Buscando cotação ${currency} no Bacen...`);
-      
+
       const today = new Date();
       const formattedDate = this.formatDateForBacen(today);
       const currencyCode = BACEN_CURRENCIES[currency];
-      
+
       // URL da API do Bacen
       const url = `${BACEN_CONFIG.baseUrl}/CotacaoMoedaDia(moeda=@moeda,dataCotacao=@dataCotacao)?@moeda='${currencyCode}'&@dataCotacao='${formattedDate}'&$top=1&$orderby=dataHoraCotacao%20desc&$format=json`;
-      
+
       this.log('debug', `URL da requisição: ${url}`);
-      
+
       const response = await this.fetchWithTimeout(url);
-      
+
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      
+
       const apiData: BacenApiResponse = await response.json();
-      
+
       if (!apiData.value || apiData.value.length === 0) {
         this.log('warn', `Nenhuma cotação encontrada para ${currency} em ${formattedDate}. Tentando período recente...`);
         // Fallback: buscar a última cotação disponível dos últimos 7 dias
@@ -109,25 +109,25 @@ class BacenRateService {
         this.log('info', `Cotação (período) ${currency} obtida: Compra R$${bacenData.purchaseQuote} | Venda R$${bacenData.salesQuote}`);
         return bacenData;
       }
-      
+
       const latestQuote = apiData.value[0]; // Pega a cotação mais recente
-      
+
       const bacenData: BacenRateData = {
         purchaseQuote: latestQuote.cotacaoCompra,
         salesQuote: latestQuote.cotacaoVenda,
         date: latestQuote.dataHoraCotacao
       };
-      
+
       // Cachear resultado
       this.cache.set(cacheKey, {
         data: bacenData,
         expiry: Date.now() + BACEN_CONFIG.cacheDuration
       });
-      
+
       this.log('info', `Cotação ${currency} obtida: Compra R$${bacenData.purchaseQuote} | Venda R$${bacenData.salesQuote}`);
-      
+
       return bacenData;
-      
+
     } catch (error) {
       this.log('error', `Erro ao buscar cotação ${currency} no Bacen:`, error instanceof Error ? error.message : String(error));
       // Tentativa extra: em caso de erro (ex.: HTTP 500), buscar última cotação disponível dos últimos 7 dias
@@ -186,9 +186,9 @@ class BacenRateService {
   // Buscar todas as moedas suportadas
   async getAllRates(): Promise<Map<string, ExchangeRate>> {
     const ratesMap = new Map<string, ExchangeRate>();
-    
+
     const currencies = Object.keys(BACEN_CURRENCIES) as Array<keyof typeof BACEN_CURRENCIES>;
-    
+
     // Buscar todas as cotações em paralelo
     const promises = currencies.map(async (currency) => {
       const bacenData = await this.getBacenRate(currency);
@@ -197,11 +197,11 @@ class BacenRateService {
         ratesMap.set(currency, standardRate);
       }
     });
-    
+
     await Promise.all(promises);
-    
+
     this.log('info', `Total de ${ratesMap.size} cotações do Bacen carregadas`);
-    
+
     return ratesMap;
   }
 

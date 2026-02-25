@@ -73,7 +73,7 @@ export default function OperationsDashboard() {
         const data = await res.json();
         const roles: string[] = data?.roles || [];
         setIsViewer(roles.includes('viewer'));
-      } catch {}
+      } catch { }
     };
     loadUser();
   }, []);
@@ -86,11 +86,11 @@ export default function OperationsDashboard() {
       const opDate = startOfDay(op.date instanceof Date ? op.date : new Date(op.date));
       return !isBefore(opDate, from) && !isAfter(opDate, to);
     });
-    
+
     if (filterModality !== 'Todas') {
       filtered = filtered.filter(op => op.modality === filterModality);
     }
-    
+
     return filtered.length;
   }, [operations, filterModality, dateRange]);
 
@@ -129,18 +129,18 @@ export default function OperationsDashboard() {
         toast({ title: "Operação Adicionada!", description: "A nova operação foi registrada com sucesso." });
       }
       fetchOperations(); // Refresh data
-    } catch(error: any) {
-        console.error("Error saving operation: ", error);
-        const errorMessage = error?.message || 'Não foi possível registrar a operação.';
-        toast({ 
-          variant: 'destructive', 
-          title: 'Erro ao salvar operação', 
-          description: errorMessage 
-        });
-        throw error; // Re-throw para que o componente possa tratar
+    } catch (error: any) {
+      console.error("Error saving operation: ", error);
+      const errorMessage = error?.message || 'Não foi possível registrar a operação.';
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao salvar operação',
+        description: errorMessage
+      });
+      throw error; // Re-throw para que o componente possa tratar
     } finally {
-        setIsFormOpen(false);
-        setOperationToEdit(null);
+      setIsFormOpen(false);
+      setOperationToEdit(null);
     }
   };
 
@@ -188,18 +188,18 @@ export default function OperationsDashboard() {
   const confirmDelete = async () => {
     if (!operationToDelete) return;
     try {
-        await deleteOperation(operationToDelete.id);
-        toast({
-            variant: "destructive",
-            title: "Operação Apagada!",
-            description: `A operação ${operationToDelete.id} foi removida.`,
-        });
-        fetchOperations(); // Refresh data
+      await deleteOperation(operationToDelete.id);
+      toast({
+        variant: "destructive",
+        title: "Operação Apagada!",
+        description: `A operação ${operationToDelete.id} foi removida.`,
+      });
+      fetchOperations(); // Refresh data
     } catch (error) {
-        console.error("Error deleting operation: ", error);
-        toast({ variant: 'destructive', title: 'Erro ao apagar operação' });
+      console.error("Error deleting operation: ", error);
+      toast({ variant: 'destructive', title: 'Erro ao apagar operação' });
     } finally {
-        setOperationToDelete(null);
+      setOperationToDelete(null);
     }
   };
 
@@ -217,7 +217,7 @@ export default function OperationsDashboard() {
       if (!op.date) return false;
       const opDate = startOfDay(op.date instanceof Date ? op.date : new Date(op.date));
       if (isBefore(opDate, from) || isAfter(opDate, to)) return false;
-      
+
       // Basear lista no valor pela taxa do cliente
       const hasName = Boolean(op.companyName || op.customer);
       const hasBasics = Boolean(op.date && hasName && op.operationType && op.modality);
@@ -246,10 +246,10 @@ export default function OperationsDashboard() {
         <div className="col-span-1 md:col-span-1 lg:col-span-3 p-4 border rounded-md bg-card">
           <div className="flex items-center justify-between mb-2">
             <div className="font-semibold">Operações por dia</div>
-              <div className="flex items-center gap-2 text-sm">
-                <span>Período:</span>
-                <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
-              </div>
+            <div className="flex items-center gap-2 text-sm">
+              <span>Período:</span>
+              <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
+            </div>
           </div>
           <ChartContainer config={{ ops: { label: 'Operações', color: 'hsl(var(--primary))' } }} className="h-48 w-full">
             <LineChart data={chartData} margin={{ left: 8, right: 8, top: 8, bottom: 0 }}>
@@ -262,222 +262,221 @@ export default function OperationsDashboard() {
           </ChartContainer>
         </div>
       </div>
-      
+
       <Card>
-          <CardHeader>
-              <div className="flex flex-row items-center justify-between">
-                  <div>
-                      <CardTitle>Histórico de Operações</CardTitle>
-                      <CardDescription>Acompanhe as operações mais recentes.</CardDescription>
-                  </div>
-                  <Dialog open={isFormOpen} onOpenChange={(open) => {
-                      if (open === false) {
-                          onDialogChange(false);
-                          setIsConfirmCloseOpen(true);
-                      } else {
-                          onDialogChange(true);
-                      }
-                  }}>
-                      <DialogTrigger asChild>
-                          <Button onClick={() => setOperationToEdit(null)} disabled={isViewer}>
-                              <PlusCircle className="mr-2 h-4 w-4" />
-                              Adicionar Operação
+        <CardHeader>
+          <div className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Histórico de Operações</CardTitle>
+              <CardDescription>Acompanhe as operações mais recentes.</CardDescription>
+            </div>
+            <Dialog open={isFormOpen} onOpenChange={(open) => {
+              if (open === false) {
+                onDialogChange(false);
+                setIsConfirmCloseOpen(true);
+              } else {
+                onDialogChange(true);
+              }
+            }}>
+              <DialogTrigger asChild>
+                <Button onClick={() => setOperationToEdit(null)} disabled={isViewer}>
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Adicionar Operação
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>{operationToEdit ? 'Editar Operação' : 'Adicionar Nova Operação'}</DialogTitle>
+                  <DialogDescription>
+                    {operationToEdit ? 'Modifique os detalhes da operação.' : 'Preencha os detalhes abaixo para registrar uma nova operação.'}
+                  </DialogDescription>
+                </DialogHeader>
+                <AddOperationForm onSaveOperation={handleSaveOperation} operationToEdit={operationToEdit} />
+              </DialogContent>
+            </Dialog>
+
+            <AlertDialog open={isConfirmCloseOpen} onOpenChange={(isOpen) => {
+              setIsConfirmCloseOpen(isOpen);
+            }}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Tem certeza que deseja sair?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Você está no meio do processo de geração de PIX. Se sair agora, todos os dados inseridos serão perdidos.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel onClick={() => {
+                    setIsConfirmCloseOpen(false);
+                    onDialogChange(true);
+                  }}>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => {
+                    setIsConfirmCloseOpen(false);
+                    onDialogChange(false);
+                  }}>Sim, quero sair</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+          <div className="flex items-center gap-4 pt-4 mt-4 border-t">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Filtrar por Empresa..."
+                value={filterCompany}
+                onChange={(e) => setFilterCompany(e.target.value)}
+                className="pl-8 max-w-sm"
+              />
+            </div>
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="text"
+                placeholder="Filtrar por Valor (BRL)..."
+                value={filterCurrencyValue}
+                onChange={(e) => setFilterCurrencyValue(e.target.value)}
+                className="pl-8 max-w-sm"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Modalidade:</span>
+              <Select value={filterModality} onValueChange={(v: any) => setFilterModality(v)}>
+                <SelectTrigger className="h-8 w-[120px]">
+                  <SelectValue placeholder="Todas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todas">Todas</SelectItem>
+                  <SelectItem value="Câmbio">Câmbio</SelectItem>
+                  <SelectItem value="OTC">OTC</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex justify-center items-center h-48">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>ID</TableHead>
+                  <TableHead>Hash/txId</TableHead>
+                  <TableHead>Data</TableHead>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead>Modalidade</TableHead>
+                  <TableHead>Moeda</TableHead>
+                  <TableHead className="text-right">Valor (ME)</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Ações</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredOperations.length > 0 ? filteredOperations.map(op => (
+                  <TableRow key={op.id} className={op.status === 'Stand by' ? 'bg-yellow-50/40' : ''}>
+                    <TableCell className="font-mono text-xs text-muted-foreground">{op.transactionId || op.id}</TableCell>
+                    <TableCell>
+                      {(() => {
+                        const txId = op.binanceTxId;
+                        if (!txId) return '-';
+                        const network = (op.customerWalletNetwork || '').toUpperCase();
+                        const url = (() => {
+                          if (network === 'TRX') return `https://tronscan.org/#/transaction/${txId}`;
+                          if (network === 'BTC') return `https://mempool.space/tx/${txId}`;
+                          if (network === 'ETH') return `https://etherscan.io/tx/${txId}`;
+                          if (network === 'BSC') return `https://bscscan.com/tx/${txId}`;
+                          if (network === 'MATIC') return `https://polygonscan.com/tx/${txId}`;
+                          if (network === 'SOL') return `https://solscan.io/tx/${txId}`;
+                          return '';
+                        })();
+                        return url ? (<a className="text-primary underline" href={url} target="_blank" rel="noreferrer">{txId.slice(0, 10)}...</a>) : txId;
+                      })()}
+                    </TableCell>
+                    <TableCell>{op.date ? new Date(op.date).toLocaleDateString('pt-BR') : ''}</TableCell>
+                    <TableCell>{op.customer}</TableCell>
+                    <TableCell className='capitalize'>{op.operationType}</TableCell>
+                    <TableCell>{op.modality}</TableCell>
+                    <TableCell>{op.currency || '-'}</TableCell>
+                    <TableCell className="text-right">
+                      {op.currencyValue != null && op.currencyValue > 0
+                        ? op.currencyValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                        : '-'}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        {op.status === 'Stand by' && !isViewer ? (
+                          <Badge
+                            variant={statusVariantMap[op.status] || 'default'}
+                            className="capitalize cursor-pointer"
+                            onClick={() => handleConfirmStatus(op)}
+                            title="Alterar para Concluída"
+                          >
+                            {op.status}
+                          </Badge>
+                        ) : (
+                          <Badge variant={statusVariantMap[op.status] || 'default'} className="capitalize">{op.status}</Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        {(op.binanceWithdrawalId && !op.binanceTxId) && (
+                          <Button variant="ghost" size="icon" title="Atualizar txId" onClick={() => handleRefreshTxId(op)} disabled={isViewer}>
+                            <RefreshCcw className="h-4 w-4" />
+                            <span className="sr-only">Atualizar txId</span>
                           </Button>
-                      </DialogTrigger>
-                      <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-                          <DialogHeader>
-                              <DialogTitle>{operationToEdit ? 'Editar Operação' : 'Adicionar Nova Operação'}</DialogTitle>
-                              <DialogDescription>
-                                  {operationToEdit ? 'Modifique os detalhes da operação.' : 'Preencha os detalhes abaixo para registrar uma nova operação.'}
-                              </DialogDescription>
-                          </DialogHeader>
-                          <AddOperationForm onSaveOperation={handleSaveOperation} operationToEdit={operationToEdit} />
-                      </DialogContent>
-                  </Dialog>
-                  
-                  <AlertDialog open={isConfirmCloseOpen} onOpenChange={(isOpen) => {
-                      setIsConfirmCloseOpen(isOpen);
-                  }}>
-                      <AlertDialogContent>
-                          <AlertDialogHeader>
-                              <AlertDialogTitle>Tem certeza que deseja sair?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                  Você está no meio do processo de geração de PIX. Se sair agora, todos os dados inseridos serão perdidos.
-                              </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                              <AlertDialogCancel onClick={() => {
-                                  setIsConfirmCloseOpen(false);
-                                  onDialogChange(true);
-                              }}>Cancelar</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => {
-                                  setIsConfirmCloseOpen(false);
-                                  onDialogChange(false);
-                              }}>Sim, quero sair</AlertDialogAction>
-                          </AlertDialogFooter>
-                      </AlertDialogContent>
-                  </AlertDialog>
-              </div>
-               <div className="flex items-center gap-4 pt-4 mt-4 border-t">
-                   <div className="relative">
-                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                   <Input
-                       placeholder="Filtrar por Empresa..."
-                       value={filterCompany}
-                       onChange={(e) => setFilterCompany(e.target.value)}
-                       className="pl-8 max-w-sm"
-                   />
-                   </div>
-                   <div className="relative">
-                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                       <Input
-                           type="text"
-                           placeholder="Filtrar por Valor (BRL)..."
-                           value={filterCurrencyValue}
-                           onChange={(e) => setFilterCurrencyValue(e.target.value)}
-                           className="pl-8 max-w-sm"
-                       />
-                   </div>
-                   <div className="flex items-center gap-2">
-                       <span className="text-sm text-muted-foreground">Modalidade:</span>
-                       <Select value={filterModality} onValueChange={(v: any) => setFilterModality(v)}>
-                         <SelectTrigger className="h-8 w-[120px]">
-                           <SelectValue placeholder="Todas" />
-                         </SelectTrigger>
-                         <SelectContent>
-                           <SelectItem value="Todas">Todas</SelectItem>
-                           <SelectItem value="Câmbio">Câmbio</SelectItem>
-                           <SelectItem value="OTC">OTC</SelectItem>
-                         </SelectContent>
-                       </Select>
-                   </div>
-               </div>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-                <div className="flex justify-center items-center h-48">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                </div>
-            ) : (
-              <Table>
-                  <TableHeader>
-                      <TableRow>
-                          <TableHead>ID</TableHead>
-                          <TableHead>Hash/txId</TableHead>
-                          <TableHead>Data</TableHead>
-                          <TableHead>CNPJ</TableHead>
-                          <TableHead>Cliente</TableHead>
-                          <TableHead>Tipo</TableHead>
-                          <TableHead>Modalidade</TableHead>
-                          <TableHead>Valor (BRL)</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead className="text-right">Ações</TableHead>
-                      </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                      {filteredOperations.length > 0 ? filteredOperations.map(op => (
-                          <TableRow key={op.id} className={op.status === 'Stand by' ? 'bg-yellow-50/40' : ''}>
-                              <TableCell className="font-mono text-xs text-muted-foreground">{op.transactionId || op.id}</TableCell>
-                              <TableCell>
-                                {(() => {
-                                  const txId = op.binanceTxId;
-                                  if (!txId) return '-';
-                                  const network = (op.customerWalletNetwork || '').toUpperCase();
-                                  const url = (() => {
-                                    if (network === 'TRX') return `https://tronscan.org/#/transaction/${txId}`;
-                                    if (network === 'BTC') return `https://mempool.space/tx/${txId}`;
-                                    if (network === 'ETH') return `https://etherscan.io/tx/${txId}`;
-                                    if (network === 'BSC') return `https://bscscan.com/tx/${txId}`;
-                                    if (network === 'MATIC') return `https://polygonscan.com/tx/${txId}`;
-                                    if (network === 'SOL') return `https://solscan.io/tx/${txId}`;
-                                    return '';
-                                  })();
-                                  return url ? (<a className="text-primary underline" href={url} target="_blank" rel="noreferrer">{txId.slice(0, 10)}...</a>) : txId;
-                                })()}
-                              </TableCell>
-                              <TableCell>{op.date ? new Date(op.date).toLocaleDateString('pt-BR') : ''}</TableCell>
-                              <TableCell className="font-medium">{op.cnpj}</TableCell>
-                              <TableCell>{op.customer}</TableCell>
-                              <TableCell className='capitalize'>{op.operationType}</TableCell>
-                              <TableCell>{op.modality}</TableCell>
-                              <TableCell>
-                                {(() => {
-                                  const byClientRate = op.operationValue ?? (op.clientRate ? Math.round((op.currencyValue * op.clientRate) * 100) / 100 : undefined);
-                                  return byClientRate != null ? byClientRate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-';
-                                })()}
-                              </TableCell>
-                              <TableCell>
-                                  <div className="flex items-center gap-2">
-                                    {op.status === 'Stand by' && !isViewer ? (
-                                      <Badge
-                                        variant={statusVariantMap[op.status] || 'default'}
-                                        className="capitalize cursor-pointer"
-                                        onClick={() => handleConfirmStatus(op)}
-                                        title="Alterar para Concluída"
-                                      >
-                                        {op.status}
-                                      </Badge>
-                                    ) : (
-                                      <Badge variant={statusVariantMap[op.status] || 'default'} className="capitalize">{op.status}</Badge>
-                                    )}
-                                  </div>
-                              </TableCell>
-                              <TableCell className="text-right">
-                                  <div className="flex items-center justify-end gap-2">
-                                      {(op.binanceWithdrawalId && !op.binanceTxId) && (
-                                        <Button variant="ghost" size="icon" title="Atualizar txId" onClick={() => handleRefreshTxId(op)} disabled={isViewer}>
-                                          <RefreshCcw className="h-4 w-4" />
-                                          <span className="sr-only">Atualizar txId</span>
-                                        </Button>
-                                      )}
-                                      <Button variant="ghost" size="icon" onClick={() => handleEdit(op)} disabled={isViewer}>
-                                          <Pencil className="h-4 w-4" />
-                                          <span className="sr-only">Editar</span>
-                                      </Button>
-                                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/90" onClick={() => handleDelete(op)} disabled={isViewer}>
-                                          <Trash2 className="h-4 w-4" />
-                                          <span className="sr-only">Apagar</span>
-                                      </Button>
-                                  </div>
-                              </TableCell>
-                          </TableRow>
-                      )) : (
-                        <TableRow>
-                            <TableCell colSpan={7} className="text-center h-24">Nenhuma operação encontrada.</TableCell>
-                        </TableRow>
-                      )}
-                  </TableBody>
-              </Table>
-            )}
-          </CardContent>
+                        )}
+                        <Button variant="ghost" size="icon" onClick={() => handleEdit(op)} disabled={isViewer}>
+                          <Pencil className="h-4 w-4" />
+                          <span className="sr-only">Editar</span>
+                        </Button>
+                        <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/90" onClick={() => handleDelete(op)} disabled={isViewer}>
+                          <Trash2 className="h-4 w-4" />
+                          <span className="sr-only">Apagar</span>
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )) : (
+                  <TableRow>
+                    <TableCell colSpan={10} className="text-center h-24">Nenhuma operação encontrada.</TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
       </Card>
       <AlertDialog open={!!operationToConfirm} onOpenChange={(isOpen) => !isOpen && setOperationToConfirm(null)}>
         <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Confirmar operação?</AlertDialogTitle>
-                <AlertDialogDescription>
-                    Deseja alterar o status desta operação para <span className="font-semibold">Concluída</span>?
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <AlertDialogAction onClick={confirmStatusChange}>Confirmar</AlertDialogAction>
-            </AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar operação?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deseja alterar o status desta operação para <span className="font-semibold">Concluída</span>?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmStatusChange}>Confirmar</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog open={!!operationToDelete} onOpenChange={(isOpen) => !isOpen && setOperationToDelete(null)}>
         <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Você tem certeza?</AlertDialogTitle>
-                <AlertDialogDescription>
-                    Esta ação não pode ser desfeita. Isto irá apagar permanentemente a operação
-                    <span className="font-semibold"> {operationToDelete?.id}</span>.
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <AlertDialogAction onClick={confirmDelete}>Apagar</AlertDialogAction>
-            </AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Você tem certeza?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação não pode ser desfeita. Isto irá apagar permanentemente a operação
+              <span className="font-semibold"> {operationToDelete?.id}</span>.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete}>Apagar</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>

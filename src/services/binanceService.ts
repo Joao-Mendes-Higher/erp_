@@ -1,34 +1,34 @@
-import { 
-  BinanceTickerResponse, 
-  BINANCE_CONFIG, 
-  BINANCE_SYMBOLS 
+import {
+  BinanceTickerResponse,
+  BINANCE_CONFIG,
+  BINANCE_SYMBOLS
 } from '../types/binance.types';
 import { ExchangeRate, CacheEntry, LogLevel } from '../types/common.types';
 
 class BinanceRateService {
   private cache = new Map<string, CacheEntry<ExchangeRate[]>>();
-  
-  // Log com níveis
+
+  // Log com níveis — apenas erros
   private log(level: LogLevel, message: string, data?: any) {
-    const timestamp = new Date().toISOString();
-    console.log(`[${timestamp}] [BinanceRateService] [${level.toUpperCase()}] ${message}`, 
-                data ? JSON.stringify(data, null, 2) : '');
+    if (level === 'error') {
+      console.error(`[BinanceRateService] [ERROR] ${message}`, data ? JSON.stringify(data) : '');
+    }
   }
 
   // Fetch com timeout personalizado
   private async fetchWithTimeout(url: string): Promise<Response> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), BINANCE_CONFIG.timeout);
-    
+
     try {
-      const response = await fetch(url, { 
+      const response = await fetch(url, {
         signal: controller.signal,
         headers: {
           'Accept': 'application/json',
           'User-Agent': 'ERP-Desktop/1.0'
         }
       });
-      
+
       clearTimeout(timeoutId);
       return response;
     } catch (error) {
@@ -47,16 +47,16 @@ class BinanceRateService {
 
     try {
       this.log('info', 'Buscando cotações da Binance...');
-      
+
       const url = `${BINANCE_CONFIG.baseUrl}/ticker/price`;
       const response = await this.fetchWithTimeout(url);
-      
+
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      
+
       const apiData: BinanceTickerResponse[] = await response.json();
-      
+
       // Encontrar os símbolos que precisamos
       const btcUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.BTC_USDT);
       const trxUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.TRX_USDT);
@@ -66,18 +66,18 @@ class BinanceRateService {
       const maticUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.MATIC_USDT);
       const solUsdc = apiData.find(item => item.symbol === BINANCE_SYMBOLS.SOL_USDC);
       const solUsdt = apiData.find(item => item.symbol === BINANCE_SYMBOLS.SOL_USDT);
-      
+
       const rates = this.convertToStandardFormat(btcUsdt, trxUsdt, ethUsdt, usdcUsdt, usdtBrl, maticUsdt, solUsdc, solUsdt);
-      
+
       // Cachear resultado
       this.cache.set('all_rates', {
         data: rates,
         expiry: Date.now() + BINANCE_CONFIG.cacheDuration
       });
-      
+
       this.log('info', `Binance: ${rates.length} cotações obtidas com sucesso`);
       return rates;
-      
+
     } catch (error) {
       this.log('error', 'Erro na API da Binance:', error instanceof Error ? error.message : String(error));
       throw error;
@@ -97,14 +97,14 @@ class BinanceRateService {
   ): ExchangeRate[] {
     const rates: ExchangeRate[] = [];
     const now = new Date();
-    
+
     // Calcular USD/BRL usando USDT/BRL como aproximação
     let usdToBrlRate = 5.50; // Fallback
     if (usdtBrl) {
       usdToBrlRate = parseFloat(usdtBrl.price);
       this.log('info', `USD/BRL rate from USDT/BRL: ${usdToBrlRate}`);
     }
-    
+
     // USDT (sempre 1 USD) e USD (derivado de USDT)
     const baseRate = {
       rateToUSD: 1,
@@ -114,7 +114,7 @@ class BinanceRateService {
     };
     rates.push({ currency: 'USDT', ...baseRate });
     rates.push({ currency: 'USD', ...baseRate });
-    
+
     // BTC
     if (btcUsdt) {
       const btcPrice = parseFloat(btcUsdt.price);
@@ -127,7 +127,7 @@ class BinanceRateService {
       });
       this.log('info', `BTC: $${btcPrice}`);
     }
-    
+
     // TRX
     if (trxUsdt) {
       const trxPrice = parseFloat(trxUsdt.price);
@@ -140,7 +140,7 @@ class BinanceRateService {
       });
       this.log('info', `TRX: $${trxPrice}`);
     }
-    
+
     // ETH
     if (ethUsdt) {
       const ethPrice = parseFloat(ethUsdt.price);
@@ -153,7 +153,7 @@ class BinanceRateService {
       });
       this.log('info', `ETH: $${ethPrice}`);
     }
-    
+
     // USDC (estável ~1 USD)
     if (usdcUsdt) {
       const usdcPrice = parseFloat(usdcUsdt.price); // geralmente ~1
@@ -166,7 +166,7 @@ class BinanceRateService {
       });
       this.log('info', `USDC: $${usdcPrice}`);
     }
-    
+
     // MATIC
     if (maticUsdt) {
       const maticPrice = parseFloat(maticUsdt.price);
@@ -179,7 +179,7 @@ class BinanceRateService {
       });
       this.log('info', `MATIC: $${maticPrice}`);
     }
-    
+
     // SOL
     if (solUsdc) {
       const solPrice = parseFloat(solUsdc.price);
@@ -192,7 +192,7 @@ class BinanceRateService {
       });
       this.log('info', `SOL: $${solPrice}`);
     }
-    
+
     // SOL-USDT
     if (solUsdt) {
       const solPrice = parseFloat(solUsdt.price);
@@ -205,7 +205,7 @@ class BinanceRateService {
       });
       this.log('info', `SOL-USDT: $${solPrice}`);
     }
-    
+
     return rates;
   }
 
@@ -223,20 +223,20 @@ class BinanceRateService {
   // Buscar todas as cotações como Map
   async getAllRates(): Promise<Map<string, ExchangeRate>> {
     const ratesMap = new Map<string, ExchangeRate>();
-    
+
     try {
       const rates = await this.getBinanceRates();
-      
+
       rates.forEach(rate => {
         ratesMap.set(rate.currency, rate);
       });
-      
+
       this.log('info', `Total de ${ratesMap.size} cotações da Binance carregadas`);
-      
+
     } catch (error) {
       this.log('error', 'Erro ao carregar cotações da Binance:', error);
     }
-    
+
     return ratesMap;
   }
 
@@ -255,11 +255,11 @@ class BinanceRateService {
   // Obter status da conexão
   async getConnectionStatus(): Promise<{ connected: boolean; latency?: number }> {
     const startTime = Date.now();
-    
+
     try {
       const response = await this.fetchWithTimeout(`${BINANCE_CONFIG.baseUrl}/ping`);
       const latency = Date.now() - startTime;
-      
+
       return {
         connected: response.ok,
         latency: response.ok ? latency : undefined

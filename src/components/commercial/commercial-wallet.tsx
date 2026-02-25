@@ -217,21 +217,21 @@ export default function CommercialWallet() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3">
         <Link href="/comercial/dashboard">
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Voltar
+          <Button variant="outline" size="icon" className="h-9 w-9">
+            <ArrowLeft className="h-4 w-4" />
           </Button>
         </Link>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Carteira Comercial</h2>
           <p className="text-sm text-muted-foreground">
             Receita líquida e comissões por comercial responsável.
           </p>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">Mês:</span>
           <Select value={monthFilter} onValueChange={setMonthFilter}>
@@ -250,7 +250,7 @@ export default function CommercialWallet() {
       </div>
 
       {isLoading ? (
-        <div className="flex h-48 items-center justify-center text-muted-foreground">
+        <div className="flex h-48 items-center justify-center text-muted-foreground" >
           <Loader2 className="mr-2 h-5 w-5 animate-spin" />
           Carregando dados...
         </div>
@@ -343,7 +343,8 @@ export default function CommercialWallet() {
             </div>
           </CardContent>
         </Card>
-      )}
-    </div>
+      )
+      }
+    </div >
   );
 }

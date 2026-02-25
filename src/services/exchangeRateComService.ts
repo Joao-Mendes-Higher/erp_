@@ -5,8 +5,9 @@ class ExchangeRateComService {
   private cache = new Map<string, CacheEntry<Map<string, ExchangeRate>>>();
 
   private log(level: LogLevel, message: string, data?: any) {
-    const timestamp = new Date().toISOString();
-    console.log(`[${timestamp}] [ExchangeRateComService] [${level.toUpperCase()}] ${message}`, data ? JSON.stringify(data, null, 2) : '');
+    if (level === 'error') {
+      console.error(`[ExchangeRateComService] [ERROR] ${message}`, data ? JSON.stringify(data) : '');
+    }
   }
 
   private async fetchWithTimeout(url: string): Promise<Response> {

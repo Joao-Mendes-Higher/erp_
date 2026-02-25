@@ -76,12 +76,12 @@ const detailsSchema = z.object({
   customerWalletNetwork: z.string().optional(),
   withdrawalFee: z.coerce.number().min(0, "A taxa de saque não pode ser negativa.").optional().default(0),
   paymentReceipts: z
-  .any()
-  .transform(val =>
-    Array.isArray(val)
-      ? val.filter(v => typeof v === 'object')
-      : []
-  )
+    .any()
+    .transform(val =>
+      Array.isArray(val)
+        ? val.filter(v => typeof v === 'object')
+        : []
+    )
 });
 
 type DetailsFormData = z.infer<typeof detailsSchema>;
@@ -133,7 +133,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const [knownCompanies, setKnownCompanies] = useState<{ companyName: string; cnpj: string }[]>([]);
   const [paymentData, setPaymentData] = useState<{ brlValue: number } | null>(null);
   const [isPaymentConfirmed, setIsPaymentConfirmed] = useState(false);
-  
+
   const [twoFactorSessionId, setTwoFactorSessionId] = useState<string | null>(null);
   const [pendingOperation, setPendingOperation] = useState<Omit<Operation, 'id'> | null>(null);
 
@@ -183,17 +183,42 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   useEffect(() => {
     const loadKnownCompanies = async () => {
       try {
+        const seen = new Set<string>();
+        const list: { companyName: string; cnpj: string }[] = [];
+
+        const addEntry = (name: string, doc: string) => {
+          const key = `${name.toLowerCase()}|${doc.replace(/\D/g, '')}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          list.push({ companyName: name, cnpj: doc });
+        };
+
+        // 1. Carregar clientes cadastrados (prioridade)
+        try {
+          const clientsRes = await fetch('/api/operacional/clients');
+          if (clientsRes.ok) {
+            const clientsData = await clientsRes.json();
+            if (Array.isArray(clientsData)) {
+              clientsData.forEach((c: any) => {
+                const name = (c.name || '').trim();
+                const doc = (c.doc || '').trim();
+                if (name) addEntry(name, doc);
+              });
+            }
+          }
+        } catch {
+          // Silently fail – clients collection may not exist yet
+        }
+
+        // 2. Completar com dados de operações existentes
         const ops = await getOperations();
-        const map = new Map<string, string>();
         ops.forEach(op => {
           const name = (op.companyName || op.customer || '').trim();
           const cnpjValue = (op.cnpj || '').trim();
           if (!name) return;
-          if (!map.has(name) && cnpjValue) {
-            map.set(name, cnpjValue);
-          }
+          addEntry(name, cnpjValue);
         });
-        const list = Array.from(map.entries()).map(([companyName, cnpj]) => ({ companyName, cnpj }));
+
         setKnownCompanies(list);
       } catch (e) {
         console.warn('Falha ao carregar empresas conhecidas');
@@ -244,12 +269,12 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   // Converte valor de USD para a moeda da operação
   const getCurrencyValueFromUSD = useCallback((currency: string, usdAmount: number): number => {
     if (currency === 'USD' || currency === 'USDT') return usdAmount;
-    
+
     const rate = exchangeRates.get(currency);
     if (!rate || usdAmount <= 0 || rate.rateToUSD <= 0) return 0;
 
     const converted = usdAmount / rate.rateToUSD;
-    
+
     // Arredonda conforme a moeda
     if (currency === 'BTC') {
       return Math.round(converted * 100000000) / 100000000;
@@ -273,7 +298,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
   const watchCustomerWalletNetwork = form.watch("customerWalletNetwork");
   const watchCompliceConfirmed = form.watch("compliceConfirmed");
   const watchOperationType = form.watch("operationType");
-  
+
   const watchCompanyName = form.watch("companyName");
   const watchCnpj = form.watch("cnpj");
 
@@ -286,11 +311,11 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
           const name = (op.companyName || op.customer || '').trim();
           const doc = (op.cnpj || '').trim();
           const clientId = op.clientId || (doc ? `CLI-${doc.replace(/\D/g, '')}` : '');
-          
+
           if (!name) return;
-          
+
           const key = clientId || name;
-          
+
           if (!clientMap.has(key)) {
             clientMap.set(key, {
               userId: key,
@@ -311,30 +336,30 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   useEffect(() => {
     const match = allClients.find(c => {
-       const nameMatch = c.name?.toLowerCase() === (watchCompanyName || '').toLowerCase() || 
-                         c.businessName?.toLowerCase() === (watchCompanyName || '').toLowerCase() ||
-                         c.tradingName?.toLowerCase() === (watchCompanyName || '').toLowerCase();
-       const docMatch = watchCnpj && c.doc ? c.doc.replace(/\D/g, '') === watchCnpj.replace(/\D/g, '') : false;
-       return nameMatch || docMatch;
+      const nameMatch = c.name?.toLowerCase() === (watchCompanyName || '').toLowerCase() ||
+        c.businessName?.toLowerCase() === (watchCompanyName || '').toLowerCase() ||
+        c.tradingName?.toLowerCase() === (watchCompanyName || '').toLowerCase();
+      const docMatch = watchCnpj && c.doc ? c.doc.replace(/\D/g, '') === watchCnpj.replace(/\D/g, '') : false;
+      return nameMatch || docMatch;
     });
 
     if (match && match.userId) {
-       fetch(`/api/operacional/wallets?clientId=${match.userId}`)
-         .then(res => res.json())
-         .then(data => {
-            setClientWallets(data.wallets || []);
-         })
-         .catch(() => setClientWallets([]));
+      fetch(`/api/operacional/wallets?clientId=${match.userId}`)
+        .then(res => res.json())
+        .then(data => {
+          setClientWallets(data.wallets || []);
+        })
+        .catch(() => setClientWallets([]));
     } else {
-       setClientWallets([]);
+      setClientWallets([]);
     }
   }, [watchCompanyName, watchCnpj, allClients]);
 
   useEffect(() => {
     if (clientWallets.length === 1) {
-        const w = clientWallets[0];
-        form.setValue("customerWalletAddress", w.address);
-        form.setValue("customerWalletNetwork", w.network);
+      const w = clientWallets[0];
+      form.setValue("customerWalletAddress", w.address);
+      form.setValue("customerWalletNetwork", w.network);
     }
   }, [clientWallets, form]);
 
@@ -521,7 +546,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     console.log("VALORES:", form.getValues());
     // Se o pagamento foi confirmado, usa apenas o total em BRL como referência
     if (isPaymentConfirmed && paymentData) {
-      const finalData = { 
+      const finalData = {
         ...data,
         brlValue: paymentData.brlValue
       };
@@ -546,7 +571,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     setModality(selectedModality);
     setOtcType(null);
     setCambioProvider('');
-    
+
     // Para Câmbio, verificar se já tem banco/corretora selecionado
     if (selectedModality === 'Câmbio') {
       if (!detailsData?.bank || detailsData.bank.trim() === '') {
@@ -558,7 +583,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         setStep(1); // Volta para o formulário
         return;
       }
-      
+
       // Buscar a taxa (feePercent) da corretora selecionada
       const selectedFee = feesList.find(f => f.name === detailsData.bank);
       if (selectedFee && selectedFee.feePercent > 0) {
@@ -601,7 +626,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   const handleSubmitOperation = async (provider?: string) => {
     if (!detailsData || !modality) return;
-    
+
     // Proteção contra duplicação: verificar se passou 1 minuto desde a última operação
     const now = Date.now();
     if (lastOperationTime && (now - lastOperationTime) < 60000) {
@@ -613,7 +638,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       });
       return;
     }
-    
+
     setIsLoading(true);
 
     const finalProvider = provider || cambioProvider;
@@ -684,7 +709,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     // clientId: baseado no CNPJ/CPF normalizado (remove caracteres especiais)
     const normalizedCnpj = detailsData.cnpj.replace(/\D/g, '');
     const clientId = `CLI-${normalizedCnpj}`;
-    
+
     // transactionId: ID único da transação (timestamp + random)
     const transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 
@@ -715,16 +740,16 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
     };
 
     // Verifica se requer 2FA (operação cripto com endereço de carteira)
-    const needs2FA = requires2FA(detailsData.currency) && 
-                     detailsData.customerWalletAddress && 
-                     detailsData.customerWalletAddress.trim() !== '';
+    const needs2FA = requires2FA(detailsData.currency) &&
+      detailsData.customerWalletAddress &&
+      detailsData.customerWalletAddress.trim() !== '';
 
     if (needs2FA) {
       try {
         // Cria sessão 2FA ANTES de salvar a operação (telefones vêm de env vars)
         // Usa um ID temporário que será atualizado após salvar
         const tempOperationId = `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        
+
         const sessionResponse = await fetch('/api/two-factor/create-session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -744,12 +769,12 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
         // Códigos já foram enviados automaticamente aos dois emails
         setPendingOperation(finalOperation);
         setTwoFactorSessionId(sessionData.sessionId);
-        
+
         toast({
           title: 'Códigos enviados',
           description: 'Códigos foram enviados por email para os endereços cadastrados.',
         });
-        
+
         setStep(4); // Vai para step de 2FA
         setIsLoading(false);
       } catch (error) {
@@ -781,22 +806,22 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
   const handle2FAVerified = async () => {
     if (!pendingOperation || !twoFactorSessionId) return;
-    
+
     setIsLoading(true);
     try {
       // Salva operação APENAS após 2FA confirmado, já como "Concluída"
       // Isso vai disparar o saque automaticamente na API
       await onSaveOperation(pendingOperation, operationToEdit?.id);
       setLastOperationTime(Date.now()); // Atualiza timestamp da última operação
-      
+
       // Atualiza sessão 2FA com ID real da operação (se necessário para histórico)
       // Por enquanto, a sessão já foi verificada, então não precisa atualizar
-      
+
       toast({
         title: 'Operação concluída',
         description: '2FA verificado e operação salva com sucesso. Saque será executado automaticamente.',
       });
-      
+
       // Limpa estados
       setPendingOperation(null);
       setTwoFactorSessionId(null);
@@ -842,7 +867,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       )}
 
       {step === 0 && (
-        <PaymentSelectionForm 
+        <PaymentSelectionForm
           onPaymentConfirmed={handlePaymentConfirmed}
           onBack={goBack}
           onSkipToForm={proceedWithoutPix}
@@ -858,9 +883,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
             }
           )} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <FormField 
-                control={form.control} 
-                name="date" 
+              <FormField
+                control={form.control}
+                name="date"
                 render={({ field }) => {
                   // Converter Date para string no formato dd/mm/yyyy para o input
                   const formatDateForInput = (date: Date | undefined): string => {
@@ -898,7 +923,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
 
                   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
                     let value = e.target.value.replace(/\D/g, ''); // Remove tudo que não é dígito
-                    
+
                     // Aplica máscara dd/mm/yyyy
                     if (value.length > 0) {
                       if (value.length <= 2) {
@@ -909,9 +934,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                         value = value.slice(0, 2) + '/' + value.slice(2, 4) + '/' + value.slice(4, 8);
                       }
                     }
-                    
+
                     setInputValue(value);
-                    
+
                     // Se a data estiver completa (dd/mm/yyyy), converte e atualiza o campo
                     if (value.length === 10) {
                       const parsedDate = parseDateFromInput(value);
@@ -1003,18 +1028,28 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                       list="known-companies"
                       value={field.value || ''}
                       onChange={(e) => {
-                        const value = e.target.value;
-                        field.onChange(value);
-                        const match = knownCompanies.find(k => k.companyName.toLowerCase() === value.trim().toLowerCase());
-                        if (match) {
-                          form.setValue('cnpj', formatCNPJ(match.cnpj));
+                        const rawValue = e.target.value;
+                        // Verificar se o usuário selecionou uma opção do datalist (formato: "Nome — CNPJ")
+                        const separatorIdx = rawValue.indexOf(' — ');
+                        if (separatorIdx !== -1) {
+                          const selectedName = rawValue.slice(0, separatorIdx);
+                          const selectedCnpj = rawValue.slice(separatorIdx + 3);
+                          field.onChange(selectedName);
+                          form.setValue('cnpj', formatCNPJ(selectedCnpj));
+                        } else {
+                          field.onChange(rawValue);
+                          // Tentar match exato por nome (pega o primeiro encontrado)
+                          const match = knownCompanies.find(k => k.companyName.toLowerCase() === rawValue.trim().toLowerCase());
+                          if (match) {
+                            form.setValue('cnpj', formatCNPJ(match.cnpj));
+                          }
                         }
                       }}
                     />
                   </FormControl>
                   <datalist id="known-companies">
-                    {knownCompanies.map((c) => (
-                      <option key={c.companyName} value={c.companyName} label={c.cnpj} />
+                    {knownCompanies.map((c, idx) => (
+                      <option key={`${c.companyName}-${c.cnpj}-${idx}`} value={c.cnpj ? `${c.companyName} — ${c.cnpj}` : c.companyName} />
                     ))}
                   </datalist>
                   <FormMessage />
@@ -1026,19 +1061,19 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                     CPF/CNPJ
                   </FormLabel>
                   <FormControl>
-                  <Input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="000.000.000-00 ou 00.000.000/0000-00"
-                    maxLength={18} // 14 para CPF formatado, 18 para CNPJ formatado
-                    value={field.value || ''}
-                    onChange={(e) => field.onChange(formatDocument(e.target.value))}
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                      maxLength={18} // 14 para CPF formatado, 18 para CNPJ formatado
+                      value={field.value || ''}
+                      onChange={(e) => field.onChange(formatDocument(e.target.value))}
                     />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
-                            {/* Campo de confirmação do complice removido */}
+              {/* Campo de confirmação do complice removido */}
               <FormField control={form.control} name="salesperson" render={({ field }) => (
                 <FormItem><FormLabel>Operador da Mesa</FormLabel><FormControl><Input placeholder="Ex: João Silva" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
@@ -1053,9 +1088,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               <FormField control={form.control} name="currency" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Moeda Negociada</FormLabel>
-                  <Select 
-                    key={String(field.value ?? 'empty')} 
-                    onValueChange={field.onChange} 
+                  <Select
+                    key={String(field.value ?? 'empty')}
+                    onValueChange={field.onChange}
                     value={field.value ?? undefined}
                   >
                     <FormControl>
@@ -1090,43 +1125,43 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 p-4 border rounded-lg bg-muted/30">
                 {clientWallets.length > 1 && (
                   <div className="col-span-1 md:col-span-2">
-                      <Label>Selecione a Carteira ({clientWallets.length} disponíveis)</Label>
-                      <Select onValueChange={(val) => {
-                          const w = clientWallets.find(w => w.address === val);
-                          if (w) {
-                              form.setValue("customerWalletAddress", w.address);
-                              form.setValue("customerWalletNetwork", w.network);
-                          }
-                      }}>
-                          <SelectTrigger>
-                              <SelectValue placeholder="Selecione a carteira para preencher..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                              {clientWallets.map((w, idx) => (
-                                  <SelectItem key={idx} value={w.address}>
-                                      {w.network} - {w.address}
-                                  </SelectItem>
-                              ))}
-                          </SelectContent>
-                      </Select>
+                    <Label>Selecione a Carteira ({clientWallets.length} disponíveis)</Label>
+                    <Select onValueChange={(val) => {
+                      const w = clientWallets.find(w => w.address === val);
+                      if (w) {
+                        form.setValue("customerWalletAddress", w.address);
+                        form.setValue("customerWalletNetwork", w.network);
+                      }
+                    }}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione a carteira para preencher..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {clientWallets.map((w, idx) => (
+                          <SelectItem key={idx} value={w.address}>
+                            {w.network} - {w.address}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 )}
-                
+
                 {clientWallets.length === 0 && (
-                   <div className="col-span-1 md:col-span-2 text-amber-600 text-sm flex items-center gap-2">
-                      <Info className="h-4 w-4" />
-                      <span>
-                        Nenhuma carteira cadastrada para este cliente. 
-                        Acesse a aba "Carteiras e Redes" para adicionar.
-                      </span>
-                   </div>
+                  <div className="col-span-1 md:col-span-2 text-amber-600 text-sm flex items-center gap-2">
+                    <Info className="h-4 w-4" />
+                    <span>
+                      Nenhuma carteira cadastrada para este cliente.
+                      Acesse a aba "Cadastro de Clientes" para adicionar.
+                    </span>
+                  </div>
                 )}
 
                 <FormField control={form.control} name="customerWalletAddress" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Endereço da Carteira do Cliente</FormLabel>
                     <FormControl>
-                      <Input placeholder="Carteira deve ser selecionada" {...field} readOnly className="bg-muted text-muted-foreground cursor-not-allowed"/>
+                      <Input placeholder="Carteira deve ser selecionada" {...field} readOnly className="bg-muted text-muted-foreground cursor-not-allowed" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1220,24 +1255,9 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 <label className="text-base font-medium">Valor em BRL</label>
 
                 <div className="p-4 bg-muted/30 rounded-lg border-2 border-dashed border-muted-foreground/20 h-[120px] flex flex-col justify-center">
-                  <div className="text-2xl font-bold text-center text-green-600">
-                    {watchCurrency && watchCurrencyValue > 0
-                      ? `R$ ${getBRLValue(watchCurrency, watchCurrencyValue).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                      : 'R$ 0,00'}
-                  </div>
                   {watchCurrency && watchCurrencyValue > 0 && watchClientRate > 0 && (
-                    <div className="text-center text-sm text-muted-foreground mt-1">
-                      <>Pela taxa do cliente: R$ {(Math.round((watchCurrencyValue * watchClientRate) * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>
-                    </div>
-                  )}
-                  {watchCurrency && (
-                    <div className="text-center text-sm text-muted-foreground mt-2">
-                      <>Taxa: 1 {watchCurrency} = R$ {(exchangeRates.get(watchCurrency)?.rateToBRL || 1).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}</>
-                    </div>
-                  )}
-                  {lastRateUpdate && (
-                    <div className="text-center text-xs text-muted-foreground mt-1">
-                      Atualizado: {format(lastRateUpdate, 'HH:mm:ss', { locale: ptBR })}
+                    <div className="text-2xl font-bold text-center text-green-600">
+                      <>R$ {(Math.round((watchCurrencyValue * watchClientRate) * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>
                     </div>
                   )}
                 </div>
@@ -1248,7 +1268,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 <input type="hidden" {...field} />
               )} />
             </div>
-            
+
             {/* Campo de taxa de saque apenas para criptomoedas */}
             {watchCurrency && ['USDT', 'USDC', 'BTC', 'ETH', 'TRX'].includes(watchCurrency.toUpperCase()) && (
               <div>
@@ -1256,10 +1276,10 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                   <FormItem>
                     <FormLabel>Taxa de Saque em USD ({watchCustomerWalletNetwork || 'TRX'})</FormLabel>
                     <FormControl>
-                      <Input 
-                        type="number" 
-                        step="0.001" 
-                        placeholder="5.6000" 
+                      <Input
+                        type="number"
+                        step="0.001"
+                        placeholder="5.6000"
                         {...field}
                         value={field.value ?? 0}
                       />
@@ -1274,7 +1294,7 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
                 )} />
               </div>
             )}
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
               <FormField control={form.control} name="bank" render={({ field }) => (
                 <FormItem>

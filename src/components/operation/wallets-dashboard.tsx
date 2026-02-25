@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Plus, Trash2, Wallet } from "lucide-react";
+import { Loader2, Plus, Trash2, Wallet, Pencil, Merge, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
@@ -45,10 +45,40 @@ type Client = {
   businessName?: string;
   doc?: string;
   wallets?: WalletType[];
+  fromDb?: boolean; // true se veio da collection `clients`
 };
 
+function formatCPF(rawValue: string): string {
+  const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 11);
+  const len = digitsOnly.length;
+  if (len === 0) return '';
+  if (len <= 3) return digitsOnly;
+  if (len <= 6) return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3)}`;
+  if (len <= 9) return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3, 6)}.${digitsOnly.slice(6)}`;
+  return `${digitsOnly.slice(0, 3)}.${digitsOnly.slice(3, 6)}.${digitsOnly.slice(6, 9)}-${digitsOnly.slice(9)}`;
+}
+
+function formatCNPJ(rawValue: string): string {
+  const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 14);
+  const len = digitsOnly.length;
+  if (len === 0) return '';
+  if (len <= 2) return digitsOnly;
+  if (len <= 5) return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2)}`;
+  if (len <= 8) return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2, 5)}.${digitsOnly.slice(5)}`;
+  if (len <= 12) return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2, 5)}.${digitsOnly.slice(5, 8)}/${digitsOnly.slice(8)}`;
+  return `${digitsOnly.slice(0, 2)}.${digitsOnly.slice(2, 5)}.${digitsOnly.slice(5, 8)}/${digitsOnly.slice(8, 12)}-${digitsOnly.slice(12)}`;
+}
+
+function formatDocument(rawValue: string): string {
+  const digitsOnly = rawValue.replace(/\D/g, '');
+  if (digitsOnly.length <= 11) {
+    return formatCPF(rawValue);
+  }
+  return formatCNPJ(rawValue);
+}
+
 const NETWORKS = ["TRX", "BSC", "ETH", "BTC", "MATIC", "SOL"];
- 
+
 
 import { getOperations } from "@/services/operationService";
 
@@ -59,6 +89,30 @@ export default function WalletsDashboard() {
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingWallets, setEditingWallets] = useState<WalletType[]>([]);
+
+  // Modal para adicionar cliente
+  const [isAddClientOpen, setIsAddClientOpen] = useState(false);
+  const [newClientName, setNewClientName] = useState("");
+  const [newClientDoc, setNewClientDoc] = useState("");
+  const [isAddingSaving, setIsAddingSaving] = useState(false);
+
+  // Modal para editar cliente
+  const [isEditClientOpen, setIsEditClientOpen] = useState(false);
+  const [editClientId, setEditClientId] = useState("");
+  const [editClientName, setEditClientName] = useState("");
+  const [editClientDoc, setEditClientDoc] = useState("");
+  const [isEditSaving, setIsEditSaving] = useState(false);
+
+  // Modal de confirmação de merge
+  const [isMergeOpen, setIsMergeOpen] = useState(false);
+  const [mergeSource, setMergeSource] = useState<Client | null>(null);
+  const [mergeTarget, setMergeTarget] = useState<Client | null>(null);
+  const [isMerging, setIsMerging] = useState(false);
+
+  // Modal para seleção manual de merge
+  const [isManualMergeOpen, setIsManualMergeOpen] = useState(false);
+  const [manualMergeSource, setManualMergeSource] = useState<Client | null>(null);
+
   const { toast } = useToast();
 
   const fetchData = async () => {
@@ -66,19 +120,19 @@ export default function WalletsDashboard() {
     try {
       // Fetch operations to extract clients
       const operations = await getOperations();
-      
+
       const clientMap = new Map<string, Client>();
-      
+
       operations.forEach(op => {
         const name = (op.companyName || op.customer || "").trim();
         const doc = (op.cnpj || "").trim();
         const clientId = op.clientId || (doc ? `CLI-${doc.replace(/\D/g, '')}` : "");
-        
+
         if (!name) return;
-        
+
         // Use clientId as key if available, otherwise name
         const key = clientId || name;
-        
+
         if (!clientMap.has(key)) {
           clientMap.set(key, {
             userId: key, // Using clientId/name as userId for matching
@@ -86,10 +140,41 @@ export default function WalletsDashboard() {
             doc: doc,
             tradingName: name, // Fallback
             businessName: name, // Fallback
-            wallets: []
+            wallets: [],
+            fromDb: false,
           });
         }
       });
+
+      // Fetch clients from the clients collection
+      try {
+        const clientsRes = await fetch("/api/operacional/clients");
+        const clientsData = await clientsRes.json();
+        if (Array.isArray(clientsData)) {
+          clientsData.forEach((c: any) => {
+            const key = c.clientId || c.name;
+            if (!clientMap.has(key)) {
+              clientMap.set(key, {
+                userId: c.clientId,
+                name: c.name,
+                doc: c.doc || "",
+                tradingName: c.name,
+                businessName: c.name,
+                wallets: [],
+                fromDb: true,
+              });
+            } else {
+              // Merge: prefer DB data for name/doc
+              const existing = clientMap.get(key)!;
+              existing.fromDb = true;
+              if (c.name) existing.name = c.name;
+              if (c.doc) existing.doc = c.doc;
+            }
+          });
+        }
+      } catch {
+        // Silently fail – clients collection may not exist yet
+      }
 
       const clientList = Array.from(clientMap.values());
 
@@ -97,7 +182,7 @@ export default function WalletsDashboard() {
       const walletsRes = await fetch("/api/operacional/wallets");
       const walletsData = await walletsRes.json();
       const walletsMap = new Map<string, WalletType[]>();
-      
+
       if (Array.isArray(walletsData)) {
         walletsData.forEach((item: any) => {
           walletsMap.set(String(item.clientId), item.wallets);
@@ -127,6 +212,7 @@ export default function WalletsDashboard() {
     fetchData();
   }, []);
 
+  // === Wallet management ===
   const handleOpenModal = (client: Client) => {
     setSelectedClient(client);
     setEditingWallets(client.wallets ? [...client.wallets] : []);
@@ -198,6 +284,138 @@ export default function WalletsDashboard() {
     }
   };
 
+  // === Add client ===
+  const handleAddClient = async () => {
+    if (!newClientName.trim()) {
+      toast({ variant: "destructive", title: "Nome é obrigatório" });
+      return;
+    }
+    setIsAddingSaving(true);
+    try {
+      const res = await fetch("/api/operacional/clients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newClientName.trim(), doc: newClientDoc.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ variant: "destructive", title: "Erro", description: data.message || "Erro ao criar cliente." });
+        return;
+      }
+      toast({ title: "Sucesso", description: "Cliente adicionado com sucesso." });
+      setIsAddClientOpen(false);
+      setNewClientName("");
+      setNewClientDoc("");
+      fetchData();
+    } catch {
+      toast({ variant: "destructive", title: "Erro ao criar cliente" });
+    } finally {
+      setIsAddingSaving(false);
+    }
+  };
+
+  // === Edit client ===
+  const openEditClient = (client: Client) => {
+    setEditClientId(String(client.userId));
+    setEditClientName(client.name || "");
+    setEditClientDoc(client.doc || "");
+    setIsEditClientOpen(true);
+  };
+
+  const handleEditClient = async () => {
+    if (!editClientName.trim()) {
+      toast({ variant: "destructive", title: "Nome é obrigatório" });
+      return;
+    }
+    setIsEditSaving(true);
+    try {
+      const res = await fetch("/api/operacional/clients", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId: editClientId, name: editClientName.trim(), doc: editClientDoc.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ variant: "destructive", title: "Erro", description: data.message || "Erro ao editar cliente." });
+        return;
+      }
+      toast({ title: "Sucesso", description: "Cliente atualizado com sucesso." });
+      setIsEditClientOpen(false);
+      fetchData();
+    } catch {
+      toast({ variant: "destructive", title: "Erro ao editar cliente" });
+    } finally {
+      setIsEditSaving(false);
+    }
+  };
+
+  // === Manual merge ===
+  const startManualMerge = (client: Client) => {
+    setManualMergeSource(client);
+    setIsManualMergeOpen(true);
+  };
+
+  const confirmManualMerge = (target: Client) => {
+    setIsManualMergeOpen(false);
+    openMergeDialog(manualMergeSource!, target);
+  };
+
+  // === Merge/unify ===
+  const detectDuplicates = (): [Client, Client][] => {
+    const pairs: [Client, Client][] = [];
+    for (let i = 0; i < clients.length; i++) {
+      for (let j = i + 1; j < clients.length; j++) {
+        const a = clients[i];
+        const b = clients[j];
+        const nameA = (a.name || "").trim().toLowerCase();
+        const nameB = (b.name || "").trim().toLowerCase();
+        const docA = (a.doc || "").replace(/\D/g, "");
+        const docB = (b.doc || "").replace(/\D/g, "");
+        if (nameA && nameB && docA && docB && nameA === nameB && docA === docB && a.userId !== b.userId) {
+          pairs.push([a, b]);
+        }
+      }
+    }
+    return pairs;
+  };
+
+  const openMergeDialog = (source: Client, target: Client) => {
+    setMergeSource(source);
+    setMergeTarget(target);
+    setIsMergeOpen(true);
+  };
+
+  const handleMerge = async () => {
+    if (!mergeSource || !mergeTarget) return;
+    setIsMerging(true);
+    try {
+      const res = await fetch("/api/operacional/clients/merge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceClientId: String(mergeSource.userId),
+          targetClientId: String(mergeTarget.userId),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ variant: "destructive", title: "Erro", description: data.message || "Erro ao unificar." });
+        return;
+      }
+      toast({ title: "Sucesso", description: `Clientes unificados. ${data.operationsUpdated} operações atualizadas.` });
+      setIsMergeOpen(false);
+      setMergeSource(null);
+      setMergeTarget(null);
+      fetchData();
+    } catch {
+      toast({ variant: "destructive", title: "Erro ao unificar clientes" });
+    } finally {
+      setIsMerging(false);
+    }
+  };
+
+  const duplicates = detectDuplicates();
+
   const filteredClients = clients.filter((c) => {
     const term = searchTerm.toLowerCase();
     return (
@@ -207,7 +425,7 @@ export default function WalletsDashboard() {
       c.doc?.includes(term)
     );
   });
-    
+
 
   return (
     <div className="space-y-6">
@@ -220,9 +438,9 @@ export default function WalletsDashboard() {
         </Link>
       </div>
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Carteiras e Redes</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Cadastro de Clientes</h1>
         <p className="text-sm text-muted-foreground">
-          Gerencie as carteiras de criptomoedas dos clientes.
+          Gerencie clientes, suas carteiras e redes de criptomoedas.
         </p>
       </div>
 
@@ -233,7 +451,42 @@ export default function WalletsDashboard() {
           onChange={(e) => setSearchTerm(e.target.value)}
           className="max-w-sm"
         />
+        <Button onClick={() => setIsAddClientOpen(true)}>
+          <UserPlus className="mr-2 h-4 w-4" />
+          Adicionar Cliente
+        </Button>
       </div>
+
+      {/* Alerta de duplicatas */}
+      {duplicates.length > 0 && (
+        <Card className="border-amber-300 bg-amber-50">
+          <CardHeader className="py-3">
+            <CardTitle className="text-sm text-amber-800 flex items-center gap-2">
+              <Merge className="h-4 w-4" />
+              Clientes duplicados detectados
+            </CardTitle>
+            <CardDescription className="text-amber-700">
+              Os seguintes clientes possuem mesmo nome e documento. Você pode unificá-los.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-0 pb-3">
+            {duplicates.map(([a, b], idx) => (
+              <div key={idx} className="flex items-center gap-4 text-sm py-1">
+                <span className="font-medium">{a.name}</span>
+                <span className="text-muted-foreground">({a.doc})</span>
+                <span className="text-muted-foreground">—</span>
+                <span className="font-mono text-xs">{String(a.userId)}</span>
+                <span className="text-muted-foreground">↔</span>
+                <span className="font-mono text-xs">{String(b.userId)}</span>
+                <Button variant="outline" size="sm" onClick={() => openMergeDialog(a, b)}>
+                  <Merge className="mr-1 h-3 w-3" />
+                  Unificar
+                </Button>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -259,7 +512,7 @@ export default function WalletsDashboard() {
               </TableHeader>
               <TableBody>
                 {filteredClients.map((client) => (
-                  <TableRow key={client.userId}>
+                  <TableRow key={String(client.userId)}>
                     <TableCell className="font-medium">
                       {client.name || client.tradingName || client.businessName || "—"}
                     </TableCell>
@@ -278,14 +531,32 @@ export default function WalletsDashboard() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleOpenModal(client)}
-                      >
-                        <Wallet className="mr-2 h-4 w-4" />
-                        Gerenciar
-                      </Button>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEditClient(client)}
+                        >
+                          <Pencil className="mr-1 h-3 w-3" />
+                          Editar
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => startManualMerge(client)}
+                        >
+                          <Merge className="mr-1 h-3 w-3" />
+                          Unificar
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenModal(client)}
+                        >
+                          <Wallet className="mr-2 h-4 w-4" />
+                          Gerenciar
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -302,6 +573,7 @@ export default function WalletsDashboard() {
         </CardContent>
       </Card>
 
+      {/* Modal: Gerenciar Carteiras */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
@@ -310,7 +582,7 @@ export default function WalletsDashboard() {
               Adicione ou remova carteiras para {selectedClient?.name || selectedClient?.tradingName}.
             </DialogDescription>
           </DialogHeader>
-          
+
           <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto px-1">
             {editingWallets.map((wallet, index) => (
               <div key={index} className="flex gap-4 items-start p-4 border rounded-lg bg-muted/20">
@@ -354,7 +626,7 @@ export default function WalletsDashboard() {
                 </Button>
               </div>
             ))}
-            
+
             {editingWallets.length === 0 && (
               <div className="text-center py-8 text-muted-foreground">
                 Nenhuma carteira adicionada.
@@ -373,6 +645,143 @@ export default function WalletsDashboard() {
             </Button>
             <Button onClick={handleSave}>Salvar Alterações</Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Adicionar Cliente */}
+      <Dialog open={isAddClientOpen} onOpenChange={setIsAddClientOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Adicionar Cliente</DialogTitle>
+            <DialogDescription>
+              Cadastre um novo cliente informando nome e documento.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <label className="text-sm font-medium">Nome</label>
+              <Input
+                value={newClientName}
+                onChange={(e) => setNewClientName(e.target.value)}
+                placeholder="Nome do cliente"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">CNPJ / CPF</label>
+              <Input
+                value={newClientDoc}
+                onChange={(e) => setNewClientDoc(formatDocument(e.target.value))}
+                placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                maxLength={18}
+                inputMode="numeric"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAddClientOpen(false)}>Cancelar</Button>
+            <Button onClick={handleAddClient} disabled={isAddingSaving}>
+              {isAddingSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Adicionar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Editar Cliente */}
+      <Dialog open={isEditClientOpen} onOpenChange={setIsEditClientOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Editar Cliente</DialogTitle>
+            <DialogDescription>
+              Altere o nome ou documento. Todas as operações vinculadas serão atualizadas.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <label className="text-sm font-medium">Nome</label>
+              <Input
+                value={editClientName}
+                onChange={(e) => setEditClientName(e.target.value)}
+                placeholder="Nome do cliente"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">CNPJ / CPF</label>
+              <Input
+                value={editClientDoc}
+                onChange={(e) => setEditClientDoc(formatDocument(e.target.value))}
+                placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                maxLength={18}
+                inputMode="numeric"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditClientOpen(false)}>Cancelar</Button>
+            <Button onClick={handleEditClient} disabled={isEditSaving}>
+              {isEditSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Unificar Clientes */}
+      <Dialog open={isMergeOpen} onOpenChange={setIsMergeOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Unificar Clientes</DialogTitle>
+            <DialogDescription>
+              Todas as operações e carteiras de <strong>{mergeSource?.name}</strong> ({String(mergeSource?.userId)}) serão movidas para <strong>{mergeTarget?.name}</strong> ({String(mergeTarget?.userId)}).
+              Esta ação não pode ser desfeita.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-md text-sm text-amber-900">
+              <p className="font-semibold mb-1">⚠️ Atenção</p>
+              <p>O cliente <strong>{mergeSource?.name}</strong> será removido e todas as suas operações e carteiras serão transferidas para <strong>{mergeTarget?.name}</strong>.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsMergeOpen(false)}>Cancelar</Button>
+            <Button variant="destructive" onClick={handleMerge} disabled={isMerging}>
+              {isMerging && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Confirmar Unificação
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Selecionar cliente destino para unificação manual */}
+      <Dialog open={isManualMergeOpen} onOpenChange={setIsManualMergeOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Unificar com qual cliente?</DialogTitle>
+            <DialogDescription>
+              Selecione o cliente que receberá todas as operações e carteiras de <strong>{manualMergeSource?.name}</strong> ({manualMergeSource?.doc || "sem doc"}).
+              O cliente <strong>{manualMergeSource?.name}</strong> será removido após a unificação.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 max-h-[40vh] overflow-y-auto space-y-2">
+            {clients
+              .filter((c) => String(c.userId) !== String(manualMergeSource?.userId))
+              .map((c) => (
+                <button
+                  key={String(c.userId)}
+                  className="w-full flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors text-left"
+                  onClick={() => confirmManualMerge(c)}
+                >
+                  <div>
+                    <span className="font-medium text-sm">{c.name || c.tradingName || "—"}</span>
+                    {c.doc && <span className="ml-2 text-xs text-muted-foreground">{c.doc}</span>}
+                  </div>
+                  <Merge className="h-4 w-4 text-muted-foreground" />
+                </button>
+              ))}
+            {clients.filter((c) => String(c.userId) !== String(manualMergeSource?.userId)).length === 0 && (
+              <p className="text-center text-sm text-muted-foreground py-4">Nenhum outro cliente disponível.</p>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

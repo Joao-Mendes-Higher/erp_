@@ -19,9 +19,28 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid } from "recharts";
 import { getOperations } from "@/services/operationService";
 import type { Operation } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
-import { CommercialNav } from "./commercial-nav";
 
 const DEFAULT_RANGE_DAYS = 29;
+
+// Alíquotas individuais de impostos
+const TAX_RATES = {
+  irpj: 0.048,
+  csll: 0.0288,
+  iss: 0.05,
+  pis: 0.0065,
+  cofins: 0.03,
+  iof: 0.0038,
+};
+
+function calcTaxesTotal(base: number, modality: string) {
+  const irpj = base * TAX_RATES.irpj;
+  const csll = base * TAX_RATES.csll;
+  const iss = base * TAX_RATES.iss;
+  const pis = base * TAX_RATES.pis;
+  const cofins = base * TAX_RATES.cofins;
+  const iof = modality === 'Câmbio' ? base * TAX_RATES.iof : 0;
+  return irpj + csll + iss + pis + cofins + iof;
+}
 
 type SortField = "client" | "volume" | "count";
 type SortDirection = "asc" | "desc" | null;
@@ -57,6 +76,26 @@ export default function CommercialDashboard() {
     const from = startOfDay(subDays(to, DEFAULT_RANGE_DAYS));
     return { from, to };
   });
+  const [feesMap, setFeesMap] = useState<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const loadFees = async () => {
+      try {
+        const res = await fetch('/api/admin/spreads', { cache: 'no-store' });
+        const data = await res.json();
+        const map = new Map<string, number>();
+        (data.fees || []).forEach((f: { name: string; feePercent: number }) => {
+          if (f && typeof f.name === 'string') {
+            map.set(f.name.toLowerCase(), Number(f.feePercent) || 0);
+          }
+        });
+        setFeesMap(map);
+      } catch (e) {
+        console.error('Erro ao carregar taxas de bancos/corretoras', e);
+      }
+    };
+    loadFees();
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -129,6 +168,8 @@ export default function CommercialDashboard() {
       string,
       {
         client: string;
+        cnpj: string;
+        clientKey: string;
         volume: number;
         count: number;
         revenue: number;
@@ -138,14 +179,16 @@ export default function CommercialDashboard() {
 
     filteredOperations.forEach((op) => {
       const client = op.companyName || op.customer || "Cliente não informado";
+      const cnpj = (op.cnpj || '').trim();
+      const clientKey = `${client}|${cnpj}`;
       const volume = computeVolume(op);
       const revenue = computeRevenue(op);
       const current =
-        map.get(client) ?? { client, volume: 0, count: 0, revenue: 0, avgMargin: 0 };
+        map.get(clientKey) ?? { client, cnpj, clientKey, volume: 0, count: 0, revenue: 0, avgMargin: 0 };
       current.volume += volume;
       current.count += 1;
       current.revenue += revenue;
-      map.set(client, current);
+      map.set(clientKey, current);
     });
 
     return Array.from(map.values()).map((item) => ({
@@ -154,6 +197,66 @@ export default function CommercialDashboard() {
     }));
   }, [filteredOperations]);
 
+  const inferRepasseHigherPercent = (op: Operation): number => {
+    if (op.modality === 'Câmbio') {
+      const p = op.repasse ?? 0;
+      return p <= 40 ? Math.max(0, 100 - p) : p;
+    }
+    if (op.modality === 'OTC' && op.otcType === 'Indicador') {
+      return Math.max(0, 100 - (op.repasse ?? 0));
+    }
+    return op.repasse ?? 0;
+  };
+
+  const calcPixFeeBRL = (op: Operation): number => {
+    const type = op.pixProviderFeeType;
+    const value = Number(op.pixProviderFeeValue ?? 0);
+    if (!type || !value || value <= 0) return 0;
+    if (type === 'fixed') return value;
+    const base = Number(op.faturamento ?? op.operationValue ?? op.brlValue ?? 0);
+    return base * (value / 100);
+  };
+
+  const computeOpTaxes = (op: Operation): number => {
+    if (op.status !== 'Concluída') return 0;
+    const lucroBruto = op.receitaBruta ?? (op.spreadBRL !== undefined ? op.spreadBRL : (op.operationValue !== undefined && op.spreadPercent !== undefined ? op.operationValue * op.spreadPercent : 0));
+    const cfp = feesMap.get((op.bank || '').toLowerCase());
+    const rhp = cfp !== undefined ? Math.max(0, 100 - cfp) : inferRepasseHigherPercent(op);
+    const rhv = lucroBruto * (rhp / 100);
+    const corretoraValor = lucroBruto - rhv;
+    const taxesVal = calcTaxesTotal(rhv, op.modality);
+    const pixFee = calcPixFeeBRL(op);
+    let total = corretoraValor + taxesVal + pixFee;
+
+    // Incluir repasse para indicador
+    if (op.modality === 'OTC' && op.otcType === 'Indicador') {
+      const receitaLiquidaTotal = rhv - (taxesVal + pixFee);
+      const repasseIndicadorPercent = op.repasse ?? 0;
+      total += receitaLiquidaTotal * (repasseIndicadorPercent / 100);
+    }
+
+    return total;
+  };
+
+  // Recalcular receita líquida de verdade (espelhando finance-clients.tsx)
+  const computeReceitaLiquida = (op: Operation): number => {
+    if (op.status !== 'Concluída') return 0;
+    const lucroBruto = op.receitaBruta ?? (op.spreadBRL !== undefined ? op.spreadBRL : (op.operationValue !== undefined && op.spreadPercent !== undefined ? op.operationValue * op.spreadPercent : 0));
+    const cfp = feesMap.get((op.bank || '').toLowerCase());
+    const rhp = cfp !== undefined ? Math.max(0, 100 - cfp) : inferRepasseHigherPercent(op);
+    const rhv = lucroBruto * (rhp / 100);
+    const pixFee = calcPixFeeBRL(op);
+    const taxesVal = calcTaxesTotal(rhv, op.modality);
+    const receitaLiquidaTotal = rhv - (taxesVal + pixFee);
+
+    if (op.modality === 'OTC' && op.otcType === 'Indicador') {
+      const repasseIndicadorPercent = op.repasse ?? 0;
+      const repasseIndicadorValor = receitaLiquidaTotal * (repasseIndicadorPercent / 100);
+      return receitaLiquidaTotal - repasseIndicadorValor;
+    }
+    return receitaLiquidaTotal;
+  };
+
   const currentMonthStats = useMemo(() => {
     const map = new Map<
       string,
@@ -161,6 +264,7 @@ export default function CommercialDashboard() {
         monthVolume: number;
         monthRevenue: number;
         monthCount: number;
+        monthTaxes: number;
       }
     >();
 
@@ -169,25 +273,29 @@ export default function CommercialDashboard() {
       const d = op.date instanceof Date ? op.date : new Date(op.date);
       if (d < monthStart || d > monthEnd) return;
       const client = op.companyName || op.customer || "Cliente não informado";
+      const cnpj = (op.cnpj || '').trim();
+      const clientKey = `${client}|${cnpj}`;
       const volume = computeVolume(op);
-      const revenue = computeRevenue(op);
+      const revenue = computeReceitaLiquida(op);
+      const taxes = computeOpTaxes(op);
       const current =
-        map.get(client) ?? { monthVolume: 0, monthRevenue: 0, monthCount: 0 };
+        map.get(clientKey) ?? { monthVolume: 0, monthRevenue: 0, monthCount: 0, monthTaxes: 0 };
       current.monthVolume += volume;
       current.monthRevenue += revenue;
       current.monthCount += 1;
-      map.set(client, current);
+      current.monthTaxes += taxes;
+      map.set(clientKey, current);
     });
 
     const obj: Record<
       string,
-      { monthVolume: number; monthRevenue: number; monthCount: number }
+      { monthVolume: number; monthRevenue: number; monthCount: number; monthTaxes: number }
     > = {};
     map.forEach((value, key) => {
       obj[key] = value;
     });
     return obj;
-  }, [operations, monthStart, monthEnd]);
+  }, [operations, monthStart, monthEnd, feesMap]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -218,12 +326,12 @@ export default function CommercialDashboard() {
     if (sortField && sortDirection) {
       result.sort((a, b) => {
         let comparison = 0;
-        const aMonth = currentMonthStats[a.client] ?? {
+        const aMonth = currentMonthStats[a.clientKey] ?? {
           monthVolume: 0,
           monthRevenue: 0,
           monthCount: 0,
         };
-        const bMonth = currentMonthStats[b.client] ?? {
+        const bMonth = currentMonthStats[b.clientKey] ?? {
           monthVolume: 0,
           monthRevenue: 0,
           monthCount: 0,
@@ -241,8 +349,8 @@ export default function CommercialDashboard() {
     } else {
       // Ordenação padrão por volume (maior para menor) usando mês atual
       result.sort((a, b) => {
-        const aMonth = currentMonthStats[a.client]?.monthVolume ?? 0;
-        const bMonth = currentMonthStats[b.client]?.monthVolume ?? 0;
+        const aMonth = currentMonthStats[a.clientKey]?.monthVolume ?? 0;
+        const bMonth = currentMonthStats[b.clientKey]?.monthVolume ?? 0;
         return bMonth - aMonth;
       });
     }
@@ -263,8 +371,8 @@ export default function CommercialDashboard() {
     return <ArrowUpDown className="ml-2 h-4 w-4 opacity-50" />;
   };
 
-  const openDetail = (clientName: string) => {
-    setSelectedClient(clientName);
+  const openDetail = (clientKey: string) => {
+    setSelectedClient(clientKey);
     setIsDetailDialogOpen(true);
     setEstimateMode("edit");
   };
@@ -273,9 +381,9 @@ export default function CommercialDashboard() {
   useEffect(() => {
     const loadSalespersons = async () => {
       const clients = clientAggregations.map((c) => c.client);
-      
+
       const salespersonsMap: Record<string, string> = {};
-      
+
       await Promise.all(
         clients.map(async (clientName) => {
           try {
@@ -289,7 +397,7 @@ export default function CommercialDashboard() {
           }
         })
       );
-      
+
       setClientSalespersons((prev) => {
         const updated = { ...prev };
         Object.keys(salespersonsMap).forEach((key) => {
@@ -314,7 +422,7 @@ export default function CommercialDashboard() {
       try {
         const res = await fetch(`/api/commercial-estimates?clientName=${encodeURIComponent(selectedClient)}`);
         const data = await res.json();
-        
+
         if (data.ok && data.estimate && typeof data.estimate.volumeEstimate === "number") {
           const estimateValue = data.estimate.volumeEstimate.toFixed(2).replace(".", ",");
           // Usar apenas o nome do cliente como chave, sem mês
@@ -414,18 +522,10 @@ export default function CommercialDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Visão Comercial</h2>
-          <p className="text-sm text-muted-foreground">Acompanhamento por cliente dentro do período selecionado.</p>
-        </div>
-        <div className="flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Período:</span>
-          <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
-        </div>
+      <div className="flex items-center gap-2 text-sm">
+        <span className="text-muted-foreground">Período:</span>
+        <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
       </div>
-
-      <CommercialNav />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <MetricCard
@@ -442,7 +542,7 @@ export default function CommercialDashboard() {
 
       <Card className="border border-border/70 bg-card">
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
-    <div>
+          <div>
             <CardTitle>Série temporal por cliente</CardTitle>
             <CardDescription>Curvas de volumetria dos principais clientes no período</CardDescription>
           </div>
@@ -560,21 +660,30 @@ export default function CommercialDashboard() {
                         {getSortIcon("count")}
                       </Button>
                     </TableHead>
+                    <TableHead className="text-right">Taxas/Tarifas</TableHead>
                     <TableHead>Comercial</TableHead>
                     <TableHead className="text-right">Detalhado</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {sortedAndFilteredClients.map((client) => {
-                    const monthStats = currentMonthStats[client.client] ?? {
+                    const monthStats = currentMonthStats[client.clientKey] ?? {
                       monthVolume: 0,
                       monthRevenue: 0,
                       monthCount: 0,
+                      monthTaxes: 0,
                     };
+                    // Verificar se há clientes com nomes iguais
+                    const hasDuplicateName = sortedAndFilteredClients.filter(c => c.client === client.client).length > 1;
 
                     return (
-                      <TableRow key={client.client}>
-                        <TableCell className="font-medium">{client.client}</TableCell>
+                      <TableRow key={client.clientKey}>
+                        <TableCell className="font-medium">
+                          {client.client}
+                          {hasDuplicateName && client.cnpj && (
+                            <span className="block text-xs text-muted-foreground">{client.cnpj}</span>
+                          )}
+                        </TableCell>
                         <TableCell className="text-right">
                           {monthStats.monthVolume.toLocaleString("pt-BR", {
                             style: "currency",
@@ -582,6 +691,11 @@ export default function CommercialDashboard() {
                           })}
                         </TableCell>
                         <TableCell className="text-right">{monthStats.monthCount}</TableCell>
+                        <TableCell className="text-right">
+                          <span className="text-red-600">
+                            {monthStats.monthTaxes.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                          </span>
+                        </TableCell>
                         <TableCell>
                           {editingSalesperson === client.client ? (
                             <Input
@@ -619,7 +733,7 @@ export default function CommercialDashboard() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => openDetail(client.client)}
+                            onClick={() => openDetail(client.clientKey)}
                           >
                             <Eye className="mr-2 h-4 w-4" />
                             Ver detalhado
@@ -637,7 +751,7 @@ export default function CommercialDashboard() {
       <Dialog open={isDetailDialogOpen} onOpenChange={setIsDetailDialogOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Detalhado - {selectedClient}</DialogTitle>
+            <DialogTitle>Detalhado - {selectedClient?.split('|')[0]}</DialogTitle>
             <DialogDescription className="flex items-center justify-between gap-4 flex-wrap">
               <span>Estimativa e realizado para o mês selecionado.</span>
               <div className="flex items-center gap-2 text-xs">
@@ -666,10 +780,11 @@ export default function CommercialDashboard() {
                   monthCount: 0,
                 };
                 // Usar apenas o nome do cliente como chave, sem mês
-                const estimateString = clientEstimates[selectedClient] ?? "";
+                const displayName = selectedClient.split('|')[0];
+                const estimateString = clientEstimates[displayName] ?? "";
                 const estimateValue =
                   estimateString.trim() === "" ? 0 : parseFloat(estimateString.replace(",", ".")) || 0;
-                const agg = clientAggregations.find((c) => c.client === selectedClient);
+                const agg = clientAggregations.find((c) => c.clientKey === selectedClient);
                 const avgMargin = agg?.avgMargin ?? 0;
                 const estimatedRevenue = estimateValue * avgMargin;
 
@@ -748,12 +863,12 @@ export default function CommercialDashboard() {
                               inputMode="decimal"
                               step="0.01"
                               value={estimateString}
-                            onChange={(e) =>
-                              setClientEstimates((prev) => ({
-                                ...prev,
-                                [selectedClient]: e.target.value,
-                              }))
-                            }
+                              onChange={(e) =>
+                                setClientEstimates((prev) => ({
+                                  ...prev,
+                                  [displayName]: e.target.value,
+                                }))
+                              }
                               className="h-9 max-w-xs text-right"
                               placeholder="0,00"
                             />
@@ -786,8 +901,8 @@ export default function CommercialDashboard() {
                               (estimateValue > 0 && monthStats.monthVolume < estimateValue
                                 ? "text-red-600"
                                 : estimateValue > 0
-                                ? "text-emerald-600"
-                                : "")
+                                  ? "text-emerald-600"
+                                  : "")
                             }
                           >
                             {monthStats.monthVolume.toLocaleString("pt-BR", {
@@ -839,8 +954,8 @@ export default function CommercialDashboard() {
                               (estimatedRevenue > 0 && monthStats.monthRevenue < estimatedRevenue
                                 ? "text-red-600"
                                 : estimatedRevenue > 0
-                                ? "text-emerald-600"
-                                : "")
+                                  ? "text-emerald-600"
+                                  : "")
                             }
                           >
                             {monthStats.monthRevenue.toLocaleString("pt-BR", {

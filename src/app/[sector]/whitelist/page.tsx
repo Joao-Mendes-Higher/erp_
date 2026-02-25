@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
 import {
   Table,
   TableBody,
@@ -71,7 +73,7 @@ export default function WhitelistPage() {
         ...prev,
       ]);
       setEmail("");
-      await load(1); 
+      await load(1);
       toast({
         title: "E-mail liberado",
         description: "O e-mail foi liberado para cadastro.",
@@ -91,7 +93,7 @@ export default function WhitelistPage() {
 
   useEffect(() => {
     load(page);
-    
+
   }, [page]);
 
   function renderCodeCell(code?: string) {
@@ -111,13 +113,20 @@ export default function WhitelistPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight">
-          Liberar e-mails para cadastro
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Gerencie a whitelist de e-mails autorizados a criar cadastro.
-        </p>
+      <div className="flex items-center gap-3">
+        <Link href="/comercial/dashboard">
+          <Button variant="outline" size="icon" className="h-9 w-9">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+        </Link>
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">
+            Liberar e-mails para cadastro
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Gerencie a whitelist de e-mails autorizados a criar cadastro.
+          </p>
+        </div>
       </div>
 
       <Card>

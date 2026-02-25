@@ -12,6 +12,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
@@ -65,6 +66,7 @@ export default function FinanceDashboard() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isMigrating, setIsMigrating] = useState(false);
+  const [modalityFilter, setModalityFilter] = useState<"all" | "OTC" | "Câmbio">("all");
   const { toast } = useToast();
 
   const [selectedOp, setSelectedOp] = useState<Operation | null>(null);
@@ -82,14 +84,6 @@ export default function FinanceDashboard() {
       setIsLoading(false);
     }
   };
-
-  const filteredOperationsFinance = useMemo(() => {
-    return operations.filter((op) => {
-      if (!op.date) return false;
-      const opDate = startOfDay(op.date instanceof Date ? op.date : new Date(op.date));
-      return !isBefore(opDate, dateRange.from) && !isAfter(opDate, dateRange.to);
-    });
-  }, [operations, dateRange]);
 
   const handleSaveModal = async (
     operationId: string,
@@ -178,14 +172,17 @@ export default function FinanceDashboard() {
     loadFees();
   }, []);
 
-  // Filtrar operações por data
+  // Filtrar operações por data e tipo de operação
   const filteredOperations = useMemo(() => {
     return operations.filter((op) => {
       if (!op.date) return false;
       const opDate = startOfDay(op.date instanceof Date ? op.date : new Date(op.date));
-      return !isBefore(opDate, dateRange.from) && !isAfter(opDate, dateRange.to);
+      const inDateRange = !isBefore(opDate, dateRange.from) && !isAfter(opDate, dateRange.to);
+      if (!inDateRange) return false;
+      if (modalityFilter !== "all" && op.modality !== modalityFilter) return false;
+      return true;
     });
-  }, [operations, dateRange]);
+  }, [operations, dateRange, modalityFilter]);
 
   // Função auxiliar para inferir repasse Higher
   const inferRepasseHigherPercent = (op: Operation): number => {
@@ -216,6 +213,80 @@ export default function FinanceDashboard() {
     return base * (value / 100);
   };
 
+  // Helper para obter o valor da operação em BRL (mesma lógica do dashboard comercial)
+  const computeOperationVolumeBRL = (operation: Operation): number => {
+    const { operationValue, brlValue, currencyValue, clientRate } = operation;
+    const fallback = currencyValue && clientRate ? currencyValue * clientRate : 0;
+    const value = operationValue ?? brlValue ?? fallback;
+    return Number.isFinite(value) ? value : 0;
+  };
+
+  // Cálculo central do modal (usado nos detalhes, exportações e métricas)
+  const computeModalCore = (op: Operation) => {
+    const operationValue = op.operationValue ?? op.brlValue;
+
+    const lucroBruto = op.receitaBruta ?? (op.spreadBRL !== undefined
+      ? op.spreadBRL
+      : (operationValue !== undefined && op.spreadPercent !== undefined
+        ? operationValue * op.spreadPercent
+        : 0));
+
+    const configuredFeePercent = feesMap.get((op.bank || '').toLowerCase());
+
+    let corretoraPercent = 0;
+    let repasseHigherPercent = 0;
+
+    if (configuredFeePercent !== undefined) {
+      // Quando há taxa configurada, ela é sempre a % da corretora sobre a Receita Bruta (lucroBruto)
+      corretoraPercent = configuredFeePercent;
+
+      // Para OTC Indicador: o Indicador NÃO é abatido da base bruta.
+      // A base de impostos da Higher é a Receita Bruta menos a taxa de banco/corretora.
+      // Portanto, Repasse Higher % = 100% - % Corretora.
+      repasseHigherPercent = Math.max(0, 100 - corretoraPercent);
+    } else {
+      // Sem taxa configurada, usamos a inferência padrão (mantendo compatibilidade com registros antigos)
+      repasseHigherPercent = inferRepasseHigherPercent(op);
+      corretoraPercent = Math.max(0, 100 - repasseHigherPercent);
+    }
+
+    const corretoraValor = lucroBruto * (corretoraPercent / 100);
+    const repasseHigherValor = lucroBruto * (repasseHigherPercent / 100);
+
+    const pixProviderFeeBRL = calcPixProviderFeeBRL(op);
+    const taxes = calcTaxes(repasseHigherValor, op.modality);
+
+    // Receita Líquida Total (antes da divisão Indicador/Higher)
+    // Sempre recalcular a partir dos valores atuais (não usar op.receitaLiquida salvo)
+    const receitaLiquidaTotal = repasseHigherValor - (taxes.total + pixProviderFeeBRL);
+
+    // Para OTC Indicador: calcular repasse do Indicador sobre Receita Líquida Total
+    let repasseIndicadorPercent = 0;
+    let repasseIndicadorValor = 0;
+    let receitaLiquidaHigher = receitaLiquidaTotal;
+
+    if (op.modality === 'OTC' && op.otcType === 'Indicador') {
+      repasseIndicadorPercent = op.repasse ?? 0;
+      repasseIndicadorValor = receitaLiquidaTotal * (repasseIndicadorPercent / 100);
+      receitaLiquidaHigher = receitaLiquidaTotal - repasseIndicadorValor; // Restante para Higher
+    }
+
+    return {
+      operationValue,
+      lucroBruto,
+      repasseHigherPercent,
+      repasseHigherValor,
+      corretoraPercent,
+      corretoraValor,
+      pixProviderFeeBRL,
+      taxes,
+      receitaLiquidaTotal,
+      repasseIndicadorPercent,
+      repasseIndicadorValor,
+      receitaLiquidaHigher,
+    };
+  };
+
   const openCalculator = (op: Operation) => {
     setSelectedOp(op);
     setIsCalcOpen(true);
@@ -225,102 +296,70 @@ export default function FinanceDashboard() {
   const metrics = useMemo(() => {
     const opsForeignCrypto = filteredOperations.filter(op => op.currency !== 'BRL');
 
-    // Calcular total de valores de moedas estrangeiras/cripto (convertido para BRL)
-    let totalValorForeignCrypto = 0;
-    opsForeignCrypto.forEach(op => {
-      const operationValue = op.operationValue ?? op.brlValue;
-      totalValorForeignCrypto += operationValue ?? 0;
+    // Total de volumetria em BRL (mesma regra do dashboard comercial)
+    let totalVolumeBRL = 0;
+    filteredOperations.forEach(op => {
+      totalVolumeBRL += computeOperationVolumeBRL(op);
     });
 
-    // Breakdown por moeda/cripto (apenas moedas estrangeiras e cripto, excluindo BRL)
+    // Total de valores de moedas estrangeiras/cripto (para breakdown)
+    let totalValorForeignCrypto = 0;
+    opsForeignCrypto.forEach(op => {
+      totalValorForeignCrypto += computeOperationVolumeBRL(op);
+    });
+
+    // Breakdown por moeda/cripto (apenas moedas ≠ BRL)
     const breakdownByCurrency = new Map<string, number>();
     filteredOperations.forEach(op => {
       if (op.currency && op.currency !== 'BRL') {
-        const operationValue = op.operationValue ?? op.brlValue ?? 0;
+        const vol = computeOperationVolumeBRL(op);
         const current = breakdownByCurrency.get(op.currency) ?? 0;
-        breakdownByCurrency.set(op.currency, current + operationValue);
+        breakdownByCurrency.set(op.currency, current + vol);
       }
     });
 
-    // Converter Map para array ordenado por valor (maior primeiro)
     const breakdownArray = Array.from(breakdownByCurrency.entries())
       .map(([currency, total]) => ({ currency, total }))
       .sort((a, b) => b.total - a.total);
 
+    // Receita Bruta (Higher), Receita Líquida (Higher) e Taxas agregadas
     let totalReceitaBruta = 0;
     let totalReceitaLiquida = 0;
-
     let totalTaxasPagas = 0;
 
     filteredOperations.forEach(op => {
-      if (op.status === 'Concluída') {
-        const operationValue = op.operationValue ?? op.brlValue;
-        const lucroBruto = op.receitaBruta ?? (op.spreadBRL !== undefined
-          ? op.spreadBRL
-          : (operationValue !== undefined && op.spreadPercent !== undefined
-            ? operationValue * op.spreadPercent
-            : 0));
+      if (op.status !== 'Concluída') return;
 
-        totalReceitaBruta += lucroBruto ?? 0;
+      const core = computeModalCore(op);
 
-        const pixFeeBRL = calcPixProviderFeeBRL(op);
-
-
-        totalTaxasPagas += pixFeeBRL;
-
-
-        // Calcular receita líquida usando a mesma lógica do buildModalCalcData
-        if (lucroBruto !== undefined && lucroBruto > 0) {
-          // Repasse Higher (%) considerando, quando houver, taxa de banco/corretora
-          const configuredFeePercent = feesMap.get((op.bank || '').toLowerCase());
-
-          let repassePercent: number;
-
-          if (configuredFeePercent !== undefined) {
-            const isOtcIndicador = op.modality === 'OTC' && op.otcType === 'Indicador';
-            const indicadorPercent = isOtcIndicador ? (op.repasse ?? 0) : 0;
-            const totalDeductionPercent = indicadorPercent + configuredFeePercent;
-            repassePercent = Math.max(0, 100 - totalDeductionPercent);
-          } else {
-            repassePercent = inferRepasseHigherPercent(op);
-          }
-
-          const repasseValor = lucroBruto * (repassePercent / 100);
-          const taxes = calcTaxes(repasseValor, op.modality);
-
-          totalTaxasPagas += taxes.total;
-
-          // Receita Líquida Total (antes da divisão Indicador/Higher)
-          const receitaLiquidaTotalCalc =
-            op.receitaLiquida ?? (repasseValor - (taxes.total + pixFeeBRL));
-
-          // Para OTC Indicador: calcular repasse do Indicador sobre Receita Líquida Total
-          let receitaLiquidaFinal = receitaLiquidaTotalCalc;
-          if (op.modality === 'OTC' && op.otcType === 'Indicador') {
-            const indicadorPercent = op.repasse ?? 0;
-            const receitaLiquidaTotal = op.receitaLiquida ?? receitaLiquidaTotalCalc;
-            if (receitaLiquidaTotal !== undefined) {
-              const repasseIndicadorValor = receitaLiquidaTotal * (indicadorPercent / 100);
-              receitaLiquidaFinal = receitaLiquidaTotal - repasseIndicadorValor; // Restante para Higher
-            }
-          }
-
-          totalReceitaLiquida += receitaLiquidaFinal ?? 0;
-        } else {
-          // Se não tem lucroBruto, mantém fallback para receitaLiquida salva
-          totalReceitaLiquida += op.receitaLiquida ?? 0;
-        }
+      if (!core || core.lucroBruto <= 0) {
+        // Fallback para registros antigos sem lucroBruto
+        totalReceitaLiquida += op.receitaLiquida ?? 0;
+        return;
       }
+
+      // Receita Bruta = lucroBruto (spread total antes de qualquer dedução)
+      totalReceitaBruta += core.lucroBruto ?? 0;
+
+      // Taxas agregadas: corretora + impostos + PIX + Indicador (quando houver)
+      totalTaxasPagas += (core.corretoraValor ?? 0)
+        + (core.taxes.total ?? 0)
+        + (core.pixProviderFeeBRL ?? 0)
+        + (core.repasseIndicadorValor ?? 0);
+
+      // Receita Líquida final da Higher
+      totalReceitaLiquida += core.receitaLiquidaHigher ?? 0;
     });
 
     return {
+      totalVolumeBRL,
       totalValorForeignCrypto,
       totalReceitaBruta,
       totalReceitaLiquida,
       totalTaxasPagas,
       breakdownByCurrency: breakdownArray,
     };
-  }, [filteredOperations]);
+  }, [filteredOperations, feesMap]);
 
 
   // Cálculo de modal agora é automático no registro da operação
@@ -332,55 +371,8 @@ export default function FinanceDashboard() {
   };
 
   const buildModalCalcData = (op: Operation) => {
-    const operationValue = op.operationValue ?? op.brlValue;
-    const lucroBruto = op.receitaBruta ?? (op.spreadBRL !== undefined
-      ? op.spreadBRL
-      : (operationValue * (op.spreadPercent ?? 0)));
-
-    // Repasse Higher (%) e Taxa Corretora (%)
-    // Regra:
-    // - Se houver taxa configurada para o banco/corretora, ela é a % da corretora
-    //   e o Repasse Higher passa a ser 100% - taxaCorretora.
-    // - Se NÃO houver taxa configurada, usamos a inferência baseada em op.repasse
-    //   (mantendo compatibilidade com registros antigos).
     const configuredFeePercent = feesMap.get((op.bank || '').toLowerCase());
-
-    let repassePercent: number;
-    let corretoraPercent: number;
-
-    if (configuredFeePercent !== undefined) {
-      const isOtcIndicador = op.modality === 'OTC' && op.otcType === 'Indicador';
-      const indicadorPercent = isOtcIndicador ? (op.repasse ?? 0) : 0;
-
-      corretoraPercent = configuredFeePercent;
-      const totalDeductionPercent = indicadorPercent + corretoraPercent;
-      repassePercent = Math.max(0, 100 - totalDeductionPercent);
-    } else {
-      // Sem taxa configurada, usa a inferência padrão
-      repassePercent = inferRepasseHigherPercent(op);
-      corretoraPercent = Math.max(0, 100 - repassePercent);
-    }
-
-    // Tributos calculados sobre o Repasse Higher (base de receita da Higher)
-    const repasseValor = lucroBruto * (repassePercent / 100); // Repasse Higher (R$)
-    const taxes = calcTaxes(repasseValor, op.modality);
-    const corretoraValor = lucroBruto * (corretoraPercent / 100);
-    const pixProviderFeeBRL = calcPixProviderFeeBRL(op);
-
-    // Receita Líquida Total (antes da divisão Indicador/Higher)
-    const receitaLiquidaTotal =
-      op.receitaLiquida ?? (repasseValor - (taxes.total + pixProviderFeeBRL));
-
-    // Para OTC Indicador: calcular repasse do Indicador sobre Receita Líquida Total
-    let repasseIndicadorPercent = 0;
-    let repasseIndicadorValor = 0;
-    let receitaLiquidaFinal = receitaLiquidaTotal;
-
-    if (op.modality === 'OTC' && op.otcType === 'Indicador') {
-      repasseIndicadorPercent = op.repasse ?? 0;
-      repasseIndicadorValor = receitaLiquidaTotal * (repasseIndicadorPercent / 100);
-      receitaLiquidaFinal = receitaLiquidaTotal - repasseIndicadorValor; // Restante para Higher
-    }
+    const core = computeModalCore(op);
 
     // Provedor unificado: Câmbio -> cambioProvider; OTC Indicador -> otcIndicator; OTC Nativa Higher -> "Higher"
     const provider = op.modality === 'Câmbio'
@@ -406,25 +398,25 @@ export default function FinanceDashboard() {
       provider,
       bank: op.bank,
       corretoraPercentSource: configuredFeePercent !== undefined ? 'config' : 'fallback',
-      repasseHigherPercent: round(repassePercent, 2),
-      repasseHigherValor: round(repasseValor, 2),
-      corretoraPercent: round(corretoraPercent, 2),
-      corretoraValor: round(corretoraValor, 2),
-      operationValue: round(operationValue, 2),
-      lucroBruto: round(lucroBruto, 2),
-      repasseIndicadorPercent: round(repasseIndicadorPercent, 2),
-      repasseIndicadorValor: round(repasseIndicadorValor, 2),
-      irpj: round(taxes.irpj, 2),
-      csll: round(taxes.csll, 2),
-      iss: round(taxes.iss, 2),
-      pis: round(taxes.pis, 2),
-      cofins: round(taxes.cofins, 2),
-      iof: round(taxes.iof, 2),
-      totalImpostos: round(taxes.total, 2),
-      repasseValor: round(repasseValor, 2),
-      pixProviderFeeBRL: round(pixProviderFeeBRL, 2),
-      receitaLiquida: round(receitaLiquidaFinal, 2),
-      receitaLiquidaTotal: round(receitaLiquidaTotal, 2),
+      repasseHigherPercent: round(core.repasseHigherPercent, 2),
+      repasseHigherValor: round(core.repasseHigherValor, 2),
+      corretoraPercent: round(core.corretoraPercent, 2),
+      corretoraValor: round(core.corretoraValor, 2),
+      operationValue: round(core.operationValue, 2),
+      lucroBruto: round(core.lucroBruto, 2),
+      repasseIndicadorPercent: round(core.repasseIndicadorPercent, 2),
+      repasseIndicadorValor: round(core.repasseIndicadorValor, 2),
+      irpj: round(core.taxes.irpj, 2),
+      csll: round(core.taxes.csll, 2),
+      iss: round(core.taxes.iss, 2),
+      pis: round(core.taxes.pis, 2),
+      cofins: round(core.taxes.cofins, 2),
+      iof: round(core.taxes.iof, 2),
+      totalImpostos: round(core.taxes.total, 2),
+      repasseValor: round(core.repasseHigherValor, 2),
+      pixProviderFeeBRL: round(core.pixProviderFeeBRL, 2),
+      receitaLiquida: round(core.receitaLiquidaHigher, 2),
+      receitaLiquidaTotal: round(core.receitaLiquidaTotal, 2),
       walletAddress: op.customerWalletAddress,
     };
   };
@@ -513,14 +505,13 @@ export default function FinanceDashboard() {
       pis: 'PIS (0,65%)',
       cofins: 'COFINS (3%)',
       iof: 'IOF (0,38%)',
-      totalImpostos: 'Total Impostos',
       repasseValor: 'Repasse (R$)',
       pixProviderFeeBRL: 'Tarifa PIX Provedora (R$)',
-      receitaLiquidaTotal: 'Receita Líquida',
+      receitaLiquida: 'Receita Líquida',
     };
     const allKeys = Object.keys(rows[0] as Record<string, any>);
     // Remove campos indesejados e coluna duplicada repassePercent
-    const keys = allKeys.filter(k => !['id', 'cambioProvider', 'repassePercent', 'corretoraPercentSource', 'receitaLiquida'].includes(k));
+    const keys = allKeys.filter(k => !['id', 'cambioProvider', 'repassePercent', 'corretoraPercentSource', 'totalImpostos'].includes(k));
     const sep = ';';
     const formatValue = (v: any) => {
       if (v === null || v === undefined) return '';
@@ -538,12 +529,14 @@ export default function FinanceDashboard() {
       const desired = [
         'date', 'companyName', 'cnpj', 'modality', 'operationType', 'currency', 'currencyValue', 'brlValue',
         'clientRate', 'levelingRate', 'spreadAbsolute', 'spreadBRL',
-        'provider', 'bank', 'repasseIndicadorPercent', 'repasseIndicadorValor', 'lucroBruto',
+        'provider', 'bank',
+        'lucroBruto',
         'corretoraPercent', 'corretoraValor',
         'repasseHigherPercent', 'repasseHigherValor',
-        'irpj', 'csll', 'iss', 'pis', 'cofins', 'iof', 'totalImpostos',
+        'irpj', 'csll', 'iss', 'pis', 'cofins', 'iof',
         'pixProviderFeeBRL',
-        'receitaLiquidaTotal'
+        'repasseIndicadorPercent', 'repasseIndicadorValor',
+        'receitaLiquida'
       ];
       return desired.filter(k => kSet.has(k));
     };
@@ -589,8 +582,6 @@ export default function FinanceDashboard() {
         <th>Spread (BRL)</th>
         <th>Provedor</th>
         <th>Banco/Corretora</th>
-        <th>% Repasse Indicador</th>
-        <th>Repasse Indicador (R$)</th>
         <th>Receita Bruta</th>
         <th>% Taxa Corretora</th>
         <th>Taxa Corretora (R$)</th>
@@ -602,8 +593,9 @@ export default function FinanceDashboard() {
         <th>PIS (0,65%)</th>
         <th>COFINS (3%)</th>
         <th>IOF (0,38%)</th>
-        <th>Total Impostos</th>
-        <th>Tarifa PIX Provedora (R$)</th>
+        <th>Tarifa PIX</th>
+        <th>% Repasse Indicador</th>
+        <th>Repasse Indicador (R$)</th>
         <th>Receita Líquida</th>
       </tr>
     `;
@@ -619,8 +611,6 @@ export default function FinanceDashboard() {
         <td>${toBRL(r.spreadBRL)}</td>
         <td>${toStr(r.provider)}</td>
         <td>${toStr(r.bank)}</td>
-        <td>${toStr(r.repasseIndicadorPercent)}%</td>
-        <td>${toBRL(r.repasseIndicadorValor)}</td>
         <td>${toBRL(r.lucroBruto)}</td>
         <td>${toStr(r.corretoraPercent ?? (r.repasseHigherPercent != null ? (100 - r.repasseHigherPercent) : ''))}%</td>
         <td>${toBRL(r.corretoraValor ?? 0)}</td>
@@ -632,9 +622,10 @@ export default function FinanceDashboard() {
         <td>${toBRL(r.pis)}</td>
         <td>${toBRL(r.cofins)}</td>
         <td>${toBRL(r.iof)}</td>
-        <td>${toBRL(r.totalImpostos)}</td>
         <td>${toBRL((r as any).pixProviderFeeBRL ?? 0)}</td>
-        <td>${toBRL(r.receitaLiquidaTotal)}</td>
+        <td>${toStr(r.repasseIndicadorPercent)}%</td>
+        <td>${toBRL(r.repasseIndicadorValor)}</td>
+        <td>${toBRL(r.receitaLiquida)}</td>
       </tr>
     `).join('');
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"/>${style}</head><body>${header}<table><thead>${tableHead}</thead><tbody>${tableRows}</tbody></table></body></html>`);
@@ -648,7 +639,7 @@ export default function FinanceDashboard() {
     // Assumindo que tudo que NÃO for BRL, USD, EUR é cripto.
     // Ou verificando explicitamente se currency !== 'BRL' e !== 'USD' e !== 'EUR' ...
     // Ajuste conforme as moedas fiduciárias que o sistema suporta.
-    const fiatCurrencies = ['BRL', 'USD', 'EUR', 'GBP'];
+    const fiatCurrencies = ['BRL', 'USD', 'EUR', 'GBP', 'CLP', 'MXN', 'CNY', 'CAD', 'CHF', 'AED'];
     const rows = buildAllModalData().filter(r => !fiatCurrencies.includes(r.currency));
 
     if (rows.length === 0) {
@@ -694,7 +685,7 @@ export default function FinanceDashboard() {
         'Spread (BRL)': r.spreadBRL,
         'Valor (Moeda)': r.currencyValue,
         'Valor Operação': (r.brlValue || 0) - (r.spreadBRL || 0),
-        'Receita Liquida': r.receitaLiquidaTotal
+        'Receita Liquida': r.receitaLiquida
       };
     });
 
@@ -711,9 +702,24 @@ export default function FinanceDashboard() {
     <div className="space-y-6 animate-fade-in">
       {/* Calendário e Filtros */}
       <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-sm">
-          <span>Período:</span>
-          <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
+        <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-2">
+            <span>Período:</span>
+            <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
+          </div>
+          <div className="flex items-center gap-2">
+            <span>Tipo:</span>
+            <Select value={modalityFilter} onValueChange={(v) => setModalityFilter(v as "all" | "OTC" | "Câmbio")}>
+              <SelectTrigger className="h-9 w-[140px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                <SelectItem value="OTC">OTC</SelectItem>
+                <SelectItem value="Câmbio">Câmbio</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -721,15 +727,15 @@ export default function FinanceDashboard() {
       <div className="grid grid-cols-6 gap-5">
         <div className="col-span-3">
           <MetricCard
-            title="Total de Operações"
-            value={isLoading ? "---" : metrics.totalValorForeignCrypto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+            title="Total de Operações (R$)"
+            value={isLoading ? "---" : metrics.totalVolumeBRL.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
             icon={Coins}
           />
         </div>
         <div className="col-span-3">
           <MetricCard
             title="Quantidade de operações"
-            value={isLoading ? "---" : filteredOperationsFinance.length.toString()}
+            value={isLoading ? "---" : filteredOperations.length.toString()}
             icon={BarChart2}
           />
         </div>
@@ -849,91 +855,39 @@ export default function FinanceDashboard() {
 
                     {(() => {
                       if (op.status !== 'Concluída') return null;
-                      // Fallbacks para registros antigos sem campos calculados
-                      const operationValue = op.operationValue ?? op.brlValue;
-                      const lucroBruto = op.receitaBruta ?? (op.spreadBRL !== undefined
-                        ? op.spreadBRL
-                        : (operationValue !== undefined && op.spreadPercent !== undefined
-                          ? operationValue * op.spreadPercent
-                          : undefined));
 
-                      // Repasse Higher (%) e Taxa Corretora (%) no detalhe:
-                      // - Se houver taxa configurada para o banco/corretora, ela é a % da corretora
-                      //   e o Repasse Higher passa a ser 100% - taxaCorretora.
-                      // - Caso contrário, usamos a inferência baseada em op.repasse.
                       const configuredFeePercent = feesMap.get((op.bank || '').toLowerCase());
+                      const core = computeModalCore(op);
 
-                      let repassePercent = 0;
-                      let corretoraPercent = 0;
+                      const operationValue = core.operationValue;
+                      const repassePercent = core.repasseHigherPercent;
+                      const corretoraPercent = core.corretoraPercent;
+                      const repasseValor = core.repasseHigherValor;
+                      const taxes = core.taxes;
+                      const corretoraValor = core.corretoraValor;
+                      const pixFeeBRL = core.pixProviderFeeBRL;
+                      const repasseIndicadorPercent = core.repasseIndicadorPercent;
+                      const repasseIndicadorValor = core.repasseIndicadorValor;
+                      const receitaLiquidaTotalCalc = core.receitaLiquidaTotal;
+                      const receitaLiquidaFinal = core.receitaLiquidaHigher;
 
-                      if (configuredFeePercent !== undefined) {
-                        const isOtcIndicador = op.modality === 'OTC' && op.otcType === 'Indicador';
-                        const indicadorPercent = isOtcIndicador ? (op.repasse ?? 0) : 0;
-
-                        corretoraPercent = configuredFeePercent;
-                        const totalDeductionPercent = indicadorPercent + corretoraPercent;
-                        repassePercent = Math.max(0, 100 - totalDeductionPercent);
-                      } else {
-                        repassePercent = inferRepasseHigherPercent(op); // Repasse Higher (%)
-                        corretoraPercent = repassePercent !== undefined
-                          ? Math.max(0, 100 - repassePercent)
-                          : 0;
-                      }
-
-                      const repasseValor = lucroBruto !== undefined ? lucroBruto * (repassePercent / 100) : undefined; // Repasse Higher (R$)
-                      const taxes = repasseValor !== undefined ? calcTaxes(repasseValor, op.modality) : undefined;
-                      const corretoraValor = lucroBruto !== undefined && corretoraPercent !== undefined ? lucroBruto * (corretoraPercent / 100) : undefined;
-                      const pixFeeBRL = calcPixProviderFeeBRL(op);
-
-                      // Receita Líquida Total: Repasse Higher - Impostos - PIX
-                      const receitaLiquidaTotalCalc =
-                        repasseValor !== undefined && taxes !== undefined
-                          ? (
-                            repasseValor
-                            - (taxes.total + pixFeeBRL)
-                          )
-                          : undefined;
-
-                      // Para OTC Indicador: calcular repasse do Indicador sobre Receita Líquida Total
-                      let repasseIndicadorPercent = 0;
-                      let repasseIndicadorValor = 0;
-                      let receitaLiquidaFinal = receitaLiquidaTotalCalc;
-
-                      if (op.modality === 'OTC' && op.otcType === 'Indicador') {
-                        repasseIndicadorPercent = op.repasse ?? 0;
-                        const receitaLiquidaTotal = op.receitaLiquida ?? receitaLiquidaTotalCalc;
-                        if (receitaLiquidaTotal !== undefined) {
-                          repasseIndicadorValor = receitaLiquidaTotal * (repasseIndicadorPercent / 100);
-                          receitaLiquidaFinal = receitaLiquidaTotal - repasseIndicadorValor; // Restante para Higher
-                        }
-                      }
-
-                      const receitaBrutaDisplay = op.receitaBruta ?? lucroBruto;
-                      const receitaLiquidaDisplay = op.receitaLiquida ?? receitaLiquidaFinal;
+                      const receitaBrutaDisplay = op.receitaBruta ?? core.lucroBruto;
 
                       if (operationValue === undefined) return null;
                       return (
                         <div className="mt-4 pt-4 border-t">
                           <div className="px-4 mb-2">
-                            <h4 className="font-semibold">Detalhes do Modal</h4>
+                            <h4 className="font-semibold">{op.modality === 'Câmbio' ? 'Divisão de Repasse' : 'Detalhes do Modal'}</h4>
                           </div>
                           <div className="p-4 bg-muted/50 rounded-md">
-                            <div className={`grid grid-cols-1 md:grid-cols-2 ${op.modality === 'OTC' && op.otcType === 'Indicador' ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-6`}>
+                            {/* Linha 1: Operação → Corretora → Repasse Higher */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                               <div>
                                 <p className="text-sm text-muted-foreground">Valor da Operação (BRL)</p>
                                 <p className="font-semibold">{operationValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                                 <p className="text-sm text-muted-foreground mt-3">Receita Bruta</p>
                                 <p className="font-semibold">{(receitaBrutaDisplay ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                               </div>
-                              {op.modality === 'OTC' && op.otcType === 'Indicador' && (
-                                <div>
-                                  <p className="text-sm text-muted-foreground">Repasse Indicador %</p>
-                                  <p>{repasseIndicadorPercent}%</p>
-                                  <p className="text-sm text-muted-foreground mt-3">Repasse Indicador (R$)</p>
-                                  <p className="font-semibold text-blue-600">{(repasseIndicadorValor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
-                                  <p className="text-xs text-muted-foreground mt-1">Sobre Receita Líquida Total</p>
-                                </div>
-                              )}
                               <div>
                                 <p className="text-sm text-muted-foreground">Banco/Corretora</p>
                                 <p>{op.bank || '-'}</p>
@@ -949,7 +903,6 @@ export default function FinanceDashboard() {
                                 <p className="text-sm text-muted-foreground mt-3">Repasse Higher (R$)</p>
                                 <p className="font-semibold">{(repasseValor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                               </div>
-
                             </div>
 
                             {/* Impostos e Taxas */}
@@ -957,70 +910,92 @@ export default function FinanceDashboard() {
                               <div className="mb-3">
                                 <h5 className="text-sm font-semibold">Impostos e Taxas</h5>
                               </div>
-                              <div className="grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-2">
-                                <div className="flex justify-between text-xs">
-                                  <span className="text-muted-foreground">IRPJ (4,80%)</span>
-                                  <span className="font-medium tabular-nums">{(taxes?.irpj ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-                                </div>
-                                <div className="flex justify-between text-xs">
-                                  <span className="text-muted-foreground">CSLL (2,88%)</span>
-                                  <span className="font-medium tabular-nums">{(taxes?.csll ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-                                </div>
-                                <div className="flex justify-between text-xs">
-                                  <span className="text-muted-foreground">ISS (5%)</span>
-                                  <span className="font-medium tabular-nums">{(taxes?.iss ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-                                </div>
-                                <div className="flex justify-between text-xs">
-                                  <span className="text-muted-foreground">PIS (0,65%)</span>
-                                  <span className="font-medium tabular-nums">{(taxes?.pis ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-                                </div>
-                                <div className="flex justify-between text-xs">
-                                  <span className="text-muted-foreground">COFINS (3%)</span>
-                                  <span className="font-medium tabular-nums">{(taxes?.cofins ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-                                </div>
-                                {op.modality === 'Câmbio' && (
+                              <div className="flex items-start gap-6">
+                                {/* Grid de impostos: 3 por coluna */}
+                                <div className="flex-1 grid grid-cols-3 gap-x-8 gap-y-2">
                                   <div className="flex justify-between text-xs">
-                                    <span className="text-muted-foreground">IOF (0,38%)</span>
-                                    <span className="font-medium tabular-nums">{(taxes?.iof ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                    <span className="text-muted-foreground">IRPJ (4,80%)</span>
+                                    <span className="font-medium tabular-nums">{(taxes?.irpj ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                                   </div>
-                                )}
-                                <div className="flex justify-between text-xs">
-                                  <span className="text-muted-foreground">Tarifa PIX</span>
-                                  <span className="font-medium tabular-nums">{(pixFeeBRL ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                  <div className="flex justify-between text-xs">
+                                    <span className="text-muted-foreground">CSLL (2,88%)</span>
+                                    <span className="font-medium tabular-nums">{(taxes?.csll ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                  </div>
+                                  <div className="flex justify-between text-xs">
+                                    <span className="text-muted-foreground">ISS (5%)</span>
+                                    <span className="font-medium tabular-nums">{(taxes?.iss ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                  </div>
+                                  <div className="flex justify-between text-xs">
+                                    <span className="text-muted-foreground">PIS (0,65%)</span>
+                                    <span className="font-medium tabular-nums">{(taxes?.pis ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                  </div>
+                                  <div className="flex justify-between text-xs">
+                                    <span className="text-muted-foreground">COFINS (3%)</span>
+                                    <span className="font-medium tabular-nums">{(taxes?.cofins ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                  </div>
+                                  {op.modality === 'Câmbio' && (
+                                    <div className="flex justify-between text-xs">
+                                      <span className="text-muted-foreground">IOF (0,38%)</span>
+                                      <span className="font-medium tabular-nums">{(taxes?.iof ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                    </div>
+                                  )}
+                                  <div className="flex justify-between text-xs">
+                                    <span className="text-muted-foreground">Tarifa PIX</span>
+                                    <span className="font-medium tabular-nums">{(pixFeeBRL ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                  </div>
                                 </div>
-                              </div>
-                              <div className="mt-3 pt-2 border-t flex items-start justify-between">
-                                <div className="text-xs text-muted-foreground pt-1">
-                                  Cálculo: Repasse - (IRPJ + CSLL + ISS + PIS + COFINS{op.modality === 'Câmbio' ? ' + IOF' : ''} + PIX)
-                                </div>
-                                <div className="text-right">
+                                {/* Resumo na lateral direita */}
+                                <div className="text-right shrink-0">
+                                  <div className="text-xs text-muted-foreground mb-2">
+                                    Cálculo: Repasse Higher - (Impostos + PIX)
+                                  </div>
                                   <div className="flex items-center justify-end gap-2">
-                                    <span className="text-sm text-muted-foreground">Receita Líquida{op.modality === 'OTC' && op.otcType === 'Indicador' ? ' (Higher)' : ''}</span>
-                                    <span className="font-semibold text-lg text-green-600">{(receitaLiquidaTotalCalc ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                    <span className="text-sm text-muted-foreground">Total Impostos</span>
+                                    <span className="text-sm font-semibold tabular-nums">{((taxes?.total ?? 0) + (pixFeeBRL ?? 0)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                                   </div>
-                                  <div className="flex items-center justify-end gap-2 mt-1">
-                                    <span className="text-xs text-muted-foreground">Total Impostos</span>
-                                    <span className="text-sm font-semibold">{((taxes?.total ?? 0) + (pixFeeBRL ?? 0)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-                                  </div>
+                                  {op.modality === 'OTC' && op.otcType === 'Indicador' ? (
+                                    <div className="flex items-center justify-end gap-2 mt-1">
+                                      <span className="text-sm text-muted-foreground">Receita Líquida Bruta</span>
+                                      <span className="text-sm font-semibold tabular-nums text-emerald-600">{(receitaLiquidaTotalCalc ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                    </div>
+                                  ) : (
+                                    <div className="mt-3 text-right">
+                                      <p className="text-sm text-muted-foreground">Receita Líquida (R$)</p>
+                                      <p className="font-semibold text-lg text-green-600">{(receitaLiquidaTotalCalc ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             </div>
+
+                            {/* Repasse Indicador (somente OTC Indicador) – aparece DEPOIS da Receita Líquida Bruta */}
+                            {op.modality === 'OTC' && op.otcType === 'Indicador' && (
+                              <div className="mt-4 pt-4 border-t">
+                                <div className="mb-3">
+                                  <h5 className="text-sm font-semibold">Repasse Indicador</h5>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                  <div>
+                                    <p className="text-sm text-muted-foreground">Repasse para o Indicador (%)</p>
+                                    <p className="font-semibold">{repasseIndicadorPercent}%</p>
+                                    <p className="text-xs text-muted-foreground mt-1">Sobre Receita Líquida Bruta</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-sm text-muted-foreground">Repasse à pagar Indicador (R$)</p>
+                                    <p className="font-semibold text-blue-600">{(repasseIndicadorValor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-sm text-muted-foreground">Receita Líquida Higher (R$)</p>
+                                    <p className="font-semibold text-lg text-green-600">{(receitaLiquidaFinal ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                                    <p className="text-xs text-muted-foreground mt-1">Receita Líquida Bruta - Repasse Indicador</p>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
                       );
                     })()}
-                    <div className="mt-4 pt-4 border-t">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setSelectedOperation(op);
-                          setIsModalOpen(true);
-                        }}
-                      >
-                        Calcular Modal
-                      </Button>
-                    </div>
                   </AccordionContent>
                 </AccordionItem>
               )) : (

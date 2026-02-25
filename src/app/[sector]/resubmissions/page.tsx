@@ -1,6 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
 
 const DOCS = [
   { key: "identification", label: "Documento de identificação" },
@@ -30,6 +36,7 @@ function toBase64(file: File): Promise<string> {
 }
 
 export default function ResubmissionsPage() {
+  const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [files, setFiles] = useState<Record<string, File | undefined>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -103,6 +110,10 @@ export default function ResubmissionsPage() {
 
       const json = await res.json();
       setResult(json);
+      toast({
+        title: "Sucesso!",
+        description: "Documentos reenviados com sucesso.",
+      });
     } catch (err) {
       console.error(err);
       setErrorMsg(
@@ -122,82 +133,97 @@ export default function ResubmissionsPage() {
   }
 
   return (
-    <section className="p-6 max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold mb-2 text-center">
-        Reenvio de documentos recusados
-      </h1>
-
-      <p className="text-center text-sm mb-6">
-        Envie os arquivos (JPG, PNG ou PDF). Eles serão enviados em <b>base64</b>{" "}
-        dentro do campo <code>files</code>.
-      </p>
-
-      <form onSubmit={onSubmit} className="grid gap-4 max-w-xl mx-auto">
-        
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Link href="/comercial/dashboard">
+          <Button variant="outline" size="icon" className="h-9 w-9">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+        </Link>
         <div>
-          <label className="font-semibold">E-mail do usuário</label>
-          <input
-            type="email"
-            required
-            placeholder="usuario@exemplo.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full mt-1 p-2 border rounded"
-          />
+          <h2 className="text-2xl font-semibold tracking-tight">
+            Reenvio de documentos recusados
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Envie os arquivos (JPG, PNG ou PDF) solicitados.
+          </p>
         </div>
+      </div>
 
-        {DOCS.map(({ key, label }) => (
-          <div key={key} className="grid gap-1">
-            <label className="font-semibold">{label}</label>
-            <input
-              type="file"
-              accept=".jpg,.jpeg,.png,.pdf"
-              onChange={(e) => onPick(key, e.target.files?.[0])}
-            />
+      <Card>
+        <CardHeader>
+          <CardTitle>Identificação e Arquivos</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={onSubmit} className="space-y-6">
+            <div className="grid gap-2">
+              <label className="text-sm font-medium">E-mail do usuário</label>
+              <Input
+                type="email"
+                required
+                placeholder="usuario@exemplo.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
 
-            {files[key] && (
-              <div className="text-xs text-gray-600">
-                Selecionado: <b>{files[key]!.name}</b> (
-                {Math.round(files[key]!.size / 1024)} KB)
-              </div>
-            )}
+            <div className="grid gap-6 md:grid-cols-2">
+              {DOCS.map(({ key, label }) => (
+                <div key={key} className="space-y-2">
+                  <label className="text-sm font-medium">{label}</label>
+                  <Input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.pdf"
+                    onChange={(e) => onPick(key, e.target.files?.[0])}
+                    className="cursor-pointer"
+                  />
 
-            {errors[key] && (
-              <div className="text-xs text-red-600">{errors[key]}</div>
-            )}
-          </div>
-        ))}
+                  {files[key] && (
+                    <div className="text-[10px] text-muted-foreground">
+                      Selecionado: <b>{files[key]!.name}</b> (
+                      {Math.round(files[key]!.size / 1024)} KB)
+                    </div>
+                  )}
 
-       {errorMsg && <div className="text-red-600">{errorMsg}</div>}
+                  {errors[key] && (
+                    <div className="text-xs text-destructive">{errors[key]}</div>
+                  )}
+                </div>
+              ))}
+            </div>
 
-        <div className="flex gap-4 justify-center mt-2">
-          <button
-            type="submit"
-            disabled={busy}
-            className="px-4 py-2 rounded bg-green-400 text-black font-bold disabled:opacity-60"
-          >
-            {busy ? "Reenviando..." : "Reenviar documentos"}
-          </button>
+            {errorMsg && <div className="text-sm font-medium text-destructive">{errorMsg}</div>}
 
-          <button
-            type="button"
-            onClick={handleClear}
-            className="px-4 py-2 rounded bg-gray-200 font-semibold"
-          >
-            Limpar
-          </button>
-        </div>
-      </form>
+            <div className="flex gap-3 justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleClear}
+                disabled={busy}
+              >
+                Limpar
+              </Button>
+              <Button type="submit" disabled={busy} className="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold">
+                {busy ? "Reenviando..." : "Reenviar documentos"}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
 
       {result && (
-        <div className="mt-6">
-          <h2 className="text-xl font-bold mb-2 text-center">Resultado</h2>
-          <pre className="bg-gray-100 p-4 rounded overflow-x-auto text-sm">
-            {JSON.stringify(result, null, 2)}
-          </pre>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Resultado</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <pre className="bg-muted p-4 rounded-lg overflow-x-auto text-xs">
+              {JSON.stringify(result, null, 2)}
+            </pre>
+          </CardContent>
+        </Card>
       )}
-    </section>
+    </div>
   );
 }
 

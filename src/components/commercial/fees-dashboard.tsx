@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Loader2, Pencil } from "lucide-react";
-import { CommercialNav } from "./commercial-nav";
+import { ArrowLeft } from "lucide-react";
 
 type Empresa = {
   id?: number;
@@ -299,7 +299,7 @@ export default function FeesDashboard() {
         title: "Erro ao carregar dados",
         description: "Não foi possível carregar as taxas no momento.",
       });
-      
+
       setEmpresas([
         {
           id: 1,
@@ -327,7 +327,7 @@ export default function FeesDashboard() {
         const data = await res.json();
         const roles: string[] = data?.roles || [];
         setIsViewer(roles.includes('viewer'));
-      } catch {}
+      } catch { }
     };
     loadUser();
   }, []);
@@ -412,15 +412,21 @@ export default function FeesDashboard() {
 
   return (
     <div className="space-y-6">
-      <CommercialNav />  
       <div className="flex flex-col gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Dashboard de Taxas
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Gerencie as taxas e limites das empresas.
-          </p>
+        <div className="flex items-center gap-3">
+          <Link href="/comercial/dashboard">
+            <Button variant="outline" size="icon" className="h-9 w-9">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Dashboard de Taxas
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Gerencie as taxas e limites das empresas.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2 mt-2">

@@ -4,24 +4,24 @@ import { unifiedExchangeService } from './unifiedExchangeService';
 
 // Classe simplificada que delega para o serviço unificado
 class ExchangeRateService {
-  // Log simples para manter compatibilidade
+  // Log simples — apenas erros para manter terminal limpo
   private log(message: string, data?: any) {
-    console.log(`[ExchangeRateService] ${message}`, data ? JSON.stringify(data) : '');
+    // Silenciado para reduzir ruído no terminal
   }
 
   // Buscar cotação específica
   async getRate(currency: string): Promise<ExchangeRate | null> {
     this.log(`Buscando cotação para ${currency}...`);
-    
+
     try {
       const rate = await unifiedExchangeService.getRate(currency);
-      
+
       if (rate) {
         this.log(`Cotação ${currency} encontrada: R$${rate.rateToBRL} (fonte: ${rate.source})`);
       } else {
         this.log(`Cotação ${currency} não encontrada`);
       }
-      
+
       return rate;
     } catch (error) {
       this.log(`Erro ao buscar cotação para ${currency}:`, error);
@@ -54,11 +54,11 @@ class ExchangeRateService {
   // Buscar cotações da Binance (mantido para compatibilidade)
   async getBinanceRates(): Promise<ExchangeRate[]> {
     this.log('Buscando cotações da Binance...');
-    
+
     try {
       const ratesMap = await unifiedExchangeService.getAllRates('binance_first');
       const rates = Array.from(ratesMap.values()).filter(rate => rate.source === 'binance');
-      
+
       this.log(`Binance: ${rates.length} cotações obtidas`);
       return rates;
     } catch (error) {
