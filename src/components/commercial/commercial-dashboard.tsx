@@ -709,6 +709,7 @@ export default function CommercialDashboard() {
                       monthRevenue: 0,
                       monthCount: 0,
                       monthTaxes: 0,
+                      monthReceitaBruta: 0,
                     };
                     // Verificar se há clientes com nomes iguais
                     const hasDuplicateName = sortedAndFilteredClients.filter(c => c.client === client.client).length > 1;
@@ -823,6 +824,8 @@ export default function CommercialDashboard() {
                   monthVolume: 0,
                   monthRevenue: 0,
                   monthCount: 0,
+                  monthTaxes: 0,
+                  monthReceitaBruta: 0,
                 };
                 // Usar apenas o nome do cliente como chave, sem mês
                 const displayName = selectedClient.split('|')[0];
