@@ -307,6 +307,8 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
       try {
         const ops = await getOperations();
         const clientMap = new Map<string, any>();
+        
+        // 1. Adicionar clientes das operações existentes
         ops.forEach(op => {
           const name = (op.companyName || op.customer || '').trim();
           const doc = (op.cnpj || '').trim();
@@ -326,6 +328,37 @@ export function AddOperationForm({ onSaveOperation, operationToEdit }: AddOperat
             });
           }
         });
+
+        // 2. Adicionar clientes cadastrados na base (prioridade)
+        try {
+          const res = await fetch('/api/operacional/clients');
+          if (res.ok) {
+            const registeredClients = await res.json();
+            if (Array.isArray(registeredClients)) {
+              registeredClients.forEach((c: any) => {
+                 const name = (c.name || '').trim();
+                 const doc = (c.doc || '').trim();
+                 const clientId = c.clientId || (doc ? `CLI-${doc.replace(/\D/g, '')}` : '');
+                 
+                 if (!name) return;
+
+                 const key = clientId || name;
+                 
+                 // Sobrescreve ou adiciona, garantindo que use o clientId correto
+                 clientMap.set(key, {
+                    userId: clientId || key,
+                    name: name,
+                    doc: doc,
+                    tradingName: name,
+                    businessName: name
+                 });
+              });
+            }
+          }
+        } catch (e) {
+          console.warn('Failed to fetch registered clients', e);
+        }
+
         setAllClients(Array.from(clientMap.values()));
       } catch (e) {
         console.error("Error loading clients", e);

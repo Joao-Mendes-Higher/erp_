@@ -139,3 +139,36 @@ export async function PUT(req: NextRequest) {
         return NextResponse.json({ ok: false, message: "Internal server error" }, { status: 500 });
     }
 }
+
+/**
+ * DELETE /api/operacional/clients
+ * Remove um cliente e suas carteiras.
+ * Query Param: clientId
+ */
+export async function DELETE(req: NextRequest) {
+    try {
+        const { searchParams } = new URL(req.url);
+        const clientId = searchParams.get("clientId");
+
+        if (!clientId) {
+            return NextResponse.json({ ok: false, message: "clientId é obrigatório" }, { status: 400 });
+        }
+
+        const db = await getDb();
+        
+        // Remove o cliente da collection clients
+        const clientRes = await db.collection("clients").deleteOne({ clientId });
+        
+        // Remove as carteiras associadas
+        await db.collection("client_wallets").deleteOne({ clientId });
+
+        if (clientRes.deletedCount === 0) {
+            return NextResponse.json({ ok: false, message: "Cliente não encontrado" }, { status: 404 });
+        }
+
+        return NextResponse.json({ ok: true });
+    } catch (error) {
+        console.error("DELETE /api/operacional/clients error:", error);
+        return NextResponse.json({ ok: false, message: "Internal server error" }, { status: 500 });
+    }
+}

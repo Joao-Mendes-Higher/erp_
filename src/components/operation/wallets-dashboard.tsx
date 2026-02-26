@@ -414,6 +414,39 @@ export default function WalletsDashboard() {
     }
   };
 
+  // === Delete client ===
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const confirmDelete = (client: Client) => {
+    setClientToDelete(client);
+    setIsDeleteOpen(true);
+  };
+
+  const handleDelete = async () => {
+    if (!clientToDelete) return;
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/operacional/clients?clientId=${clientToDelete.userId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ variant: "destructive", title: "Erro", description: data.message || "Erro ao excluir cliente." });
+        return;
+      }
+      toast({ title: "Sucesso", description: "Cliente excluído com sucesso." });
+      setIsDeleteOpen(false);
+      setClientToDelete(null);
+      fetchData();
+    } catch {
+      toast({ variant: "destructive", title: "Erro ao excluir cliente" });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const duplicates = detectDuplicates();
 
   const filteredClients = clients.filter((c) => {
@@ -548,6 +581,17 @@ export default function WalletsDashboard() {
                           <Merge className="mr-1 h-3 w-3" />
                           Unificar
                         </Button>
+                        {client.fromDb && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+                            onClick={() => confirmDelete(client)}
+                          >
+                            <Trash2 className="mr-1 h-3 w-3" />
+                            Excluir
+                          </Button>
+                        )}
                         <Button
                           variant="outline"
                           size="sm"
@@ -782,6 +826,26 @@ export default function WalletsDashboard() {
               <p className="text-center text-sm text-muted-foreground py-4">Nenhum outro cliente disponível.</p>
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Excluir Cliente */}
+      <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Excluir Cliente</DialogTitle>
+            <DialogDescription>
+              Tem certeza que deseja excluir <strong>{clientToDelete?.name}</strong>?
+              Isso removerá o cadastro e as carteiras associadas. As operações históricas serão mantidas.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteOpen(false)}>Cancelar</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+              {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Excluir
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

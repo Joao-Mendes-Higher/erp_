@@ -23,6 +23,25 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { getOperations, addOperation, updateOperation, deleteOperation, refreshOperationTxId } from '@/services/operationService';
 
+const TAX_RATES = {
+  irpj: 0.048,
+  csll: 0.0288,
+  iss: 0.05,
+  pis: 0.0065,
+  cofins: 0.03,
+  iof: 0.0038,
+};
+
+function calcTaxes(base: number, modality: string) {
+  const irpj = base * TAX_RATES.irpj;
+  const csll = base * TAX_RATES.csll;
+  const iss = base * TAX_RATES.iss;
+  const pis = base * TAX_RATES.pis;
+  const cofins = base * TAX_RATES.cofins;
+  const iof = modality === 'Câmbio' ? base * TAX_RATES.iof : 0;
+  return { total: irpj + csll + iss + pis + cofins + iof };
+}
+
 const statusVariantMap: { [key: string]: "default" | "secondary" | "outline" | "destructive" } = {
   'Concluída': 'default',
   'Processando': 'secondary',
@@ -48,6 +67,7 @@ export default function OperationsDashboard() {
   });
   const { toast } = useToast();
   const [isViewer, setIsViewer] = useState(false);
+  const [feesMap, setFeesMap] = useState<Map<string, number>>(new Map());
 
   const fetchOperations = async () => {
     setIsLoading(true);
@@ -64,6 +84,25 @@ export default function OperationsDashboard() {
 
   useEffect(() => {
     fetchOperations();
+  }, []);
+
+  useEffect(() => {
+    const loadFees = async () => {
+      try {
+        const res = await fetch('/api/admin/spreads', { cache: 'no-store' });
+        const data = await res.json();
+        const map = new Map<string, number>();
+        (data.fees || []).forEach((f: { name: string; feePercent: number }) => {
+          if (f && typeof f.name === 'string') {
+            map.set(f.name.toLowerCase(), Number(f.feePercent) || 0);
+          }
+        });
+        setFeesMap(map);
+      } catch (e) {
+        console.error('Erro ao carregar taxas de bancos/corretoras', e);
+      }
+    };
+    loadFees();
   }, []);
 
   useEffect(() => {
@@ -208,6 +247,54 @@ export default function OperationsDashboard() {
     if (!isOpen) {
       setOperationToEdit(null);
     }
+  };
+
+  const inferRepasseHigherPercent = (op: Operation): number => {
+    if (op.modality === 'Câmbio') {
+      const p = op.repasse ?? 0;
+      return p <= 40 ? Math.max(0, 100 - p) : p;
+    }
+    if (op.modality === 'OTC' && op.otcType === 'Indicador') {
+      return Math.max(0, 100 - (op.repasse ?? 0));
+    }
+    return op.repasse ?? 0;
+  };
+
+  const calcPixProviderFeeBRL = (op: Operation): number => {
+    const type = op.pixProviderFeeType;
+    const value = Number(op.pixProviderFeeValue ?? 0);
+    if (!type || !value || value <= 0) return 0;
+    if (type === 'fixed') return value;
+    const base = Number(op.faturamento ?? op.operationValue ?? op.brlValue ?? 0);
+    return base * (value / 100);
+  };
+
+  const computeReceitaBruta = (op: Operation): number => {
+    return op.receitaBruta ?? (op.spreadBRL !== undefined
+      ? op.spreadBRL
+      : (op.operationValue !== undefined && op.spreadPercent !== undefined
+        ? op.operationValue * op.spreadPercent
+        : 0));
+  };
+
+  const computeReceitaLiquida = (op: Operation): number => {
+    if (op.status !== 'Concluída') return 0;
+    const lucroBruto = computeReceitaBruta(op);
+    const configuredFeePercent = feesMap.get((op.bank || '').toLowerCase());
+    let repasseHigherPercent = configuredFeePercent !== undefined
+      ? Math.max(0, 100 - configuredFeePercent)
+      : inferRepasseHigherPercent(op);
+    const repasseHigherValor = lucroBruto * (repasseHigherPercent / 100);
+    const pixProviderFeeBRL = calcPixProviderFeeBRL(op);
+    const taxes = calcTaxes(repasseHigherValor, op.modality);
+    const receitaLiquidaTotal = repasseHigherValor - (taxes.total + pixProviderFeeBRL);
+
+    if (op.modality === 'OTC' && op.otcType === 'Indicador') {
+      const repasseIndicadorPercent = op.repasse ?? 0;
+      const repasseIndicadorValor = receitaLiquidaTotal * (repasseIndicadorPercent / 100);
+      return receitaLiquidaTotal - repasseIndicadorValor;
+    }
+    return receitaLiquidaTotal;
   };
 
   const filteredOperations = useMemo(() => {
@@ -370,6 +457,7 @@ export default function OperationsDashboard() {
                   <TableHead>Modalidade</TableHead>
                   <TableHead>Moeda</TableHead>
                   <TableHead className="text-right">Valor (ME)</TableHead>
+                  <TableHead className="text-right">Receita Líquida</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
@@ -404,6 +492,17 @@ export default function OperationsDashboard() {
                       {op.currencyValue != null && op.currencyValue > 0
                         ? op.currencyValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                         : '-'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {(() => {
+                        const receita = computeReceitaLiquida(op);
+                        if (op.status !== 'Concluída') return <span className="text-muted-foreground">-</span>;
+                        return (
+                          <span className={receita >= 0 ? 'text-emerald-600 font-medium' : 'text-red-600 font-medium'}>
+                            {receita.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                          </span>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
@@ -442,7 +541,7 @@ export default function OperationsDashboard() {
                   </TableRow>
                 )) : (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center h-24">Nenhuma operação encontrada.</TableCell>
+                    <TableCell colSpan={11} className="text-center h-24">Nenhuma operação encontrada.</TableCell>
                   </TableRow>
                 )}
               </TableBody>

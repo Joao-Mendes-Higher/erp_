@@ -42,7 +42,7 @@ function calcTaxesTotal(base: number, modality: string) {
   return irpj + csll + iss + pis + cofins + iof;
 }
 
-type SortField = "client" | "volume" | "count";
+type SortField = "client" | "volume" | "count" | "receitaBruta" | "receitaLiquida";
 type SortDirection = "asc" | "desc" | null;
 
 function getLast12Months(): Array<{ value: string; label: string }> {
@@ -197,6 +197,14 @@ export default function CommercialDashboard() {
     }));
   }, [filteredOperations]);
 
+  const computeReceitaBruta = (op: Operation): number => {
+    return op.receitaBruta ?? (op.spreadBRL !== undefined
+      ? op.spreadBRL
+      : (op.operationValue !== undefined && op.spreadPercent !== undefined
+        ? op.operationValue * op.spreadPercent
+        : 0));
+  };
+
   const inferRepasseHigherPercent = (op: Operation): number => {
     if (op.modality === 'Câmbio') {
       const p = op.repasse ?? 0;
@@ -265,6 +273,7 @@ export default function CommercialDashboard() {
         monthRevenue: number;
         monthCount: number;
         monthTaxes: number;
+        monthReceitaBruta: number;
       }
     >();
 
@@ -278,18 +287,20 @@ export default function CommercialDashboard() {
       const volume = computeVolume(op);
       const revenue = computeReceitaLiquida(op);
       const taxes = computeOpTaxes(op);
+      const receitaBruta = computeReceitaBruta(op);
       const current =
-        map.get(clientKey) ?? { monthVolume: 0, monthRevenue: 0, monthCount: 0, monthTaxes: 0 };
+        map.get(clientKey) ?? { monthVolume: 0, monthRevenue: 0, monthCount: 0, monthTaxes: 0, monthReceitaBruta: 0 };
       current.monthVolume += volume;
       current.monthRevenue += revenue;
       current.monthCount += 1;
       current.monthTaxes += taxes;
+      current.monthReceitaBruta += receitaBruta;
       map.set(clientKey, current);
     });
 
     const obj: Record<
       string,
-      { monthVolume: number; monthRevenue: number; monthCount: number; monthTaxes: number }
+      { monthVolume: number; monthRevenue: number; monthCount: number; monthTaxes: number; monthReceitaBruta: number }
     > = {};
     map.forEach((value, key) => {
       obj[key] = value;
@@ -343,6 +354,10 @@ export default function CommercialDashboard() {
           comparison = aMonth.monthVolume - bMonth.monthVolume;
         } else if (sortField === "count") {
           comparison = aMonth.monthCount - bMonth.monthCount;
+        } else if (sortField === "receitaBruta") {
+          comparison = (aMonth.monthReceitaBruta ?? 0) - (bMonth.monthReceitaBruta ?? 0);
+        } else if (sortField === "receitaLiquida") {
+          comparison = (aMonth.monthRevenue ?? 0) - (bMonth.monthRevenue ?? 0);
         }
         return sortDirection === "asc" ? comparison : -comparison;
       });
@@ -660,7 +675,29 @@ export default function CommercialDashboard() {
                         {getSortIcon("count")}
                       </Button>
                     </TableHead>
+                    <TableHead className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 -mr-3 hover:bg-transparent"
+                        onClick={() => handleSort("receitaBruta")}
+                      >
+                        Receita Bruta
+                        {getSortIcon("receitaBruta")}
+                      </Button>
+                    </TableHead>
                     <TableHead className="text-right">Taxas/Tarifas</TableHead>
+                    <TableHead className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 -mr-3 hover:bg-transparent"
+                        onClick={() => handleSort("receitaLiquida")}
+                      >
+                        Receita Líquida
+                        {getSortIcon("receitaLiquida")}
+                      </Button>
+                    </TableHead>
                     <TableHead>Comercial</TableHead>
                     <TableHead className="text-right">Detalhado</TableHead>
                   </TableRow>
@@ -692,8 +729,16 @@ export default function CommercialDashboard() {
                         </TableCell>
                         <TableCell className="text-right">{monthStats.monthCount}</TableCell>
                         <TableCell className="text-right">
+                          {monthStats.monthReceitaBruta.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                        </TableCell>
+                        <TableCell className="text-right">
                           <span className="text-red-600">
                             {monthStats.monthTaxes.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <span className={monthStats.monthRevenue >= 0 ? "text-emerald-600 font-semibold" : "text-red-600 font-semibold"}>
+                            {monthStats.monthRevenue.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                           </span>
                         </TableCell>
                         <TableCell>
