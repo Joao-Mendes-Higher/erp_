@@ -142,6 +142,7 @@ export default function WalletsDashboard() {
             businessName: name, // Fallback
             wallets: [],
             fromDb: false,
+            hasOperations: true,
           });
         }
       });
@@ -581,7 +582,7 @@ export default function WalletsDashboard() {
                           <Merge className="mr-1 h-3 w-3" />
                           Unificar
                         </Button>
-                        {client.fromDb && (
+                        {client.fromDb && !client.hasOperations && (
                           <Button
                             variant="outline"
                             size="sm"

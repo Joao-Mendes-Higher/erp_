@@ -17,6 +17,25 @@ import { Button } from "@/components/ui/button";
 
 
 
+const TAX_RATES = {
+  irpj: 0.048,
+  csll: 0.0288,
+  iss: 0.05,
+  pis: 0.0065,
+  cofins: 0.03,
+  iof: 0.0038,
+};
+
+function calcTaxesTotal(base: number, modality: string) {
+  const irpj = base * TAX_RATES.irpj;
+  const csll = base * TAX_RATES.csll;
+  const iss = base * TAX_RATES.iss;
+  const pis = base * TAX_RATES.pis;
+  const cofins = base * TAX_RATES.cofins;
+  const iof = modality === 'Câmbio' ? base * TAX_RATES.iof : 0;
+  return irpj + csll + iss + pis + cofins + iof;
+}
+
 function getLast12Months(): Array<{ value: string; label: string }> {
   const months: Array<{ value: string; label: string }> = [];
   const now = new Date();
@@ -31,16 +50,7 @@ function getLast12Months(): Array<{ value: string; label: string }> {
   return months;
 }
 
-function computeRevenue(operation: Operation): number {
-  if (typeof operation.receitaLiquida === "number") return operation.receitaLiquida;
-  if (typeof operation.receitaBruta === "number") return operation.receitaBruta;
-  if (typeof operation.spreadBRL === "number") return operation.spreadBRL;
-  const volume = operation.operationValue ?? operation.brlValue ?? 0;
-  if (typeof operation.spreadPercent === "number" && volume > 0) {
-    return volume * operation.spreadPercent;
-  }
-  return 0;
-}
+
 
 export default function CommercialWallet() {
   const { toast } = useToast();
@@ -53,6 +63,66 @@ export default function CommercialWallet() {
   const [clientSalespersons, setClientSalespersons] = useState<Record<string, string>>({});
   const [salespersonCommissions, setSalespersonCommissions] = useState<Record<string, number>>({});
   const [editingCommission, setEditingCommission] = useState<string | null>(null);
+  const [feesMap, setFeesMap] = useState<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const loadFees = async () => {
+      try {
+        const res = await fetch('/api/admin/spreads', { cache: 'no-store' });
+        const data = await res.json();
+        const map = new Map<string, number>();
+        (data.fees || []).forEach((f: { name: string; feePercent: number }) => {
+          if (f && typeof f.name === 'string') {
+            map.set(f.name.toLowerCase(), Number(f.feePercent) || 0);
+          }
+        });
+        setFeesMap(map);
+      } catch (e) {
+        console.error('Erro ao carregar taxas de bancos/corretoras', e);
+      }
+    };
+    loadFees();
+  }, []);
+
+  const inferRepasseHigherPercent = (op: Operation): number => {
+    if (op.modality === 'Câmbio') {
+      const p = op.repasse ?? 0;
+      return p <= 40 ? Math.max(0, 100 - p) : p;
+    }
+    if (op.modality === 'OTC' && op.otcType === 'Indicador') {
+      return Math.max(0, 100 - (op.repasse ?? 0));
+    }
+    return op.repasse ?? 0;
+  };
+
+  const calcPixFeeBRL = (op: Operation): number => {
+    const type = op.pixProviderFeeType;
+    const value = Number(op.pixProviderFeeValue ?? 0);
+    if (!type || !value || value <= 0) return 0;
+    if (type === 'fixed') return value;
+    const base = Number(op.faturamento ?? op.operationValue ?? op.brlValue ?? 0);
+    return base * (value / 100);
+  };
+
+  const computeRevenue = (op: Operation): number => {
+    if (op.status !== 'Concluída') return 0;
+    
+    // Tenta usar o cálculo robusto primeiro
+    const lucroBruto = op.receitaBruta ?? (op.spreadBRL !== undefined ? op.spreadBRL : (op.operationValue !== undefined && op.spreadPercent !== undefined ? op.operationValue * op.spreadPercent : 0));
+    const cfp = feesMap.get((op.bank || '').toLowerCase());
+    const rhp = cfp !== undefined ? Math.max(0, 100 - cfp) : inferRepasseHigherPercent(op);
+    const rhv = lucroBruto * (rhp / 100);
+    const pixFee = calcPixFeeBRL(op);
+    const taxesVal = calcTaxesTotal(rhv, op.modality);
+    const receitaLiquidaTotal = rhv - (taxesVal + pixFee);
+
+    if (op.modality === 'OTC' && op.otcType === 'Indicador') {
+      const repasseIndicadorPercent = op.repasse ?? 0;
+      const repasseIndicadorValor = receitaLiquidaTotal * (repasseIndicadorPercent / 100);
+      return receitaLiquidaTotal - repasseIndicadorValor;
+    }
+    return receitaLiquidaTotal;
+  };
 
   const monthStart = useMemo(() => {
     const [year, month] = monthFilter.split("-").map(Number);
@@ -187,7 +257,7 @@ export default function CommercialWallet() {
         clientCount: clientMap.get(salesperson)?.size || 0,
       }))
       .sort((a, b) => b.revenue - a.revenue);
-  }, [operations, monthStart, monthEnd, clientSalespersons]);
+  }, [operations, monthStart, monthEnd, clientSalespersons, feesMap]);
 
   const handleCommissionSave = async (salesperson: string, commissionPercent: number) => {
     try {
